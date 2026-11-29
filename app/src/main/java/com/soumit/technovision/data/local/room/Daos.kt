@@ -134,3 +134,52 @@ interface SyncQueueDao {
     @Query("DELETE FROM sync_queue WHERE id = :id")
     suspend fun delete(id: Long)
 }
+
+@Dao
+interface EnquiryDao {
+    @Query("SELECT * FROM enquiries WHERE is_deleted = 0 ORDER BY updated_at DESC")
+    fun getAllEnquiriesFlow(): Flow<List<EnquiryEntity>>
+
+    @Query("SELECT * FROM enquiries WHERE is_deleted = 0 ORDER BY updated_at DESC")
+    suspend fun getAllEnquiries(): List<EnquiryEntity>
+
+    @Query("SELECT * FROM enquiries WHERE id = :id AND is_deleted = 0 LIMIT 1")
+    fun getEnquiryFlow(id: String): Flow<EnquiryEntity?>
+
+    @Query("SELECT * FROM enquiries WHERE id = :id AND is_deleted = 0 LIMIT 1")
+    suspend fun getEnquiry(id: String): EnquiryEntity?
+
+    @Query("SELECT * FROM enquiries WHERE phone = :phone AND is_deleted = 0")
+    suspend fun findEnquiriesByPhone(phone: String): List<EnquiryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: EnquiryEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<EnquiryEntity>)
+
+    @Query("UPDATE enquiries SET is_deleted = 1, updated_at = :updatedAt WHERE id = :id")
+    suspend fun markDeleted(id: String, updatedAt: Long)
+}
+
+@Dao
+interface CallLogDao {
+    @Query("SELECT * FROM call_logs WHERE is_deleted = 0 ORDER BY timestamp DESC")
+    fun getAllCallLogsFlow(): Flow<List<CallLogEntity>>
+
+    @Query("SELECT * FROM call_logs WHERE is_deleted = 0 ORDER BY timestamp DESC")
+    suspend fun getAllCallLogs(): List<CallLogEntity>
+
+    @Query("SELECT * FROM call_logs WHERE enquiry_id = :enquiryId AND is_deleted = 0 ORDER BY timestamp DESC")
+    fun getCallLogsForEnquiryFlow(enquiryId: String): Flow<List<CallLogEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: CallLogEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<CallLogEntity>)
+
+    @Query("UPDATE call_logs SET is_deleted = 1 WHERE id = :id")
+    suspend fun markDeleted(id: String)
+}
+

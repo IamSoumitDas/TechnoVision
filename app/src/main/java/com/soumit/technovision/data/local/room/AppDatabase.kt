@@ -12,9 +12,11 @@ import androidx.room.RoomDatabase
         AttendanceEntity::class,
         TeacherAttendanceEntity::class,
         SyncMetadataEntity::class,
-        SyncQueueEntity::class
+        SyncQueueEntity::class,
+        EnquiryEntity::class,
+        CallLogEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -25,6 +27,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun teacherAttendanceDao(): TeacherAttendanceDao
     abstract fun syncMetadataDao(): SyncMetadataDao
     abstract fun syncQueueDao(): SyncQueueDao
+    abstract fun enquiryDao(): EnquiryDao
+    abstract fun callLogDao(): CallLogDao
 
     companion object {
         private const val DATABASE_NAME = "technovision_room.db"

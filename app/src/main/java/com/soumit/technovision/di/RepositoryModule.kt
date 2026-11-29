@@ -75,4 +75,13 @@ object RepositoryModule {
     fun provideAppUpdateRepository(
         @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context
     ): AppUpdateRepository = GitHubAppUpdateRepository(context)
+
+    @Provides
+    @Singleton
+    fun provideEnquiryRepository(
+        firestore: FirebaseFirestore,
+        enquiryDao: com.soumit.technovision.data.local.room.EnquiryDao,
+        callLogDao: com.soumit.technovision.data.local.room.CallLogDao,
+        auditLogRepository: AuditLogRepository
+    ): EnquiryRepository = FirestoreEnquiryRepository(firestore, enquiryDao, callLogDao, auditLogRepository)
 }

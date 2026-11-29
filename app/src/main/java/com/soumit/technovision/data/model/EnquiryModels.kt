@@ -1,0 +1,63 @@
+package com.soumit.technovision.data.model
+
+data class EnquiryModel(
+    val id: String = "",
+    val name: String = "",
+    val phone: String = "",
+    val courseOrClass: String = "",
+    val status: String = "New",
+    val leadSource: String = "Walk-in",
+    val nextFollowUpDate: String = "",
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false,
+    val convertedStudentId: String? = null
+) {
+    companion object {
+        val STATUS_OPTIONS = listOf(
+            "New",
+            "Contacted",
+            "Visiting/Demo",
+            "Interested",
+            "Admitted",
+            "Closed"
+        )
+
+        val SOURCE_OPTIONS = listOf(
+            "Walk-in",
+            "Phone Call",
+            "Student Referral",
+            "Banner / Poster",
+            "Social Media",
+            "Other"
+        )
+    }
+}
+
+data class CallLogModel(
+    val id: String = "",
+    val enquiryId: String = "",
+    val enquiryName: String = "",
+    val phone: String = "",
+    val callType: String = "Outgoing",
+    val outcome: String = "Answered",
+    val notes: String = "",
+    val callerStaffName: String = "",
+    val callerStaffId: String = "",
+    val timestamp: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false
+) {
+    companion object {
+        val CALL_TYPES = listOf("Outgoing", "Incoming", "Missed")
+        val OUTCOMES = listOf(
+            "Answered",
+            "No Answer",
+            "Callback Requested",
+            "Admission Query",
+            "Visiting Center",
+            "Not Interested",
+            "Other"
+        )
+    }
+}

@@ -43,4 +43,10 @@ object DatabaseModule {
 
     @Provides
     fun provideSyncQueueDao(database: AppDatabase): SyncQueueDao = database.syncQueueDao()
+
+    @Provides
+    fun provideEnquiryDao(database: AppDatabase): EnquiryDao = database.enquiryDao()
+
+    @Provides
+    fun provideCallLogDao(database: AppDatabase): CallLogDao = database.callLogDao()
 }

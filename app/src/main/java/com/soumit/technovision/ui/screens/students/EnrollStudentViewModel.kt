@@ -38,7 +38,8 @@ data class EnrollStudentUiState(
     val errorMessage: String? = null,
     val attemptedSubmit: Boolean = false,
     val enrolledStudentId: String? = null,
-    val isOnline: Boolean = true
+    val isOnline: Boolean = true,
+    val linkedEnquiryId: String? = null
 ) {
     val activeBatchDaysCount: Int
         get() = daySchedules.values.count { it != "Off" }
@@ -48,7 +49,8 @@ data class EnrollStudentUiState(
 class EnrollStudentViewModel @Inject constructor(
     private val studentRepository: StudentRepository,
     private val auditLogRepository: AuditLogRepository,
-    private val networkMonitor: com.soumit.technovision.util.NetworkMonitor? = null
+    private val networkMonitor: com.soumit.technovision.util.NetworkMonitor? = null,
+    private val enquiryRepository: com.soumit.technovision.data.repository.EnquiryRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EnrollStudentUiState())
@@ -88,6 +90,17 @@ class EnrollStudentViewModel @Inject constructor(
     }
 
     fun clearErrorMessage() = _uiState.update { it.copy(errorMessage = null) }
+
+    fun prefill(name: String, phone: String, course: String, enquiryId: String? = null) {
+        _uiState.update {
+            it.copy(
+                fullName = if (it.fullName.isBlank()) name else it.fullName,
+                phone = if (it.phone.isBlank()) phone else it.phone,
+                selectedClass = if (it.selectedClass.isBlank()) course else it.selectedClass,
+                linkedEnquiryId = enquiryId ?: it.linkedEnquiryId
+            )
+        }
+    }
 
     fun enrollStudent(onSuccess: (String) -> Unit) {
         val s = _uiState.value
@@ -143,6 +156,15 @@ class EnrollStudentViewModel @Inject constructor(
                         action = "Student Enrolled",
                         details = "New student registered: ${s.fullName.trim()} (ID: $newId)"
                     )
+                    // Auto-link and mark enquiry as Admitted if linked
+                    val enquiryId = s.linkedEnquiryId
+                    if (enquiryId != null && enquiryRepository != null) {
+                        try {
+                            enquiryRepository.markEnquiryAdmitted(enquiryId, newId)
+                        } catch (e: Exception) {
+                            android.util.Log.w("EnrollStudentVM", "Failed to auto-mark enquiry $enquiryId", e)
+                        }
+                    }
                     onSuccess(newId)
                 },
                 onFailure = { error ->

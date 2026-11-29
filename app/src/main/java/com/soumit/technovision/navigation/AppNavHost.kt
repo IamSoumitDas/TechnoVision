@@ -9,6 +9,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.FactCheck
+import androidx.compose.material.icons.automirrored.filled.PhoneCallback
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -35,6 +36,7 @@ import com.soumit.technovision.ui.screens.students.EnrollStudentScreen
 import com.soumit.technovision.ui.screens.students.StudentDirectoryScreen
 import com.soumit.technovision.ui.screens.students.StudentViewerScreen
 import com.soumit.technovision.ui.screens.students.UpdateDeleteStudentScreen
+import com.soumit.technovision.ui.screens.enquiry.EnquiryManagerScreen
 import com.soumit.technovision.ui.screens.update.AppUpdateScreen
 
 @Composable
@@ -108,6 +110,12 @@ fun AppNavHost(
                 roleSubtitle = "Techno Vision Portal",
                 sections = listOf(
                     PortalSectionModel(
+                        title = "Admissions & Leads",
+                        actions = listOf(
+                            PortalAction("Enquiries & Calls", "Manage leads & call follow-ups", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.EnquiryManager) }
+                        )
+                    ),
+                    PortalSectionModel(
                         title = "Student Management",
                         actions = listOf(
                             PortalAction("Add Student", "Register a new student", Icons.Default.AppRegistration) { navController.navigate(Screen.EnrollStudent) },
@@ -180,6 +188,12 @@ fun AppNavHost(
                 roleSubtitle = "Techno Vision Portal",
                 sections = listOf(
                     PortalSectionModel(
+                        title = "Admissions & Leads",
+                        actions = listOf(
+                            PortalAction("Enquiries & Calls", "Manage leads & call follow-ups", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.EnquiryManager) }
+                        )
+                    ),
+                    PortalSectionModel(
                         title = "Student Management",
                         actions = listOf(
                             PortalAction("Add Student", "Register a new student", Icons.Default.AppRegistration) { navController.navigate(Screen.EnrollStudent) },
@@ -210,12 +224,37 @@ fun AppNavHost(
         }
 
         // Sub-screens & Functional Routes
+        composable<Screen.EnquiryManager> {
+            EnquiryManagerScreen(
+                onBack = { navController.popBackStack() },
+                onEnrollStudent = { name, phone, course, enquiryId ->
+                    navController.navigate(Screen.EnrollStudentWithPrefill(name, phone, course, enquiryId))
+                }
+            )
+        }
+
         composable<Screen.EnrollStudent> {
             EnrollStudentScreen(
                 onBack = { navController.popBackStack() },
                 onStudentEnrolled = { studentId ->
                     navController.navigate(Screen.StudentViewer(studentId)) {
                         popUpTo<Screen.EnrollStudent> { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable<Screen.EnrollStudentWithPrefill> { backStackEntry ->
+            val route = backStackEntry.toRoute<Screen.EnrollStudentWithPrefill>()
+            EnrollStudentScreen(
+                initialName = route.initialName,
+                initialPhone = route.initialPhone,
+                initialCourse = route.initialCourse,
+                enquiryId = route.enquiryId,
+                onBack = { navController.popBackStack() },
+                onStudentEnrolled = { studentId ->
+                    navController.navigate(Screen.StudentViewer(studentId)) {
+                        popUpTo<Screen.EnrollStudentWithPrefill> { inclusive = true }
                     }
                 }
             )

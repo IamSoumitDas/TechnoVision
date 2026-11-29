@@ -30,9 +30,19 @@ import java.util.Locale
 fun EnrollStudentScreen(
     onBack: () -> Unit,
     onStudentEnrolled: (String) -> Unit,
+    initialName: String = "",
+    initialPhone: String = "",
+    initialCourse: String = "",
+    enquiryId: String? = null,
     viewModel: EnrollStudentViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(initialName, initialPhone, initialCourse, enquiryId) {
+        if (initialName.isNotBlank() || initialPhone.isNotBlank() || initialCourse.isNotBlank() || enquiryId != null) {
+            viewModel.prefill(initialName, initialPhone, initialCourse, enquiryId)
+        }
+    }
 
     EnrollStudentContent(
         uiState = uiState,

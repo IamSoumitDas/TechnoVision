@@ -3,6 +3,7 @@ package com.soumit.technovision.data.model
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.FactCheck
+import androidx.compose.material.icons.automirrored.filled.PhoneCallback
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -47,6 +48,12 @@ object PortalRoleSections {
             )
             "receptionist" -> listOf(
                 PortalSectionModel(
+                    title = "Admissions & Leads",
+                    actions = listOf(
+                        PortalAction("Enquiries & Calls", "Manage leads & call follow-ups", Icons.AutoMirrored.Filled.PhoneCallback) { onActionClick("Enquiries & Calls") }
+                    )
+                ),
+                PortalSectionModel(
                     title = "Student Management",
                     actions = listOf(
                         PortalAction("Add Student", "Register a new student", Icons.Default.AppRegistration) { onActionClick("Add Student") },
@@ -72,6 +79,12 @@ object PortalRoleSections {
                 )
             )
             else -> listOf( // "owner" default
+                PortalSectionModel(
+                    title = "Admissions & Leads",
+                    actions = listOf(
+                        PortalAction("Enquiries & Calls", "Manage leads & call follow-ups", Icons.AutoMirrored.Filled.PhoneCallback) { onActionClick("Enquiries & Calls") }
+                    )
+                ),
                 PortalSectionModel(
                     title = "Student Management",
                     actions = listOf(

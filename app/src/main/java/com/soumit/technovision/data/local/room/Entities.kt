@@ -200,3 +200,70 @@ data class SyncQueueEntity(
     @ColumnInfo(name = "created_at")
     val createdAt: Long = System.currentTimeMillis()
 )
+
+@Entity(
+    tableName = "enquiries",
+    indices = [
+        Index(value = ["phone"], name = "idx_enquiry_phone"),
+        Index(value = ["status"], name = "idx_enquiry_status"),
+        Index(value = ["next_follow_up_date"], name = "idx_enquiry_followup"),
+        Index(value = ["is_deleted"], name = "idx_enquiry_deleted")
+    ]
+)
+data class EnquiryEntity(
+    @PrimaryKey
+    val id: String,
+    val name: String,
+    val phone: String,
+    @ColumnInfo(name = "course_or_class", defaultValue = "''")
+    val courseOrClass: String = "",
+    @ColumnInfo(name = "status", defaultValue = "'New'")
+    val status: String = "New",
+    @ColumnInfo(name = "lead_source", defaultValue = "'Walk-in'")
+    val leadSource: String = "Walk-in",
+    @ColumnInfo(name = "next_follow_up_date", defaultValue = "''")
+    val nextFollowUpDate: String = "",
+    @ColumnInfo(name = "notes", defaultValue = "''")
+    val notes: String = "",
+    @ColumnInfo(name = "created_at")
+    val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "is_deleted", defaultValue = "0")
+    val isDeleted: Int = 0,
+    @ColumnInfo(name = "converted_student_id")
+    val convertedStudentId: String? = null
+)
+
+@Entity(
+    tableName = "call_logs",
+    indices = [
+        Index(value = ["enquiry_id"], name = "idx_call_enquiry"),
+        Index(value = ["timestamp"], name = "idx_call_time"),
+        Index(value = ["is_deleted"], name = "idx_call_deleted")
+    ]
+)
+data class CallLogEntity(
+    @PrimaryKey
+    val id: String,
+    @ColumnInfo(name = "enquiry_id", defaultValue = "''")
+    val enquiryId: String = "",
+    @ColumnInfo(name = "enquiry_name", defaultValue = "''")
+    val enquiryName: String = "",
+    @ColumnInfo(name = "phone", defaultValue = "''")
+    val phone: String = "",
+    @ColumnInfo(name = "call_type", defaultValue = "'Outgoing'")
+    val callType: String = "Outgoing",
+    @ColumnInfo(name = "outcome", defaultValue = "'Answered'")
+    val outcome: String = "Answered",
+    @ColumnInfo(name = "notes", defaultValue = "''")
+    val notes: String = "",
+    @ColumnInfo(name = "caller_staff_name", defaultValue = "''")
+    val callerStaffName: String = "",
+    @ColumnInfo(name = "caller_staff_id", defaultValue = "''")
+    val callerStaffId: String = "",
+    val timestamp: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "is_deleted", defaultValue = "0")
+    val isDeleted: Int = 0
+)
+

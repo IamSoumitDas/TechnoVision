@@ -1,0 +1,304 @@
+package com.soumit.technovision.ui.screens.enquiry.components
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.soumit.technovision.data.model.CallLogModel
+import com.soumit.technovision.data.model.EnquiryModel
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CallLoggerBottomSheet(
+    targetLead: EnquiryModel?,
+    allLeads: List<EnquiryModel>,
+    onDismiss: () -> Unit,
+    onSave: (
+        lead: EnquiryModel?,
+        callType: String,
+        outcome: String,
+        notes: String,
+        status: String?,
+        callbackDate: String?
+    ) -> Unit
+) {
+    var selectedLead by remember { mutableStateOf(targetLead) }
+    var callType by remember { mutableStateOf("Outgoing") }
+    var outcome by remember { mutableStateOf("Answered") }
+    var notes by remember { mutableStateOf("") }
+    var updatedStatus by remember { mutableStateOf(targetLead?.status) }
+    var nextFollowUpDate by remember { mutableStateOf(targetLead?.nextFollowUpDate ?: "") }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var isLeadDropdownExpanded by remember { mutableStateOf(false) }
+
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = System.currentTimeMillis()
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = "Log Call Record",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            // Enquiry / Person Selector (General Call or Specific Lead)
+            Column {
+                Text("Enquiry / Person", style = MaterialTheme.typography.labelMedium)
+                Spacer(modifier = Modifier.height(6.dp))
+
+                ExposedDropdownMenuBox(
+                    expanded = isLeadDropdownExpanded,
+                    onExpandedChange = { isLeadDropdownExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value = selectedLead?.let { "${it.name} (${it.phone})" } ?: "General Call (No enquiry selected)",
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isLeadDropdownExpanded) },
+                        modifier = Modifier
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                            .fillMaxWidth()
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = isLeadDropdownExpanded,
+                        onDismissRequest = { isLeadDropdownExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("General Call") },
+                            onClick = {
+                                selectedLead = null
+                                updatedStatus = null
+                                nextFollowUpDate = ""
+                                isLeadDropdownExpanded = false
+                            }
+                        )
+                        allLeads.forEach { lead ->
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(lead.name, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "${lead.phone} · ${lead.courseOrClass.ifBlank { "General" }}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    selectedLead = lead
+                                    updatedStatus = lead.status
+                                    nextFollowUpDate = lead.nextFollowUpDate
+                                    isLeadDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (selectedLead != null) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = selectedLead!!.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${selectedLead!!.phone} · ${selectedLead!!.courseOrClass.ifBlank { "No Course Specified" }}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Call Type Selection
+            Column {
+                Text("Call Type", style = MaterialTheme.typography.labelMedium)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CallLogModel.CALL_TYPES.forEach { ct ->
+                        FilterChip(
+                            selected = callType == ct,
+                            onClick = { callType = ct },
+                            label = { Text(ct) }
+                        )
+                    }
+                }
+            }
+
+            // Outcome Selection
+            Column {
+                Text("Call Outcome", style = MaterialTheme.typography.labelMedium)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CallLogModel.OUTCOMES.forEach { oc ->
+                        FilterChip(
+                            selected = outcome == oc,
+                            onClick = { outcome = oc },
+                            label = { Text(oc) }
+                        )
+                    }
+                }
+            }
+
+            // Optional Status Update
+            if (selectedLead != null) {
+                Column {
+                    Text("Update Lead Status", style = MaterialTheme.typography.labelMedium)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        EnquiryModel.STATUS_OPTIONS.forEach { st ->
+                            FilterChip(
+                                selected = updatedStatus == st,
+                                onClick = { updatedStatus = st },
+                                label = { Text(st) }
+                            )
+                        }
+                    }
+                }
+
+                // Next Follow-up Date with Quick Chips
+                Column {
+                    Text("Reschedule Follow-up", style = MaterialTheme.typography.labelMedium)
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val tomorrow = LocalDate.now().plusDays(1).toString()
+                        val in3Days = LocalDate.now().plusDays(3).toString()
+                        val nextWeek = LocalDate.now().plusWeeks(1).toString()
+
+                        SuggestionChip(
+                            onClick = { nextFollowUpDate = tomorrow },
+                            label = { Text("Tomorrow") },
+                            colors = if (nextFollowUpDate == tomorrow) SuggestionChipDefaults.suggestionChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else SuggestionChipDefaults.suggestionChipColors()
+                        )
+                        SuggestionChip(
+                            onClick = { nextFollowUpDate = in3Days },
+                            label = { Text("In 3 Days") },
+                            colors = if (nextFollowUpDate == in3Days) SuggestionChipDefaults.suggestionChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else SuggestionChipDefaults.suggestionChipColors()
+                        )
+                        SuggestionChip(
+                            onClick = { nextFollowUpDate = nextWeek },
+                            label = { Text("Next Week") },
+                            colors = if (nextFollowUpDate == nextWeek) SuggestionChipDefaults.suggestionChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else SuggestionChipDefaults.suggestionChipColors()
+                        )
+                        SuggestionChip(
+                            onClick = { nextFollowUpDate = "" },
+                            label = { Text("No Follow-up") }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    OutlinedTextField(
+                        value = nextFollowUpDate,
+                        onValueChange = { nextFollowUpDate = it },
+                        label = { Text("Next Follow-up Date (YYYY-MM-DD)") },
+                        placeholder = { Text("e.g. ${LocalDate.now().plusDays(2)}") },
+                        trailingIcon = {
+                            IconButton(onClick = { showDatePicker = true }) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = "Pick Date")
+                            }
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            // Call Notes
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = { Text("Call Discussion Notes") },
+                placeholder = { Text("Summary of discussion, parent response, callback request...") },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Submit Button
+            Button(
+                onClick = {
+                    onSave(selectedLead, callType, outcome, notes, updatedStatus, nextFollowUpDate)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+            ) {
+                Text("Save Call Record")
+            }
+        }
+    }
+
+    if (showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val pickedDate = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneId.of("UTC"))
+                                .toLocalDate()
+                                .toString()
+                            nextFollowUpDate = pickedDate
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+}

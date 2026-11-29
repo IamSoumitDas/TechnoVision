@@ -1,0 +1,263 @@
+package com.soumit.technovision.ui.screens.enquiry.components
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.soumit.technovision.data.model.EnquiryModel
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddEditEnquiryBottomSheet(
+    editingEnquiry: EnquiryModel?,
+    duplicateWarning: String?,
+    onPhoneChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSave: (
+        name: String,
+        phone: String,
+        course: String,
+        status: String,
+        source: String,
+        date: String,
+        notes: String
+    ) -> Unit
+) {
+    var name by remember { mutableStateOf(editingEnquiry?.name ?: "") }
+    var phone by remember { mutableStateOf(editingEnquiry?.phone ?: "") }
+    var course by remember { mutableStateOf(editingEnquiry?.courseOrClass ?: "") }
+    var status by remember { mutableStateOf(editingEnquiry?.status ?: "New") }
+    var source by remember { mutableStateOf(editingEnquiry?.leadSource ?: "Walk-in") }
+    var followUpDate by remember { mutableStateOf(editingEnquiry?.nextFollowUpDate ?: "") }
+    var notes by remember { mutableStateOf(editingEnquiry?.notes ?: "") }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = System.currentTimeMillis()
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = if (editingEnquiry == null) "New Student Enquiry" else "Edit Enquiry Details",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            // Name
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Student or Parent Name *") },
+                placeholder = { Text("e.g. Rahul Sharma") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Phone
+            Column {
+                OutlinedTextField(
+                    value = phone,
+                    onValueChange = { input ->
+                        val sanitized = input.filter { it.isDigit() || it == '+' }
+                        phone = sanitized
+                        onPhoneChange(sanitized)
+                    },
+                    label = { Text("Phone Number *") },
+                    placeholder = { Text("10-digit mobile number") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (duplicateWarning != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = duplicateWarning,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            // Target Course or Class
+            OutlinedTextField(
+                value = course,
+                onValueChange = { course = it },
+                label = { Text("Course / Class Interested In") },
+                placeholder = { Text("e.g. Computer Basics / Class 10") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Lead Source
+            Column {
+                Text("How did they find Techno Vision?", style = MaterialTheme.typography.labelMedium)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    EnquiryModel.SOURCE_OPTIONS.forEach { src ->
+                        FilterChip(
+                            selected = source == src,
+                            onClick = { source = src },
+                            label = { Text(src) }
+                        )
+                    }
+                }
+            }
+
+            // Status
+            Column {
+                Text("Lead Stage", style = MaterialTheme.typography.labelMedium)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    EnquiryModel.STATUS_OPTIONS.forEach { st ->
+                        FilterChip(
+                            selected = status == st,
+                            onClick = { status = st },
+                            label = { Text(st) }
+                        )
+                    }
+                }
+            }
+
+            // Next Follow-up Date with Quick Date Chips
+            Column {
+                Text("Next Callback / Follow-up Date", style = MaterialTheme.typography.labelMedium)
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val today = LocalDate.now().toString()
+                    val tomorrow = LocalDate.now().plusDays(1).toString()
+                    val in3Days = LocalDate.now().plusDays(3).toString()
+                    val nextWeek = LocalDate.now().plusWeeks(1).toString()
+
+                    SuggestionChip(
+                        onClick = { followUpDate = today },
+                        label = { Text("Today") },
+                        colors = if (followUpDate == today) SuggestionChipDefaults.suggestionChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else SuggestionChipDefaults.suggestionChipColors()
+                    )
+                    SuggestionChip(
+                        onClick = { followUpDate = tomorrow },
+                        label = { Text("Tomorrow") },
+                        colors = if (followUpDate == tomorrow) SuggestionChipDefaults.suggestionChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else SuggestionChipDefaults.suggestionChipColors()
+                    )
+                    SuggestionChip(
+                        onClick = { followUpDate = in3Days },
+                        label = { Text("In 3 Days") },
+                        colors = if (followUpDate == in3Days) SuggestionChipDefaults.suggestionChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else SuggestionChipDefaults.suggestionChipColors()
+                    )
+                    SuggestionChip(
+                        onClick = { followUpDate = nextWeek },
+                        label = { Text("Next Week") },
+                        colors = if (followUpDate == nextWeek) SuggestionChipDefaults.suggestionChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else SuggestionChipDefaults.suggestionChipColors()
+                    )
+                    SuggestionChip(
+                        onClick = { followUpDate = "" },
+                        label = { Text("Clear") }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                OutlinedTextField(
+                    value = followUpDate,
+                    onValueChange = { followUpDate = it },
+                    label = { Text("Scheduled Date (YYYY-MM-DD)") },
+                    placeholder = { Text("e.g. ${LocalDate.now().plusDays(2)}") },
+                    trailingIcon = {
+                        IconButton(onClick = { showDatePicker = true }) {
+                            Icon(Icons.Default.CalendarMonth, contentDescription = "Pick Date")
+                        }
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // Notes
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = { Text("Enquiry Notes / Queries") },
+                placeholder = { Text("Specific batch timing, fees query, or parent requirements...") },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Save Button
+            Button(
+                onClick = {
+                    onSave(name, phone, course, status, source, followUpDate, notes)
+                },
+                enabled = name.isNotBlank() && phone.isNotBlank(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+            ) {
+                Text(if (editingEnquiry == null) "Save Enquiry" else "Update Enquiry")
+            }
+        }
+    }
+
+    if (showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val pickedDate = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneId.of("UTC"))
+                                .toLocalDate()
+                                .toString()
+                            followUpDate = pickedDate
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+}

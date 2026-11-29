@@ -22,6 +22,17 @@ sealed interface Screen {
     data object EnrollStudent : Screen
 
     @Serializable
+    data class EnrollStudentWithPrefill(
+        val initialName: String = "",
+        val initialPhone: String = "",
+        val initialCourse: String = "",
+        val enquiryId: String? = null
+    ) : Screen
+
+    @Serializable
+    data object EnquiryManager : Screen
+
+    @Serializable
     data class StudentViewer(val studentId: String) : Screen
 
     @Serializable
