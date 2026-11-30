@@ -49,7 +49,14 @@ class EnrollStudentConversionTest {
         override fun getCallLogsForEnquiryStream(enquiryId: String): Flow<List<CallLogModel>> = MutableStateFlow(emptyList())
         override suspend fun saveEnquiry(enquiry: EnquiryModel): Result<String> = Result.success("enq-1")
         override suspend fun deleteEnquiry(enquiryId: String, enquiryName: String): Result<Unit> = Result.success(Unit)
-        override suspend fun logCall(callLog: CallLogModel, updateEnquiryStatus: String?, nextFollowUpDate: String?): Result<String> = Result.success("c-1")
+        override suspend fun logCall(
+            callLog: CallLogModel,
+            updateEnquiryStatus: String?,
+            nextFollowUpDate: String?,
+            updateEnquiryName: String?,
+            updateEnquiryClass: String?
+        ): Result<String> = Result.success("c-1")
+        override suspend fun saveBulkEnquiries(enquiries: List<EnquiryModel>): Result<Int> = Result.success(enquiries.size)
         override suspend fun findEnquiryByPhone(phone: String, excludeId: String?): EnquiryModel? = null
 
         override suspend fun markEnquiryAdmitted(enquiryId: String, studentId: String): Result<Unit> {

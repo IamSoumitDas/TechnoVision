@@ -16,26 +16,33 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PhoneCallback
 import androidx.compose.material.icons.automirrored.filled.PhoneMissed
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.res.Configuration
 import androidx.compose.ui.tooling.preview.Preview
 import com.soumit.technovision.data.model.CallLogModel
 import com.soumit.technovision.data.model.EnquiryModel
 import com.soumit.technovision.ui.screens.enquiry.components.AddEditEnquiryBottomSheet
+import com.soumit.technovision.ui.screens.enquiry.components.BulkImportBottomSheet
 import com.soumit.technovision.ui.screens.enquiry.components.CallLogCard
 import com.soumit.technovision.ui.screens.enquiry.components.CallLoggerBottomSheet
 import com.soumit.technovision.ui.screens.enquiry.components.EnquiryCard
+import com.soumit.technovision.ui.screens.enquiry.components.PostCallPromptBottomSheet
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -52,6 +59,19 @@ fun EnquiryManagerScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.onAppResumed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     LaunchedEffect(uiState.errorMessage, uiState.successMessage) {
         uiState.errorMessage?.let {
@@ -80,13 +100,18 @@ fun EnquiryManagerScreen(
         onOpenCallLogger = viewModel::openCallLogger,
         onCloseCallLogger = viewModel::closeCallLogger,
         onSaveCallRecord = viewModel::saveCallRecord,
-        onDialPhone = { phone ->
+        onOpenBulkImport = viewModel::openBulkImport,
+        onCloseBulkImport = viewModel::closeBulkImport,
+        onImportBulkNumbers = viewModel::importBulkPhoneNumbers,
+        onDialLead = { enquiry ->
+            viewModel.onInitiatedCall(enquiry)
             try {
-                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))
+                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${enquiry.phone}"))
                 context.startActivity(intent)
             } catch (e: Exception) {
                 android.util.Log.e("EnquiryManager", "Error launching phone dialer", e)
                 viewModel.reportError("Could not launch phone dialer")
+                viewModel.dismissPostCallPrompt()
             }
         },
         onWhatsAppPhone = { phone ->
@@ -100,6 +125,9 @@ fun EnquiryManagerScreen(
                 viewModel.reportError("WhatsApp or browser is not available on this device")
             }
         },
+        onDismissPostCallPrompt = viewModel::dismissPostCallPrompt,
+        onQuickLogCall = viewModel::quickLogCall,
+        onOpenCallLoggerFromPrompt = viewModel::openCallLoggerFromPrompt,
         onEnrollStudent = onEnrollStudent
     )
 }
@@ -121,28 +149,24 @@ fun EnquiryManagerContent(
     onDeleteEnquiry: (EnquiryModel) -> Unit,
     onOpenCallLogger: (EnquiryModel?) -> Unit,
     onCloseCallLogger: () -> Unit,
-    onSaveCallRecord: (lead: EnquiryModel?, callType: String, outcome: String, notes: String, status: String?, callbackDate: String?) -> Unit,
-    onDialPhone: (String) -> Unit,
+    onSaveCallRecord: (lead: EnquiryModel?, callType: String, outcome: String, notes: String, status: String?, callbackDate: String?, updatedName: String?, updatedClass: String?) -> Unit,
+    onOpenBulkImport: () -> Unit,
+    onCloseBulkImport: () -> Unit,
+    onImportBulkNumbers: (rawText: String, source: String, date: String) -> Unit,
+    onDialLead: (EnquiryModel) -> Unit,
     onWhatsAppPhone: (String) -> Unit,
+    onDismissPostCallPrompt: () -> Unit,
+    onQuickLogCall: (outcome: String) -> Unit,
+    onOpenCallLoggerFromPrompt: () -> Unit,
     onEnrollStudent: (name: String, phone: String, course: String, enquiryId: String?) -> Unit
 ) {
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "Enquiries & Call Manager",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Front Desk Admissions & Leads",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
+                title = { Text("Enquiries") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -151,8 +175,18 @@ fun EnquiryManagerContent(
                         )
                     }
                 },
+                actions = {
+                    IconButton(onClick = onOpenBulkImport) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                            contentDescription = "Import Numbers"
+                        )
+                    }
+                },
+                scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     titleContentColor = MaterialTheme.colorScheme.onSurface
                 )
             )
@@ -183,46 +217,39 @@ fun EnquiryManagerContent(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Top Overview Metrics
-            MetricsOverviewRow(
-                totalEnquiries = uiState.enquiries.count { !it.isDeleted },
-                callsToday = uiState.callsTodayCount,
-                dueFollowUps = uiState.dueTodayOrOverdueCount
-            )
-
-            // Primary Navigation Tabs
-            PrimaryTabRow(
-                selectedTabIndex = uiState.selectedTab,
-                containerColor = MaterialTheme.colorScheme.surface
+            // Segmented Navigation Row matching Batches screen
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Tab(
+                SegmentedButton(
                     selected = uiState.selectedTab == 0,
                     onClick = { onSelectTab(0) },
-                    text = { Text("Enquiries") },
-                    icon = { Icon(Icons.Default.People, contentDescription = null) }
-                )
-                Tab(
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)
+                ) {
+                    Text("All (${uiState.enquiries.count { !it.isDeleted }})")
+                }
+                SegmentedButton(
                     selected = uiState.selectedTab == 1,
                     onClick = { onSelectTab(1) },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Follow-ups")
-                            if (uiState.dueTodayOrOverdueCount > 0) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Badge(containerColor = MaterialTheme.colorScheme.error) {
-                                    Text(uiState.dueTodayOrOverdueCount.toString())
-                                }
-                            }
-                        }
-                    },
-                    icon = { Icon(Icons.Default.Event, contentDescription = null) }
-                )
-                Tab(
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)
+                ) {
+                    Text(
+                        if (uiState.dueTodayOrOverdueCount > 0) "Follow-ups (${uiState.dueTodayOrOverdueCount})"
+                        else "Follow-ups"
+                    )
+                }
+                SegmentedButton(
                     selected = uiState.selectedTab == 2,
                     onClick = { onSelectTab(2) },
-                    text = { Text("Call Log") },
-                    icon = { Icon(Icons.AutoMirrored.Filled.PhoneCallback, contentDescription = null) }
-                )
+                    shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
+                ) {
+                    Text(
+                        if (uiState.callsTodayCount > 0) "Calls (${uiState.callsTodayCount})"
+                        else "Calls"
+                    )
+                }
             }
 
             // Tab Content
@@ -232,25 +259,27 @@ fun EnquiryManagerContent(
                         uiState = uiState,
                         onSearchChange = onSearchChange,
                         onStatusFilterSelect = onStatusFilterSelect,
-                        onCallClick = onDialPhone,
+                        onCallClick = onDialLead,
                         onWhatsAppClick = onWhatsAppPhone,
                         onLogCallClick = onOpenCallLogger,
                         onEditClick = onOpenEditEnquiry,
                         onDeleteClick = onDeleteEnquiry,
                         onEnrollClick = { enquiry ->
-                            onEnrollStudent(enquiry.name, enquiry.phone, enquiry.courseOrClass, enquiry.id)
+                            val cleanName = if (enquiry.isNamePending) "" else enquiry.name
+                            onEnrollStudent(cleanName, enquiry.phone, enquiry.courseOrClass, enquiry.id)
                         }
                     )
                 }
                 1 -> {
                     FollowUpsTabContent(
                         uiState = uiState,
-                        onCallClick = onDialPhone,
+                        onCallClick = onDialLead,
                         onWhatsAppClick = onWhatsAppPhone,
                         onLogCallClick = onOpenCallLogger,
                         onEditClick = onOpenEditEnquiry,
                         onEnrollClick = { enquiry ->
-                            onEnrollStudent(enquiry.name, enquiry.phone, enquiry.courseOrClass, enquiry.id)
+                            val cleanName = if (enquiry.isNamePending) "" else enquiry.name
+                            onEnrollStudent(cleanName, enquiry.phone, enquiry.courseOrClass, enquiry.id)
                         }
                     )
                 }
@@ -284,88 +313,23 @@ fun EnquiryManagerContent(
             onSave = onSaveCallRecord
         )
     }
-}
 
-@Composable
-private fun MetricsOverviewRow(
-    totalEnquiries: Int,
-    callsToday: Int,
-    dueFollowUps: Int
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        MetricCard(
-            title = "Enquiries",
-            value = totalEnquiries.toString(),
-            icon = Icons.Default.PeopleOutline,
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        MetricCard(
-            title = "Calls Today",
-            value = callsToday.toString(),
-            icon = Icons.Default.PhoneInTalk,
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        MetricCard(
-            title = "Due Calls",
-            value = dueFollowUps.toString(),
-            icon = Icons.Default.NotificationImportant,
-            containerColor = if (dueFollowUps > 0) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = if (dueFollowUps > 0) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
+    // Quick Import Numbers Modal Sheet
+    if (uiState.isBulkImportOpen) {
+        BulkImportBottomSheet(
+            onDismiss = onCloseBulkImport,
+            onImport = onImportBulkNumbers
         )
     }
-}
 
-@Composable
-private fun MetricCard(
-    title: String,
-    value: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    containerColor: androidx.compose.ui.graphics.Color,
-    contentColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor)
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = contentColor.copy(alpha = 0.8f)
-                )
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = contentColor.copy(alpha = 0.7f)
-                )
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = contentColor
-            )
-        }
+    // Quick Post-Call Prompt Modal Sheet
+    if (uiState.isPostCallPromptVisible && uiState.pendingPostCallLead != null) {
+        PostCallPromptBottomSheet(
+            lead = uiState.pendingPostCallLead,
+            onQuickLog = onQuickLogCall,
+            onOpenFullLogger = onOpenCallLoggerFromPrompt,
+            onDismiss = onDismissPostCallPrompt
+        )
     }
 }
 
@@ -374,7 +338,7 @@ private fun EnquiriesTabContent(
     uiState: EnquiryUiState,
     onSearchChange: (String) -> Unit,
     onStatusFilterSelect: (String) -> Unit,
-    onCallClick: (String) -> Unit,
+    onCallClick: (EnquiryModel) -> Unit,
     onWhatsAppClick: (String) -> Unit,
     onLogCallClick: (EnquiryModel) -> Unit,
     onEditClick: (EnquiryModel) -> Unit,
@@ -386,7 +350,7 @@ private fun EnquiriesTabContent(
         OutlinedTextField(
             value = uiState.searchQuery,
             onValueChange = onSearchChange,
-            placeholder = { Text("Search by name, phone, course...") },
+            placeholder = { Text("Search by name, phone, class...") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (uiState.searchQuery.isNotBlank()) {
@@ -396,7 +360,6 @@ private fun EnquiriesTabContent(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -437,7 +400,7 @@ private fun EnquiriesTabContent(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = if (uiState.searchQuery.isNotBlank()) "No enquiries match your search" else "No enquiries found",
+                        text = if (uiState.searchQuery.isNotBlank()) "No matching enquiries" else "No enquiries yet",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -453,7 +416,7 @@ private fun EnquiriesTabContent(
                     EnquiryCard(
                         enquiry = enquiry,
                         todayDate = uiState.todayDateString,
-                        onCallClick = { onCallClick(enquiry.phone) },
+                        onCallClick = { onCallClick(enquiry) },
                         onWhatsAppClick = { onWhatsAppClick(enquiry.phone) },
                         onLogCallClick = { onLogCallClick(enquiry) },
                         onEditClick = { onEditClick(enquiry) },
@@ -469,7 +432,7 @@ private fun EnquiriesTabContent(
 @Composable
 private fun FollowUpsTabContent(
     uiState: EnquiryUiState,
-    onCallClick: (String) -> Unit,
+    onCallClick: (EnquiryModel) -> Unit,
     onWhatsAppClick: (String) -> Unit,
     onLogCallClick: (EnquiryModel) -> Unit,
     onEditClick: (EnquiryModel) -> Unit,
@@ -492,7 +455,7 @@ private fun FollowUpsTabContent(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "All caught up! No pending follow-ups scheduled.",
+                    text = "No follow-ups due right now",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -508,7 +471,7 @@ private fun FollowUpsTabContent(
                 EnquiryCard(
                     enquiry = enquiry,
                     todayDate = uiState.todayDateString,
-                    onCallClick = { onCallClick(enquiry.phone) },
+                    onCallClick = { onCallClick(enquiry) },
                     onWhatsAppClick = { onWhatsAppClick(enquiry.phone) },
                     onLogCallClick = { onLogCallClick(enquiry) },
                     onEditClick = { onEditClick(enquiry) },
@@ -541,13 +504,13 @@ private fun CallLogsTabContent(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "No calls recorded yet",
+                    text = "No calls logged yet",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(onClick = onLogNewCallClick) {
-                    Text("Log First Call")
+                    Text("Log a Call")
                 }
             }
         }
@@ -572,43 +535,43 @@ private fun CallLogsTabContent(
 private val sampleEnquiries = listOf(
     EnquiryModel(
         id = "1",
-        name = "Rahul Sharma",
+        name = "New Enquiry",
         phone = "9876543210",
-        courseOrClass = "Python & Web Development",
-        status = "Interested",
-        leadSource = "Walk-in",
+        courseOrClass = "",
+        status = "New",
+        leadSource = "Management",
         nextFollowUpDate = LocalDate.now().toString(),
-        notes = "Enquired about 6-month certification course and evening batch."
+        notes = "Number list entry from management. Receptionist to call and verify name and school."
     ),
     EnquiryModel(
         id = "2",
         name = "Priya Roy",
         phone = "9830011223",
-        courseOrClass = "Class 10 ICSE Computer",
+        courseOrClass = "Class 10 ICSE",
         status = "Contacted",
         leadSource = "Student Referral",
         nextFollowUpDate = LocalDate.now().minusDays(1).toString(),
-        notes = "Called mother. Requested callback on fee structure."
+        notes = "Called mother. Requested callback on school computer book syllabus."
     ),
     EnquiryModel(
         id = "3",
         name = "Aman Das",
         phone = "9812345678",
-        courseOrClass = "C++ & Data Structures",
+        courseOrClass = "Class 9 CBSE",
         status = "Admitted",
         leadSource = "Banner / Poster",
         nextFollowUpDate = "",
-        notes = "Joined weekend batch. Ready for enrollment."
+        notes = "Admitted for Class 9 Computer applications."
     ),
     EnquiryModel(
         id = "4",
         name = "Sneha Mukherjee",
         phone = "9899887766",
-        courseOrClass = "Basic Computer Skills",
+        courseOrClass = "Class 8 Computer",
         status = "New",
         leadSource = "Phone Call",
         nextFollowUpDate = LocalDate.now().plusDays(2).toString(),
-        notes = "Interested in morning batch timings."
+        notes = "Interested in weekend school computer batch."
     )
 )
 
@@ -620,7 +583,7 @@ private val sampleCallLogs = listOf(
         phone = "9876543210",
         callType = "Outgoing",
         outcome = "Answered",
-        notes = "Explained fee concession and course structure. Agreed to visit center.",
+        notes = "Learned student is in Class 9 ICSE. Interested in weekend batch.",
         callerStaffName = "Anita (Reception)",
         timestamp = System.currentTimeMillis() - 1000 * 60 * 45
     ),
@@ -660,9 +623,15 @@ fun EnquiryManagerScreenPreviewLight() {
             onDeleteEnquiry = {},
             onOpenCallLogger = {},
             onCloseCallLogger = {},
-            onSaveCallRecord = { _, _, _, _, _, _ -> },
-            onDialPhone = {},
+            onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
+            onOpenBulkImport = {},
+            onCloseBulkImport = {},
+            onImportBulkNumbers = { _, _, _ -> },
+            onDialLead = {},
             onWhatsAppPhone = {},
+            onDismissPostCallPrompt = {},
+            onQuickLogCall = {},
+            onOpenCallLoggerFromPrompt = {},
             onEnrollStudent = { _, _, _, _ -> }
         )
     }
@@ -691,9 +660,15 @@ fun EnquiryManagerScreenPreviewDark() {
             onDeleteEnquiry = {},
             onOpenCallLogger = {},
             onCloseCallLogger = {},
-            onSaveCallRecord = { _, _, _, _, _, _ -> },
-            onDialPhone = {},
+            onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
+            onOpenBulkImport = {},
+            onCloseBulkImport = {},
+            onImportBulkNumbers = { _, _, _ -> },
+            onDialLead = {},
             onWhatsAppPhone = {},
+            onDismissPostCallPrompt = {},
+            onQuickLogCall = {},
+            onOpenCallLoggerFromPrompt = {},
             onEnrollStudent = { _, _, _, _ -> }
         )
     }
@@ -722,9 +697,15 @@ fun EnquiryManagerFollowUpsPreview() {
             onDeleteEnquiry = {},
             onOpenCallLogger = {},
             onCloseCallLogger = {},
-            onSaveCallRecord = { _, _, _, _, _, _ -> },
-            onDialPhone = {},
+            onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
+            onOpenBulkImport = {},
+            onCloseBulkImport = {},
+            onImportBulkNumbers = { _, _, _ -> },
+            onDialLead = {},
             onWhatsAppPhone = {},
+            onDismissPostCallPrompt = {},
+            onQuickLogCall = {},
+            onOpenCallLoggerFromPrompt = {},
             onEnrollStudent = { _, _, _, _ -> }
         )
     }
@@ -753,9 +734,15 @@ fun EnquiryManagerCallLogPreview() {
             onDeleteEnquiry = {},
             onOpenCallLogger = {},
             onCloseCallLogger = {},
-            onSaveCallRecord = { _, _, _, _, _, _ -> },
-            onDialPhone = {},
+            onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
+            onOpenBulkImport = {},
+            onCloseBulkImport = {},
+            onImportBulkNumbers = { _, _, _ -> },
+            onDialLead = {},
             onWhatsAppPhone = {},
+            onDismissPostCallPrompt = {},
+            onQuickLogCall = {},
+            onOpenCallLoggerFromPrompt = {},
             onEnrollStudent = { _, _, _, _ -> }
         )
     }

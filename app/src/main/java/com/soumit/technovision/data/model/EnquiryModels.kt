@@ -14,6 +14,12 @@ data class EnquiryModel(
     val isDeleted: Boolean = false,
     val convertedStudentId: String? = null
 ) {
+    val isNamePending: Boolean
+        get() = name.isBlank() || name.equals("New Enquiry", ignoreCase = true) || name.equals("Unknown", ignoreCase = true)
+
+    val displayName: String
+        get() = if (isNamePending) phone else name
+
     companion object {
         val STATUS_OPTIONS = listOf(
             "New",
@@ -25,12 +31,19 @@ data class EnquiryModel(
         )
 
         val SOURCE_OPTIONS = listOf(
+            "Management",
             "Walk-in",
             "Phone Call",
             "Student Referral",
             "Banner / Poster",
             "Social Media",
             "Other"
+        )
+
+        val SCHOOL_CLASSES = listOf(
+            "Class 1", "Class 2", "Class 3", "Class 4",
+            "Class 5", "Class 6", "Class 7", "Class 8",
+            "Class 9", "Class 10", "Class 11", "Class 12"
         )
     }
 }

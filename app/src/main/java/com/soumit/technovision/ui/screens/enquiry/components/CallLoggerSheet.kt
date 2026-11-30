@@ -29,7 +29,9 @@ fun CallLoggerBottomSheet(
         outcome: String,
         notes: String,
         status: String?,
-        callbackDate: String?
+        callbackDate: String?,
+        updatedName: String?,
+        updatedClass: String?
     ) -> Unit
 ) {
     var selectedLead by remember { mutableStateOf(targetLead) }
@@ -40,6 +42,13 @@ fun CallLoggerBottomSheet(
     var nextFollowUpDate by remember { mutableStateOf(targetLead?.nextFollowUpDate ?: "") }
     var showDatePicker by remember { mutableStateOf(false) }
     var isLeadDropdownExpanded by remember { mutableStateOf(false) }
+
+    var studentName by remember(selectedLead) {
+        mutableStateOf(if (selectedLead?.isNamePending == true) "" else selectedLead?.name ?: "")
+    }
+    var studentClass by remember(selectedLead) {
+        mutableStateOf(selectedLead?.courseOrClass ?: "")
+    }
 
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = System.currentTimeMillis()
@@ -58,14 +67,14 @@ fun CallLoggerBottomSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "Log Call Record",
+                text = "Log Call",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
 
-            // Enquiry / Person Selector (General Call or Specific Lead)
+            // Contact Selector
             Column {
-                Text("Enquiry / Person", style = MaterialTheme.typography.labelMedium)
+                Text("Contact", style = MaterialTheme.typography.labelMedium)
                 Spacer(modifier = Modifier.height(6.dp))
 
                 ExposedDropdownMenuBox(
@@ -73,7 +82,7 @@ fun CallLoggerBottomSheet(
                     onExpandedChange = { isLeadDropdownExpanded = it }
                 ) {
                     OutlinedTextField(
-                        value = selectedLead?.let { "${it.name} (${it.phone})" } ?: "General Call (No enquiry selected)",
+                        value = selectedLead?.let { "${it.displayName} (${it.phone})" } ?: "General Call",
                         onValueChange = {},
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isLeadDropdownExpanded) },
@@ -120,21 +129,41 @@ fun CallLoggerBottomSheet(
             }
 
             if (selectedLead != null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = selectedLead!!.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                // In-Call Student Info Enrichment
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = studentName,
+                        onValueChange = { studentName = it },
+                        label = { Text("Student Name") },
+                        placeholder = { Text("e.g. Rahul Sharma") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Column {
+                        OutlinedTextField(
+                            value = studentClass,
+                            onValueChange = { studentClass = it },
+                            label = { Text("Class") },
+                            placeholder = { Text("e.g. Class 10") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        Text(
-                            text = "${selectedLead!!.phone} · ${selectedLead!!.courseOrClass.ifBlank { "No Course Specified" }}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            EnquiryModel.SCHOOL_CLASSES.forEach { cls ->
+                                SuggestionChip(
+                                    onClick = { studentClass = cls },
+                                    label = { Text(cls) },
+                                    colors = if (studentClass.startsWith(cls)) SuggestionChipDefaults.suggestionChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else SuggestionChipDefaults.suggestionChipColors()
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -177,7 +206,7 @@ fun CallLoggerBottomSheet(
             // Optional Status Update
             if (selectedLead != null) {
                 Column {
-                    Text("Update Lead Status", style = MaterialTheme.typography.labelMedium)
+                    Text("Status", style = MaterialTheme.typography.labelMedium)
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier
@@ -197,7 +226,7 @@ fun CallLoggerBottomSheet(
 
                 // Next Follow-up Date with Quick Chips
                 Column {
-                    Text("Reschedule Follow-up", style = MaterialTheme.typography.labelMedium)
+                    Text("Next Follow-up", style = MaterialTheme.typography.labelMedium)
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Row(
@@ -236,7 +265,7 @@ fun CallLoggerBottomSheet(
                     OutlinedTextField(
                         value = nextFollowUpDate,
                         onValueChange = { nextFollowUpDate = it },
-                        label = { Text("Next Follow-up Date (YYYY-MM-DD)") },
+                        label = { Text("Follow-up Date (YYYY-MM-DD)") },
                         placeholder = { Text("e.g. ${LocalDate.now().plusDays(2)}") },
                         trailingIcon = {
                             IconButton(onClick = { showDatePicker = true }) {
@@ -253,8 +282,8 @@ fun CallLoggerBottomSheet(
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
-                label = { Text("Call Discussion Notes") },
-                placeholder = { Text("Summary of discussion, parent response, callback request...") },
+                label = { Text("Remarks") },
+                placeholder = { Text("Notes on call, callback request, queries...") },
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -262,13 +291,13 @@ fun CallLoggerBottomSheet(
             // Submit Button
             Button(
                 onClick = {
-                    onSave(selectedLead, callType, outcome, notes, updatedStatus, nextFollowUpDate)
+                    onSave(selectedLead, callType, outcome, notes, updatedStatus, nextFollowUpDate, studentName, studentClass)
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
             ) {
-                Text("Save Call Record")
+                Text("Save Call")
             }
         }
     }

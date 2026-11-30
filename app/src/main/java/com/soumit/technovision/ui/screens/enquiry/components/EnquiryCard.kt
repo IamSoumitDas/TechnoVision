@@ -35,98 +35,134 @@ fun EnquiryCard(
             enquiry.nextFollowUpDate <= todayDate &&
             enquiry.status !in listOf("Admitted", "Closed")
 
+    val initials = remember(enquiry.name) {
+        if (enquiry.isNamePending) ""
+        else enquiry.name.trim().split("\\s+".toRegex())
+            .mapNotNull { it.firstOrNull()?.toString() }
+            .take(2)
+            .joinToString("")
+            .uppercase()
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDue) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.15f)
+            containerColor = if (isDue) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.12f)
             else MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            // Header: Name, Course/Phone, Options Menu
+            // Top Row: Avatar + Name/Phone/Class + Status Badge & Menu
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = enquiry.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "${enquiry.phone} · ${enquiry.courseOrClass.ifBlank { "General Enquiry" }}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Box {
-                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "Options")
-                    }
-                    DropdownMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false }
+                // Left: Avatar + Title & Info
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = if (enquiry.isNamePending) MaterialTheme.colorScheme.tertiaryContainer
+                        else MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(40.dp)
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("Edit Details") },
-                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                            onClick = {
-                                showMenu = false
-                                onEditClick()
+                        Box(contentAlignment = Alignment.Center) {
+                            if (enquiry.isNamePending) {
+                                Icon(
+                                    imageVector = Icons.Default.Phone,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            } else {
+                                Text(
+                                    text = initials.ifEmpty { "EN" },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
                             }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = if (enquiry.isNamePending) enquiry.phone else enquiry.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        DropdownMenuItem(
-                            text = { Text("Delete Enquiry") },
-                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
-                            onClick = {
-                                showMenu = false
-                                showDeleteConfirmation = true
-                            }
-                        )
+                        val subtitleText = if (enquiry.isNamePending) {
+                            enquiry.courseOrClass
+                        } else {
+                            if (enquiry.courseOrClass.isNotBlank()) "${enquiry.phone} • ${enquiry.courseOrClass}" else enquiry.phone
+                        }
+                        if (subtitleText.isNotBlank()) {
+                            Text(
+                                text = subtitleText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(8.dp))
+                // Right: Status Badge & Options
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (isDue) {
+                        Surface(
+                            shape = MaterialTheme.shapes.extraSmall,
+                            color = MaterialTheme.colorScheme.errorContainer
+                        ) {
+                            Text(
+                                text = "Due",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
 
-            // Badges Row: Stage, Lead Source, Callback Due
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                StatusBadge(status = enquiry.status)
+                    StatusBadge(status = enquiry.status)
 
-                if (enquiry.leadSource.isNotBlank()) {
-                    SuggestionChip(
-                        onClick = {},
-                        label = { Text(enquiry.leadSource, style = MaterialTheme.typography.labelSmall) },
-                        modifier = Modifier.height(26.dp)
-                    )
-                }
-
-                if (enquiry.nextFollowUpDate.isNotBlank()) {
-                    val followText = if (enquiry.nextFollowUpDate == todayDate) "Due Today"
-                    else if (enquiry.nextFollowUpDate < todayDate) "Overdue (${enquiry.nextFollowUpDate})"
-                    else "Callback: ${enquiry.nextFollowUpDate}"
-
-                    SuggestionChip(
-                        onClick = {},
-                        label = { Text(followText, style = MaterialTheme.typography.labelSmall) },
-                        colors = SuggestionChipDefaults.suggestionChipColors(
-                            containerColor = if (isDue) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            labelColor = if (isDue) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                        ),
-                        modifier = Modifier.height(26.dp)
-                    )
+                    Box {
+                        IconButton(onClick = { showMenu = true }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Options", modifier = Modifier.size(18.dp))
+                        }
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Edit") },
+                                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                onClick = {
+                                    showMenu = false
+                                    onEditClick()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete") },
+                                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                                onClick = {
+                                    showMenu = false
+                                    showDeleteConfirmation = true
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -136,7 +172,7 @@ fun EnquiryCard(
                     text = enquiry.notes,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -201,7 +237,7 @@ fun EnquiryCard(
             onDismissRequest = { showDeleteConfirmation = false },
             icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
             title = { Text("Delete Enquiry") },
-            text = { Text("Are you sure you want to delete the enquiry for ${enquiry.name}? This will also cancel all scheduled follow-ups.") },
+            text = { Text("Delete enquiry for ${if (enquiry.isNamePending) enquiry.phone else enquiry.name}?") },
             confirmButton = {
                 TextButton(
                     onClick = {

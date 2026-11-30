@@ -33,6 +33,11 @@ data class EnquiryUiState(
     // Quick Call Logger state
     val isCallLoggerOpen: Boolean = false,
     val activeCallLead: EnquiryModel? = null,
+    // Quick Post-Call Prompt state
+    val pendingPostCallLead: EnquiryModel? = null,
+    val isPostCallPromptVisible: Boolean = false,
+    // Bulk Import state
+    val isBulkImportOpen: Boolean = false,
     // Current user context
     val currentStaffName: String = "Staff"
 ) {
@@ -169,7 +174,7 @@ class EnquiryManagerViewModel @Inject constructor(
                 val match = enquiryRepository.findEnquiryByPhone(phone, excludeId = currentEditingId)
                 if (match != null) {
                     _uiState.update {
-                        it.copy(duplicatePhoneWarning = "Notice: Number already saved for ${match.name} (${match.status})")
+                        it.copy(duplicatePhoneWarning = "Number already saved for ${match.name}")
                     }
                 } else {
                     _uiState.update { it.copy(duplicatePhoneWarning = null) }
@@ -195,11 +200,13 @@ class EnquiryManagerViewModel @Inject constructor(
             return
         }
 
+        val effectiveName = name.trim().ifBlank { "New Enquiry" }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val existing = _uiState.value.editingEnquiry
             val model = existing?.copy(
-                name = name.trim(),
+                name = effectiveName,
                 phone = cleanPhone,
                 courseOrClass = courseOrClass.trim(),
                 status = status,
@@ -207,7 +214,7 @@ class EnquiryManagerViewModel @Inject constructor(
                 nextFollowUpDate = nextFollowUpDate.trim(),
                 notes = notes.trim()
             ) ?: EnquiryModel(
-                name = name.trim(),
+                name = effectiveName,
                 phone = cleanPhone,
                 courseOrClass = courseOrClass.trim(),
                 status = status,
@@ -223,7 +230,7 @@ class EnquiryManagerViewModel @Inject constructor(
                         isLoading = false,
                         isAddEditSheetOpen = false,
                         editingEnquiry = null,
-                        successMessage = if (existing == null) "Enquiry added successfully" else "Enquiry updated"
+                        successMessage = if (existing == null) "Enquiry saved" else "Changes saved"
                     )
                 }
             } else {
@@ -240,7 +247,7 @@ class EnquiryManagerViewModel @Inject constructor(
     fun deleteEnquiry(enquiry: EnquiryModel) {
         viewModelScope.launch {
             enquiryRepository.deleteEnquiry(enquiry.id, enquiry.name)
-            _uiState.update { it.copy(successMessage = "Enquiry removed") }
+            _uiState.update { it.copy(successMessage = "Enquiry deleted") }
         }
     }
 
@@ -268,12 +275,15 @@ class EnquiryManagerViewModel @Inject constructor(
         outcome: String,
         notes: String,
         updatedStatus: String?,
-        nextFollowUpDate: String?
+        nextFollowUpDate: String?,
+        updatedName: String? = null,
+        updatedClass: String? = null
     ) {
         viewModelScope.launch {
+            val finalName = updatedName?.trim()?.ifBlank { null } ?: enquiry?.name ?: "General Call"
             val callLog = CallLogModel(
                 enquiryId = enquiry?.id ?: "",
-                enquiryName = enquiry?.name ?: "General Call",
+                enquiryName = finalName,
                 phone = enquiry?.phone ?: "",
                 callType = callType,
                 outcome = outcome,
@@ -286,7 +296,9 @@ class EnquiryManagerViewModel @Inject constructor(
             val result = enquiryRepository.logCall(
                 callLog = callLog,
                 updateEnquiryStatus = updatedStatus,
-                nextFollowUpDate = nextFollowUpDate
+                nextFollowUpDate = nextFollowUpDate,
+                updateEnquiryName = updatedName,
+                updateEnquiryClass = updatedClass
             )
 
             if (result.isSuccess) {
@@ -294,7 +306,7 @@ class EnquiryManagerViewModel @Inject constructor(
                     it.copy(
                         isCallLoggerOpen = false,
                         activeCallLead = null,
-                        successMessage = "Call record logged"
+                        successMessage = "Call logged"
                     )
                 }
             } else {
@@ -305,6 +317,172 @@ class EnquiryManagerViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun openBulkImport() {
+        _uiState.update { it.copy(isBulkImportOpen = true) }
+    }
+
+    fun closeBulkImport() {
+        _uiState.update { it.copy(isBulkImportOpen = false) }
+    }
+
+    fun importBulkPhoneNumbers(
+        rawText: String,
+        leadSource: String,
+        defaultFollowUpDate: String = ""
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+
+            // Extract all candidate phone numbers (10 digits)
+            val tokens = rawText.split("\n", ",", ";", "\t", " ", "|")
+            val candidateNumbers = mutableSetOf<String>()
+
+            for (token in tokens) {
+                val digits = token.filter { it.isDigit() }
+                if (digits.length >= 10) {
+                    val tenDigits = digits.takeLast(10)
+                    if (tenDigits.length == 10 && tenDigits.first() in '6'..'9') {
+                        candidateNumbers.add(tenDigits)
+                    }
+                }
+            }
+
+            if (candidateNumbers.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = "No 10-digit numbers found in pasted text"
+                    )
+                }
+                return@launch
+            }
+
+            // Check existing numbers
+            val currentPhones = _uiState.value.enquiries
+                .filter { !it.isDeleted }
+                .map { it.phone.filter { ch -> ch.isDigit() }.takeLast(10) }
+                .toSet()
+
+            val newNumbers = candidateNumbers.filter { it !in currentPhones }
+            val duplicateCount = candidateNumbers.size - newNumbers.size
+
+            if (newNumbers.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isBulkImportOpen = false,
+                        errorMessage = "All numbers are already saved in enquiries"
+                    )
+                }
+                return@launch
+            }
+
+            val newEnquiries = newNumbers.map { phone ->
+                EnquiryModel(
+                    name = "New Enquiry",
+                    phone = phone,
+                    courseOrClass = "",
+                    status = "New",
+                    leadSource = leadSource.ifBlank { "Management" },
+                    nextFollowUpDate = defaultFollowUpDate,
+                    notes = "Imported from phone list"
+                )
+            }
+
+            val result = enquiryRepository.saveBulkEnquiries(newEnquiries)
+            if (result.isSuccess) {
+                val addedCount = result.getOrNull() ?: newEnquiries.size
+                val msg = if (duplicateCount > 0) {
+                    "$addedCount numbers imported ($duplicateCount existing skipped)"
+                } else {
+                    "$addedCount numbers imported"
+                }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isBulkImportOpen = false,
+                        successMessage = msg
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = result.exceptionOrNull()?.message ?: "Failed to import numbers"
+                    )
+                }
+            }
+        }
+    }
+
+    fun onInitiatedCall(enquiry: EnquiryModel) {
+        _uiState.update {
+            it.copy(
+                pendingPostCallLead = enquiry,
+                isPostCallPromptVisible = false
+            )
+        }
+    }
+
+    fun onAppResumed() {
+        if (_uiState.value.pendingPostCallLead != null) {
+            _uiState.update { it.copy(isPostCallPromptVisible = true) }
+        }
+    }
+
+    fun dismissPostCallPrompt() {
+        _uiState.update {
+            it.copy(
+                pendingPostCallLead = null,
+                isPostCallPromptVisible = false
+            )
+        }
+    }
+
+    fun openCallLoggerFromPrompt() {
+        val lead = _uiState.value.pendingPostCallLead
+        _uiState.update {
+            it.copy(
+                pendingPostCallLead = null,
+                isPostCallPromptVisible = false,
+                isCallLoggerOpen = true,
+                activeCallLead = lead
+            )
+        }
+    }
+
+    fun quickLogCall(outcome: String) {
+        val lead = _uiState.value.pendingPostCallLead ?: return
+        val tomorrow = LocalDate.now().plusDays(1).toString()
+        val mappedOutcome = when (outcome) {
+            "Busy" -> "Other"
+            else -> outcome
+        }
+        val note = when (outcome) {
+            "No Answer" -> "No answer on call"
+            "Busy" -> "Call busy / rejected"
+            else -> ""
+        }
+        val updatedStatus = if (lead.status == "New") "Contacted" else null
+
+        // Clear prompt immediately
+        _uiState.update {
+            it.copy(
+                pendingPostCallLead = null,
+                isPostCallPromptVisible = false
+            )
+        }
+
+        saveCallRecord(
+            enquiry = lead,
+            callType = "Outgoing",
+            outcome = mappedOutcome,
+            notes = note,
+            updatedStatus = updatedStatus,
+            nextFollowUpDate = tomorrow
+        )
     }
 
     fun reportError(message: String) {

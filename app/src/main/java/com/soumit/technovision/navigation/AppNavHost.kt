@@ -110,9 +110,9 @@ fun AppNavHost(
                 roleSubtitle = "Techno Vision Portal",
                 sections = listOf(
                     PortalSectionModel(
-                        title = "Admissions & Leads",
+                        title = "Admissions & Enquiries",
                         actions = listOf(
-                            PortalAction("Enquiries & Calls", "Manage leads & call follow-ups", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.EnquiryManager) }
+                            PortalAction("Enquiries & Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.EnquiryManager) }
                         )
                     ),
                     PortalSectionModel(
@@ -188,9 +188,9 @@ fun AppNavHost(
                 roleSubtitle = "Techno Vision Portal",
                 sections = listOf(
                     PortalSectionModel(
-                        title = "Admissions & Leads",
+                        title = "Admissions & Enquiries",
                         actions = listOf(
-                            PortalAction("Enquiries & Calls", "Manage leads & call follow-ups", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.EnquiryManager) }
+                            PortalAction("Enquiries & Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.EnquiryManager) }
                         )
                     ),
                     PortalSectionModel(

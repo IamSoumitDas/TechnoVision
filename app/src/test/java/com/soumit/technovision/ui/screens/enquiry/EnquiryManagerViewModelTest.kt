@@ -69,7 +69,9 @@ class EnquiryManagerViewModelTest {
         override suspend fun logCall(
             callLog: CallLogModel,
             updateEnquiryStatus: String?,
-            nextFollowUpDate: String?
+            nextFollowUpDate: String?,
+            updateEnquiryName: String?,
+            updateEnquiryClass: String?
         ): Result<String> {
             val id = callLog.id.ifBlank { "call-${savedCalls.size + 1}" }
             savedCalls.add(callLog.copy(id = id))
@@ -80,6 +82,8 @@ class EnquiryManagerViewModelTest {
                 if (idx != -1) {
                     val current = savedEnquiries[idx]
                     val updated = current.copy(
+                        name = if (!updateEnquiryName.isNullOrBlank()) updateEnquiryName else current.name,
+                        courseOrClass = if (!updateEnquiryClass.isNullOrBlank()) updateEnquiryClass else current.courseOrClass,
                         status = updateEnquiryStatus ?: current.status,
                         nextFollowUpDate = nextFollowUpDate ?: current.nextFollowUpDate
                     )
@@ -88,6 +92,15 @@ class EnquiryManagerViewModelTest {
                 }
             }
             return Result.success(id)
+        }
+
+        override suspend fun saveBulkEnquiries(enquiries: List<EnquiryModel>): Result<Int> {
+            enquiries.forEach { enquiry ->
+                val id = enquiry.id.ifBlank { "test-${savedEnquiries.size + 1}" }
+                savedEnquiries.add(enquiry.copy(id = id))
+            }
+            enquiriesFlow.value = savedEnquiries.toList()
+            return Result.success(enquiries.size)
         }
 
         override suspend fun findEnquiryByPhone(phone: String, excludeId: String?): EnquiryModel? {
@@ -226,5 +239,176 @@ class EnquiryManagerViewModelTest {
         val updatedEnquiry = vm.uiState.value.enquiries.first()
         assertEquals("Contacted", updatedEnquiry.status)
         assertEquals(nextDate, updatedEnquiry.nextFollowUpDate)
+    }
+
+    @Test
+    fun testSaveEnquiryWithoutNameDefaultsToNewEnquiry() = runTest(testDispatcher) {
+        val vm = EnquiryManagerViewModel(fakeEnquiryRepo, fakeAuthRepo)
+        advanceUntilIdle()
+
+        // Management enters phone number only without student name
+        vm.saveEnquiry(
+            name = "",
+            phone = "9830099887",
+            courseOrClass = "",
+            status = "New",
+            leadSource = "Management",
+            nextFollowUpDate = "",
+            notes = "Direct phone number from management"
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, vm.uiState.value.enquiries.size)
+        val saved = vm.uiState.value.enquiries.first()
+        assertEquals("New Enquiry", saved.name)
+        assertEquals("9830099887", saved.phone)
+        assertTrue(saved.isNamePending)
+    }
+
+    @Test
+    fun testBulkImportPhoneNumbersFiltersDuplicatesAndParses() = runTest(testDispatcher) {
+        val vm = EnquiryManagerViewModel(fakeEnquiryRepo, fakeAuthRepo)
+        advanceUntilIdle()
+
+        // Pre-existing number
+        vm.saveEnquiry("Existing Student", "9830011111", "Class 10", "New", "Walk-in", "", "")
+        advanceUntilIdle()
+
+        val rawPastedText = """
+            9830011111
+            +91 9830022222
+            9830033333, 9830022222
+            invalid-number
+            9830044444
+        """.trimIndent()
+
+        vm.importBulkPhoneNumbers(
+            rawText = rawPastedText,
+            leadSource = "Management",
+            defaultFollowUpDate = "2026-12-05"
+        )
+        advanceUntilIdle()
+
+        // 9830011111 was existing (skipped)
+        // 9830022222 appeared twice (deduplicated)
+        // 9830033333 and 9830044444 added
+        // Total saved in repository: 1 (existing) + 3 (new) = 4
+        assertEquals(4, vm.uiState.value.enquiries.size)
+        assertTrue(vm.uiState.value.successMessage!!.contains("3 numbers imported"))
+    }
+
+    @Test
+    fun testLogCallEnrichesStudentNameAndClass() = runTest(testDispatcher) {
+        val vm = EnquiryManagerViewModel(fakeEnquiryRepo, fakeAuthRepo)
+        advanceUntilIdle()
+
+        // Initial lead was entered with phone only
+        vm.saveEnquiry("", "9874561230", "", "New", "Management", "", "")
+        advanceUntilIdle()
+
+        val lead = vm.uiState.value.enquiries.first()
+        assertTrue(lead.isNamePending)
+
+        // Receptionist calls, learns name is "Debanjan Sen" and class is "Class 10 ICSE"
+        vm.saveCallRecord(
+            enquiry = lead,
+            callType = "Outgoing",
+            outcome = "Answered",
+            notes = "Spoke with mother. Inquiring about Class 10 ICSE Computer applications book.",
+            updatedStatus = "Interested",
+            nextFollowUpDate = "2026-12-03",
+            updatedName = "Debanjan Sen",
+            updatedClass = "Class 10 ICSE"
+        )
+        advanceUntilIdle()
+
+        val updated = vm.uiState.value.enquiries.first()
+        assertEquals("Debanjan Sen", updated.name)
+        assertEquals("Class 10 ICSE", updated.courseOrClass)
+        assertEquals("Interested", updated.status)
+        assertEquals("2026-12-03", updated.nextFollowUpDate)
+        assertEquals(false, updated.isNamePending)
+
+        // Call log also reflects the student's name
+        assertEquals(1, vm.uiState.value.callLogs.size)
+        assertEquals("Debanjan Sen", vm.uiState.value.callLogs.first().enquiryName)
+    }
+
+    @Test
+    fun testInitiateCallAndResumeShowsPostCallPrompt() = runTest(testDispatcher) {
+        val vm = EnquiryManagerViewModel(fakeEnquiryRepo, fakeAuthRepo)
+        advanceUntilIdle()
+
+        vm.saveEnquiry("Pooja Saha", "9876500112", "Class 9", "New", "Management", "", "")
+        advanceUntilIdle()
+        val enquiry = vm.uiState.value.enquiries.first()
+
+        // Receptionist taps Call button on card
+        vm.onInitiatedCall(enquiry)
+        assertEquals(enquiry, vm.uiState.value.pendingPostCallLead)
+        assertEquals(false, vm.uiState.value.isPostCallPromptVisible)
+
+        // App resumes after dialer closes
+        vm.onAppResumed()
+        assertEquals(true, vm.uiState.value.isPostCallPromptVisible)
+
+        // Receptionist chooses to dismiss
+        vm.dismissPostCallPrompt()
+        assertNull(vm.uiState.value.pendingPostCallLead)
+        assertEquals(false, vm.uiState.value.isPostCallPromptVisible)
+    }
+
+    @Test
+    fun testQuickLogNoAnswerSetsFollowUpToTomorrow() = runTest(testDispatcher) {
+        val vm = EnquiryManagerViewModel(fakeEnquiryRepo, fakeAuthRepo)
+        advanceUntilIdle()
+
+        vm.saveEnquiry("Rohan Sen", "9830099112", "Class 8", "New", "Management", "", "")
+        advanceUntilIdle()
+        val enquiry = vm.uiState.value.enquiries.first()
+
+        vm.onInitiatedCall(enquiry)
+        vm.onAppResumed()
+
+        // Quick log: No Answer
+        vm.quickLogCall("No Answer")
+        advanceUntilIdle()
+
+        // Prompt dismissed
+        assertNull(vm.uiState.value.pendingPostCallLead)
+        assertEquals(false, vm.uiState.value.isPostCallPromptVisible)
+
+        // Call log created
+        assertEquals(1, vm.uiState.value.callLogs.size)
+        val call = vm.uiState.value.callLogs.first()
+        assertEquals("Outgoing", call.callType)
+        assertEquals("No Answer", call.outcome)
+        assertEquals("No answer on call", call.notes)
+
+        // Enquiry status updated to Contacted and follow-up scheduled for tomorrow
+        val updatedEnquiry = vm.uiState.value.enquiries.first()
+        assertEquals("Contacted", updatedEnquiry.status)
+        assertEquals(LocalDate.now().plusDays(1).toString(), updatedEnquiry.nextFollowUpDate)
+    }
+
+    @Test
+    fun testOpenCallLoggerFromPromptPrefillsLead() = runTest(testDispatcher) {
+        val vm = EnquiryManagerViewModel(fakeEnquiryRepo, fakeAuthRepo)
+        advanceUntilIdle()
+
+        vm.saveEnquiry("Debu Roy", "9831122445", "Class 10", "New", "Management", "", "")
+        advanceUntilIdle()
+        val enquiry = vm.uiState.value.enquiries.first()
+
+        vm.onInitiatedCall(enquiry)
+        vm.onAppResumed()
+
+        // User taps "Answered — Add Details"
+        vm.openCallLoggerFromPrompt()
+
+        assertEquals(true, vm.uiState.value.isCallLoggerOpen)
+        assertEquals(enquiry, vm.uiState.value.activeCallLead)
+        assertNull(vm.uiState.value.pendingPostCallLead)
+        assertEquals(false, vm.uiState.value.isPostCallPromptVisible)
     }
 }

@@ -31,8 +31,11 @@ interface EnquiryRepository {
     suspend fun logCall(
         callLog: CallLogModel,
         updateEnquiryStatus: String? = null,
-        nextFollowUpDate: String? = null
+        nextFollowUpDate: String? = null,
+        updateEnquiryName: String? = null,
+        updateEnquiryClass: String? = null
     ): Result<String>
+    suspend fun saveBulkEnquiries(enquiries: List<EnquiryModel>): Result<Int>
     suspend fun findEnquiryByPhone(phone: String, excludeId: String? = null): EnquiryModel?
 }
 
@@ -317,14 +320,75 @@ class FirestoreEnquiryRepository(
         return Result.success(Unit)
     }
 
+    override suspend fun saveBulkEnquiries(enquiries: List<EnquiryModel>): Result<Int> {
+        if (enquiries.isEmpty()) return Result.success(0)
+        val now = System.currentTimeMillis()
+        val entities = enquiries.map { enquiry ->
+            val id = enquiry.id.ifBlank { UUID.randomUUID().toString() }
+            EnquiryEntity(
+                id = id,
+                name = enquiry.name.ifBlank { "New Enquiry" },
+                phone = enquiry.phone,
+                courseOrClass = enquiry.courseOrClass,
+                status = enquiry.status.ifBlank { "New" },
+                leadSource = enquiry.leadSource.ifBlank { "Management" },
+                nextFollowUpDate = enquiry.nextFollowUpDate,
+                notes = enquiry.notes,
+                createdAt = if (enquiry.createdAt > 0L) enquiry.createdAt else now,
+                updatedAt = now,
+                isDeleted = 0,
+                convertedStudentId = null
+            )
+        }
+
+        // 1. Bulk insert in Room
+        enquiryDao.upsertAll(entities)
+
+        // 2. Batch commit to Firestore
+        try {
+            val batch = firestore.batch()
+            entities.forEach { entity ->
+                val docRef = firestore.collection(ENQUIRIES_COLLECTION).document(entity.id)
+                val map = hashMapOf(
+                    "id" to entity.id,
+                    "name" to entity.name,
+                    "phone" to entity.phone,
+                    "courseOrClass" to entity.courseOrClass,
+                    "status" to entity.status,
+                    "leadSource" to entity.leadSource,
+                    "nextFollowUpDate" to entity.nextFollowUpDate,
+                    "notes" to entity.notes,
+                    "createdAt" to Timestamp(Date(entity.createdAt)),
+                    "updatedAt" to Timestamp(Date(entity.updatedAt)),
+                    "isDeleted" to false,
+                    "convertedStudentId" to null
+                )
+                batch.set(docRef, map)
+            }
+            batch.commit().await()
+
+            auditLogRepository?.log(
+                action = "BULK_IMPORT_ENQUIRIES",
+                details = "Bulk imported ${entities.size} student phone numbers"
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Offline bulk import: saved ${entities.size} entities locally, Firestore sync deferred", e)
+        }
+
+        return Result.success(entities.size)
+    }
+
     override suspend fun logCall(
         callLog: CallLogModel,
         updateEnquiryStatus: String?,
-        nextFollowUpDate: String?
+        nextFollowUpDate: String?,
+        updateEnquiryName: String?,
+        updateEnquiryClass: String?
     ): Result<String> {
         val callId = callLog.id.ifBlank { UUID.randomUUID().toString() }
         val now = System.currentTimeMillis()
-        val updatedCall = callLog.copy(id = callId, timestamp = now)
+        val effectiveEnquiryName = updateEnquiryName?.trim()?.ifBlank { null } ?: callLog.enquiryName
+        val updatedCall = callLog.copy(id = callId, enquiryName = effectiveEnquiryName, timestamp = now)
 
         val entity = CallLogEntity(
             id = updatedCall.id,
@@ -343,11 +407,20 @@ class FirestoreEnquiryRepository(
         // 1. Save Call to Room
         callLogDao.upsert(entity)
 
-        // 2. Optionally update Enquiry status or next follow up date
-        if (callLog.enquiryId.isNotBlank() && (updateEnquiryStatus != null || nextFollowUpDate != null)) {
+        // 2. Optionally update Enquiry status, follow up date, name or class
+        val hasEnquiryUpdates = updateEnquiryStatus != null ||
+                nextFollowUpDate != null ||
+                !updateEnquiryName.isNullOrBlank() ||
+                !updateEnquiryClass.isNullOrBlank()
+
+        if (callLog.enquiryId.isNotBlank() && hasEnquiryUpdates) {
             val existing = enquiryDao.getEnquiry(callLog.enquiryId)
             if (existing != null) {
+                val newName = if (!updateEnquiryName.isNullOrBlank()) updateEnquiryName.trim() else existing.name
+                val newClass = if (!updateEnquiryClass.isNullOrBlank()) updateEnquiryClass.trim() else existing.courseOrClass
                 val updatedEnquiry = existing.copy(
+                    name = newName,
+                    courseOrClass = newClass,
                     status = updateEnquiryStatus ?: existing.status,
                     nextFollowUpDate = nextFollowUpDate ?: existing.nextFollowUpDate,
                     updatedAt = now
@@ -360,6 +433,8 @@ class FirestoreEnquiryRepository(
                     )
                     if (updateEnquiryStatus != null) updates["status"] = updateEnquiryStatus
                     if (nextFollowUpDate != null) updates["nextFollowUpDate"] = nextFollowUpDate
+                    if (!updateEnquiryName.isNullOrBlank()) updates["name"] = newName
+                    if (!updateEnquiryClass.isNullOrBlank()) updates["courseOrClass"] = newClass
                     firestore.collection(ENQUIRIES_COLLECTION).document(callLog.enquiryId).update(updates).await()
                 } catch (e: Exception) {
                     Log.w(TAG, "Offline enquiry update on call log", e)

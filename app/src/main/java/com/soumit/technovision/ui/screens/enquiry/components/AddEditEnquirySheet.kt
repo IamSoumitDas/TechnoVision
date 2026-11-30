@@ -59,7 +59,7 @@ fun AddEditEnquiryBottomSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = if (editingEnquiry == null) "New Student Enquiry" else "Edit Enquiry Details",
+                text = if (editingEnquiry == null) "New Enquiry" else "Edit Enquiry",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -68,8 +68,8 @@ fun AddEditEnquiryBottomSheet(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Student or Parent Name *") },
-                placeholder = { Text("e.g. Rahul Sharma") },
+                label = { Text("Student Name") },
+                placeholder = { Text("Optional if unknown") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -83,8 +83,8 @@ fun AddEditEnquiryBottomSheet(
                         phone = sanitized
                         onPhoneChange(sanitized)
                     },
-                    label = { Text("Phone Number *") },
-                    placeholder = { Text("10-digit mobile number") },
+                    label = { Text("Mobile Number *") },
+                    placeholder = { Text("10-digit number") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -98,19 +98,36 @@ fun AddEditEnquiryBottomSheet(
                 }
             }
 
-            // Target Course or Class
-            OutlinedTextField(
-                value = course,
-                onValueChange = { course = it },
-                label = { Text("Course / Class Interested In") },
-                placeholder = { Text("e.g. Computer Basics / Class 10") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // Lead Source
+            // Target Class
             Column {
-                Text("How did they find Techno Vision?", style = MaterialTheme.typography.labelMedium)
+                OutlinedTextField(
+                    value = course,
+                    onValueChange = { course = it },
+                    label = { Text("Class") },
+                    placeholder = { Text("e.g. Class 10") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    EnquiryModel.SCHOOL_CLASSES.forEach { cls ->
+                        SuggestionChip(
+                            onClick = { course = cls },
+                            label = { Text(cls) },
+                            colors = if (course.startsWith(cls)) SuggestionChipDefaults.suggestionChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else SuggestionChipDefaults.suggestionChipColors()
+                        )
+                    }
+                }
+            }
+
+            // Source
+            Column {
+                Text("Source", style = MaterialTheme.typography.labelMedium)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier
@@ -130,7 +147,7 @@ fun AddEditEnquiryBottomSheet(
 
             // Status
             Column {
-                Text("Lead Stage", style = MaterialTheme.typography.labelMedium)
+                Text("Status", style = MaterialTheme.typography.labelMedium)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier
@@ -150,7 +167,7 @@ fun AddEditEnquiryBottomSheet(
 
             // Next Follow-up Date with Quick Date Chips
             Column {
-                Text("Next Callback / Follow-up Date", style = MaterialTheme.typography.labelMedium)
+                Text("Next Follow-up", style = MaterialTheme.typography.labelMedium)
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Row(
@@ -195,7 +212,7 @@ fun AddEditEnquiryBottomSheet(
                 OutlinedTextField(
                     value = followUpDate,
                     onValueChange = { followUpDate = it },
-                    label = { Text("Scheduled Date (YYYY-MM-DD)") },
+                    label = { Text("Follow-up Date (YYYY-MM-DD)") },
                     placeholder = { Text("e.g. ${LocalDate.now().plusDays(2)}") },
                     trailingIcon = {
                         IconButton(onClick = { showDatePicker = true }) {
@@ -211,8 +228,8 @@ fun AddEditEnquiryBottomSheet(
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
-                label = { Text("Enquiry Notes / Queries") },
-                placeholder = { Text("Specific batch timing, fees query, or parent requirements...") },
+                label = { Text("Remarks") },
+                placeholder = { Text("Any details, timings, or remarks...") },
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -222,7 +239,7 @@ fun AddEditEnquiryBottomSheet(
                 onClick = {
                     onSave(name, phone, course, status, source, followUpDate, notes)
                 },
-                enabled = name.isNotBlank() && phone.isNotBlank(),
+                enabled = phone.filter { it.isDigit() }.length >= 10,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
