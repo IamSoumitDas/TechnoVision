@@ -8,6 +8,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Surface
@@ -15,10 +16,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
 import com.soumit.technovision.navigation.AppNavHost
 import com.soumit.technovision.navigation.Screen
+import com.soumit.technovision.ui.common.TechnoVisionLogo
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -28,6 +31,7 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
@@ -47,6 +51,11 @@ class MainActivity : ComponentActivity() {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
                             ) {
+                                TechnoVisionLogo(
+                                    modifier = Modifier.size(80.dp),
+                                    isAnimating = true
+                                )
+                                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(20.dp))
                                 LoadingIndicator()
                                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
                                 androidx.compose.material3.Text(

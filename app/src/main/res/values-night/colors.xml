@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Splash Screen Fallback Colors (API 26-30, Dark) -->
+    <color name="splash_background">#FF12131F</color>
+    <color name="splash_t_color">#FFA5B4FC</color>
+    <color name="splash_v_color">#FFF8FAFC</color>
+    <color name="splash_diamond_color">#FF38BDF8</color>
+</resources>

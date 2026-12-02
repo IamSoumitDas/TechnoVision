@@ -36,7 +36,7 @@ android {
 
     defaultConfig {
         applicationId = "com.soumit.technovision"
-        minSdk = 29
+        minSdk = 26
         targetSdk = 37
         versionCode = autoVersionCode
         versionName = autoVersionName
@@ -109,6 +109,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.play.services)

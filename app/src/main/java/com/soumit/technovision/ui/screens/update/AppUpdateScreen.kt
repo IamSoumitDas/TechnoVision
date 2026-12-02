@@ -1,7 +1,6 @@
 package com.soumit.technovision.ui.screens.update
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -13,7 +12,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,6 +26,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.AppUpdateInfo
 import com.soumit.technovision.data.model.DownloadStatus
+import com.soumit.technovision.ui.common.TechnoVisionLogo
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.ApkInstaller
 import java.util.Locale
@@ -93,20 +92,12 @@ fun AppUpdateContent(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             // App Identity Hero
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.SystemUpdate,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(32.dp)
-                )
-            }
+            TechnoVisionLogo(
+                modifier = Modifier.size(68.dp),
+                badgeShape = CircleShape,
+                isAnimating = uiState.isChecking || uiState.downloadStatus is DownloadStatus.Progress,
+                contentDescription = "Techno Vision"
+            )
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

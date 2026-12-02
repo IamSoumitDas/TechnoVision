@@ -7,4 +7,10 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Splash Screen Fallback Colors (API 26-30, Light) -->
+    <color name="splash_background">#FFF7F8FD</color>
+    <color name="splash_t_color">#FF4F46E5</color>
+    <color name="splash_v_color">#FF1E1B4B</color>
+    <color name="splash_diamond_color">#FF0284C7</color>
 </resources>
