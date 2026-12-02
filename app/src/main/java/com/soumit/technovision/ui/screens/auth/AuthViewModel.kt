@@ -3,6 +3,7 @@ package com.soumit.technovision.ui.screens.auth
 import android.util.Patterns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.soumit.technovision.data.local.DeltaSyncManager
 import com.soumit.technovision.data.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +24,8 @@ data class AuthUiState(
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val deltaSyncManager: DeltaSyncManager? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -69,6 +71,7 @@ class AuthViewModel @Inject constructor(
             val result = authRepository.signIn(state.email.trim(), state.password)
             if (result.isSuccess) {
                 val role = result.getOrThrow()
+                deltaSyncManager?.startLiveDeltaSync()
                 _uiState.update {
                     it.copy(
                         isLoading = false,

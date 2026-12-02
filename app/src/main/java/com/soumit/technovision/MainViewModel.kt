@@ -2,6 +2,8 @@ package com.soumit.technovision
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.soumit.technovision.data.local.SettingsPreferences
+import com.soumit.technovision.data.local.ThemeMode
 import com.soumit.technovision.data.repository.AuthRepository
 import com.soumit.technovision.navigation.Screen
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -18,6 +20,8 @@ data class MainUiState(
     val isLoadingData: Boolean = false,
     val loadingMessage: String = "Loading...",
     val isOnline: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = true,
     val updateInfo: com.soumit.technovision.data.model.AppUpdateInfo? = null,
     val downloadStatus: com.soumit.technovision.data.model.DownloadStatus = com.soumit.technovision.data.model.DownloadStatus.Idle,
     val showUpdateDialog: Boolean = false
@@ -31,20 +35,37 @@ class MainViewModel @Inject constructor(
     private val feeRepository: com.soumit.technovision.data.repository.FeeRepository? = null,
     private val deltaSyncManager: com.soumit.technovision.data.local.DeltaSyncManager? = null,
     private val networkMonitor: com.soumit.technovision.util.NetworkMonitor? = null,
-    private val appUpdateRepository: com.soumit.technovision.data.repository.AppUpdateRepository? = null
+    private val appUpdateRepository: com.soumit.technovision.data.repository.AppUpdateRepository? = null,
+    private val settingsPreferences: SettingsPreferences? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     init {
+        observeSettings()
         determineStartDestination()
         observeNetwork()
         checkForAppUpdate()
     }
 
+    private fun observeSettings() {
+        val prefs = settingsPreferences ?: return
+        viewModelScope.launch {
+            prefs.themeMode.collect { mode ->
+                _uiState.update { it.copy(themeMode = mode) }
+            }
+        }
+        viewModelScope.launch {
+            prefs.dynamicColor.collect { dynamic ->
+                _uiState.update { it.copy(dynamicColor = dynamic) }
+            }
+        }
+    }
+
     private fun checkForAppUpdate() {
         if (appUpdateRepository == null) return
+        if (settingsPreferences?.autoCheckUpdates?.value == false) return
         viewModelScope.launch {
             val result = appUpdateRepository.checkForUpdate()
             result.getOrNull()?.let { updateInfo ->

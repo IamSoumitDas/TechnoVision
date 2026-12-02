@@ -21,7 +21,9 @@ object RepositoryModule {
     fun provideDeltaSyncManager(
         localDb: LocalDatabase,
         firestore: FirebaseFirestore
-    ): DeltaSyncManager = DeltaSyncManager(localDb, firestore)
+    ): DeltaSyncManager =
+        com.soumit.technovision.TechnoVisionApplication.instance?.container?.deltaSyncManager
+            ?: DeltaSyncManager(localDb, firestore)
 
     @Provides
     @Singleton

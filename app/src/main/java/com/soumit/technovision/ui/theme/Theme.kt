@@ -44,21 +44,40 @@ fun TechnoVisionTheme(
         else -> LightColorScheme
     }
 
-    // Lockdown / Offline mode: Shift primary colors to Warm Amber / Terracotta
+    // Offline / Read-Only mode: Shift primary, secondary, and tertiary to muted neutral slate
+    // so error/errorContainer remain distinct for OfflineWarningBanner, overdue fees, and rejections
     val colorScheme = if (!isOnline) {
         if (darkTheme) {
             baseScheme.copy(
                 primary = OfflineDarkPrimary,
                 onPrimary = OfflineDarkOnPrimary,
                 primaryContainer = OfflineDarkPrimaryContainer,
-                onPrimaryContainer = OfflineDarkOnPrimaryContainer
+                onPrimaryContainer = OfflineDarkOnPrimaryContainer,
+                secondary = OfflineDarkSecondary,
+                onSecondary = OfflineDarkOnSecondary,
+                secondaryContainer = OfflineDarkSecondaryContainer,
+                onSecondaryContainer = OfflineDarkOnSecondaryContainer,
+                tertiary = OfflineDarkTertiary,
+                onTertiary = OfflineDarkOnTertiary,
+                tertiaryContainer = OfflineDarkTertiaryContainer,
+                onTertiaryContainer = OfflineDarkOnTertiaryContainer,
+                surfaceTint = OfflineDarkPrimary
             )
         } else {
             baseScheme.copy(
-                primary = OfflineWarningPrimary,
-                onPrimary = OfflineWarningOnPrimary,
-                primaryContainer = OfflineWarningPrimaryContainer,
-                onPrimaryContainer = OfflineWarningOnPrimaryContainer
+                primary = OfflineLightPrimary,
+                onPrimary = OfflineLightOnPrimary,
+                primaryContainer = OfflineLightPrimaryContainer,
+                onPrimaryContainer = OfflineLightOnPrimaryContainer,
+                secondary = OfflineLightSecondary,
+                onSecondary = OfflineLightOnSecondary,
+                secondaryContainer = OfflineLightSecondaryContainer,
+                onSecondaryContainer = OfflineLightOnSecondaryContainer,
+                tertiary = OfflineLightTertiary,
+                onTertiary = OfflineLightOnTertiary,
+                tertiaryContainer = OfflineLightTertiaryContainer,
+                onTertiaryContainer = OfflineLightOnTertiaryContainer,
+                surfaceTint = OfflineLightPrimary
             )
         }
     } else {

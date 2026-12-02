@@ -64,6 +64,8 @@
     <string name="action_faculty_attendance_desc">Submit attendance request</string>
     <string name="action_activity_history">Activity Logs</string>
     <string name="action_activity_history_desc">Center activity &amp; audit trail</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_settings_desc">Preferences, sync &amp; account</string>
 
     <!-- Screen Titles -->
     <string name="title_student_directory">Student Directory</string>
@@ -81,6 +83,7 @@
     <string name="title_verify_teacher_attendance">Verify Faculty Attendance</string>
     <string name="title_faculty_attendance_viewer">Faculty Attendance Records</string>
     <string name="title_birthday_calendar">Birthday Calendar</string>
+    <string name="title_settings">Settings</string>
 
     <!-- Student Directory -->
     <string name="student_search_hint">Search by name, school, class, phone…</string>

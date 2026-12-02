@@ -76,6 +76,9 @@ sealed interface Screen {
 
     @Serializable
     data object AppUpdate : Screen
+
+    @Serializable
+    data object Settings : Screen
 }
 
 object Routes {
@@ -98,6 +101,7 @@ object Routes {
     const val GLOBAL_HISTORY = "global_history"
     const val FACULTY_ATTENDANCE_VIEWER = "faculty_attendance_viewer"
     const val BIRTHDAY_CALENDAR = "birthday_calendar"
+    const val SETTINGS = "settings"
 
     fun studentViewer(studentId: String) = "student_viewer/$studentId"
     fun updateDeleteStudent(studentId: String) = "update_delete_student/$studentId"

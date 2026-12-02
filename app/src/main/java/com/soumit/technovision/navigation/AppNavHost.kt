@@ -37,6 +37,7 @@ import com.soumit.technovision.ui.screens.students.StudentDirectoryScreen
 import com.soumit.technovision.ui.screens.students.StudentViewerScreen
 import com.soumit.technovision.ui.screens.students.UpdateDeleteStudentScreen
 import com.soumit.technovision.ui.screens.enquiry.EnquiryManagerScreen
+import com.soumit.technovision.ui.screens.settings.SettingsScreen
 import com.soumit.technovision.ui.screens.update.AppUpdateScreen
 
 @Composable
@@ -140,6 +141,7 @@ fun AppNavHost(
                         title = "System",
                         actions = listOf(
                             PortalAction("Activity Logs", "Center activity & audit trail", Icons.Default.History) { navController.navigate(Screen.SystemLogs) },
+                            PortalAction("Settings", "Preferences, sync & account", Icons.Default.Settings) { navController.navigate(Screen.Settings) },
                             PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { navController.navigate(Screen.AppUpdate) }
                         )
                     )
@@ -174,6 +176,7 @@ fun AppNavHost(
                         title = "System",
                         actions = listOf(
                             PortalAction("Activity Logs", "Center activity & audit trail", Icons.Default.History) { navController.navigate(Screen.SystemLogs) },
+                            PortalAction("Settings", "Preferences, sync & account", Icons.Default.Settings) { navController.navigate(Screen.Settings) },
                             PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { navController.navigate(Screen.AppUpdate) }
                         )
                     )
@@ -216,6 +219,7 @@ fun AppNavHost(
                         title = "System",
                         actions = listOf(
                             PortalAction("Activity Logs", "Center activity & audit trail", Icons.Default.History) { navController.navigate(Screen.SystemLogs) },
+                            PortalAction("Settings", "Preferences, sync & account", Icons.Default.Settings) { navController.navigate(Screen.Settings) },
                             PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { navController.navigate(Screen.AppUpdate) }
                         )
                     )
@@ -361,6 +365,18 @@ fun AppNavHost(
         composable<Screen.AppUpdate> {
             AppUpdateScreen(
                 onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<Screen.Settings> {
+            SettingsScreen(
+                onBack = { navController.popBackStack<Screen.Settings>(inclusive = true) },
+                onSignedOut = {
+                    navController.navigate(Screen.Auth) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
             )
         }
     }

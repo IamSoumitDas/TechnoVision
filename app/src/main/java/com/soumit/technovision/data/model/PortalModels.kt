@@ -42,7 +42,9 @@ object PortalRoleSections {
                 PortalSectionModel(
                     title = "System",
                     actions = listOf(
-                        PortalAction("Activity Logs", "Center activity & audit trail", Icons.Default.History) { onActionClick("Activity History") }
+                        PortalAction("Activity Logs", "Center activity & audit trail", Icons.Default.History) { onActionClick("Activity History") },
+                        PortalAction("Settings", "Preferences, sync & account", Icons.Default.Settings) { onActionClick("Settings") },
+                        PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { onActionClick("Update") }
                     )
                 )
             )
@@ -74,7 +76,9 @@ object PortalRoleSections {
                 PortalSectionModel(
                     title = "System",
                     actions = listOf(
-                        PortalAction("Activity Logs", "Center activity & audit trail", Icons.Default.History) { onActionClick("Activity History") }
+                        PortalAction("Activity Logs", "Center activity & audit trail", Icons.Default.History) { onActionClick("Activity History") },
+                        PortalAction("Settings", "Preferences, sync & account", Icons.Default.Settings) { onActionClick("Settings") },
+                        PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { onActionClick("Update") }
                     )
                 )
             )
@@ -108,7 +112,9 @@ object PortalRoleSections {
                 PortalSectionModel(
                     title = "System",
                     actions = listOf(
-                        PortalAction("Activity Logs", "Center activity & audit trail", Icons.Default.History) { onActionClick("Activity History") }
+                        PortalAction("Activity Logs", "Center activity & audit trail", Icons.Default.History) { onActionClick("Activity History") },
+                        PortalAction("Settings", "Preferences, sync & account", Icons.Default.Settings) { onActionClick("Settings") },
+                        PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { onActionClick("Update") }
                     )
                 )
             )

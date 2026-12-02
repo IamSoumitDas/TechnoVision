@@ -193,6 +193,9 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
 
     // --- Sync Metadata ---
 
+    val latestSyncTimeFlow: Flow<Long?> =
+        appDb.syncMetadataDao().getLatestSyncTimeFlow()
+
     suspend fun getLastSyncTime(collection: String): Long = withContext(Dispatchers.IO) {
         appDb.syncMetadataDao().getLastSyncTime(collection) ?: 0L
     }
