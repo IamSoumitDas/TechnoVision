@@ -27,6 +27,7 @@ data class SettingsUiState(
     val userRole: String = "",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
+    val showEmailInDashboard: Boolean = false,
     val supportsDynamicColor: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     val isOnline: Boolean = true,
     val isSyncing: Boolean = false,
@@ -45,7 +46,9 @@ class SettingsViewModel @Inject constructor(
     private val deltaSyncManager: DeltaSyncManager,
     private val localDatabase: LocalDatabase,
     private val networkMonitor: NetworkMonitor,
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val staffRepository: com.soumit.technovision.data.repository.StaffRepository? = null,
+    private val auditLogRepository: com.soumit.technovision.data.repository.AuditLogRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -111,6 +114,11 @@ class SettingsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            settingsPreferences.showEmailInDashboard.collect { enabled ->
+                _uiState.update { it.copy(showEmailInDashboard = enabled) }
+            }
+        }
+        viewModelScope.launch {
             networkMonitor.isOnline.collect { online ->
                 _uiState.update { it.copy(isOnline = online) }
             }
@@ -135,6 +143,10 @@ class SettingsViewModel @Inject constructor(
         settingsPreferences.setDynamicColor(enabled)
     }
 
+    fun setShowEmailInDashboard(enabled: Boolean) {
+        settingsPreferences.setShowEmailInDashboard(enabled)
+    }
+
     fun syncNow() {
         if (!_uiState.value.isOnline) {
             _uiState.update { it.copy(errorMessage = "Connect to the internet to sync data.") }
@@ -149,9 +161,10 @@ class SettingsViewModel @Inject constructor(
                 deltaSyncManager.syncStudents(force = true),
                 deltaSyncManager.syncFees(force = true),
                 deltaSyncManager.syncAttendance(force = true),
-                deltaSyncManager.syncTeacherAttendance(force = true)
+                deltaSyncManager.syncTeacherAttendance(force = true),
+                deltaSyncManager.syncEnquiries(force = true),
+                deltaSyncManager.syncCallLogs(force = true)
             )
-            deltaSyncManager.purgeExpiredRecords()
 
             val firstFailure = results.firstOrNull { it.isFailure }?.exceptionOrNull()
             _uiState.update {
@@ -169,6 +182,8 @@ class SettingsViewModel @Inject constructor(
 
     fun signOut(onSignedOut: () -> Unit) {
         deltaSyncManager.stopLiveDeltaSync()
+        staffRepository?.clearCache()
+        auditLogRepository?.clearCache()
         authRepository.signOut()
         onSignedOut()
     }

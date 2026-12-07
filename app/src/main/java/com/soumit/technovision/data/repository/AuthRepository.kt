@@ -4,6 +4,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
+import com.soumit.technovision.data.local.SettingsPreferences
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -14,6 +15,7 @@ interface AuthRepository {
     val currentUserId: String? get() = currentUser?.uid
     fun authStateStream(): Flow<FirebaseUser?>
     suspend fun getUserRole(userId: String): Result<String>
+    suspend fun refreshUserRole(userId: String): Result<String> = getUserRole(userId)
     suspend fun getCurrentUserName(): Result<String>
     suspend fun signIn(email: String, password: String): Result<String>
     suspend fun sendPasswordReset(email: String): Result<Unit>
@@ -22,7 +24,8 @@ interface AuthRepository {
 
 class FirebaseAuthRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
+    private val settingsPreferences: SettingsPreferences? = null
 ) : AuthRepository {
 
     private data class RoleCache(val userId: String, val role: String)
@@ -51,21 +54,56 @@ class FirebaseAuthRepository(
             return Result.success(cached.role)
         }
 
+        val persisted = settingsPreferences?.getCachedUserRole(userId)
+        if (!persisted.isNullOrBlank()) {
+            roleCache = RoleCache(userId, persisted)
+            return Result.success(persisted)
+        }
+
         return try {
-            val doc = try {
-                firestore.collection("users").document(userId).get().await()
-            } catch (_: Exception) {
+            val cachedDoc = try {
                 firestore.collection("users").document(userId).get(Source.CACHE).await()
+            } catch (_: Exception) {
+                null
             }
+            if (cachedDoc != null && cachedDoc.exists()) {
+                val role = cachedDoc.getString("role") ?: "auth"
+                roleCache = RoleCache(userId, role)
+                settingsPreferences?.setCachedUserRole(userId, role)
+                return Result.success(role)
+            }
+            refreshUserRole(userId)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun refreshUserRole(userId: String): Result<String> {
+        return try {
+            val doc = firestore.collection("users").document(userId).get(Source.SERVER).await()
             if (doc.exists()) {
                 val role = doc.getString("role") ?: "auth"
                 roleCache = RoleCache(userId, role)
+                settingsPreferences?.setCachedUserRole(userId, role)
+                val fullName = doc.getString("fullName") ?: doc.getString("name")
+                if (!fullName.isNullOrBlank()) {
+                    nameCache = NameCache(userId, fullName)
+                    settingsPreferences?.setCachedUserName(userId, fullName)
+                }
                 Result.success(role)
             } else {
+                roleCache = null
+                settingsPreferences?.clearCachedUser()
                 Result.failure(NoSuchElementException("User profile not found in database."))
             }
         } catch (e: Exception) {
-            Result.failure(e)
+            // Fall back to cache if offline
+            val persisted = settingsPreferences?.getCachedUserRole(userId)
+            if (!persisted.isNullOrBlank()) {
+                Result.success(persisted)
+            } else {
+                Result.failure(e)
+            }
         }
     }
 
@@ -76,14 +114,22 @@ class FirebaseAuthRepository(
             return Result.success(cached.name)
         }
 
+        val persisted = settingsPreferences?.getCachedUserName(uid)
+        if (!persisted.isNullOrBlank()) {
+            nameCache = NameCache(uid, persisted)
+            return Result.success(persisted)
+        }
+
         return try {
             val doc = try {
-                firestore.collection("users").document(uid).get().await()
+                val cacheDoc = firestore.collection("users").document(uid).get(Source.CACHE).await()
+                if (cacheDoc.exists()) cacheDoc else firestore.collection("users").document(uid).get().await()
             } catch (_: Exception) {
-                firestore.collection("users").document(uid).get(Source.CACHE).await()
+                firestore.collection("users").document(uid).get().await()
             }
             val name = doc.getString("fullName") ?: doc.getString("name") ?: auth.currentUser?.displayName ?: "User"
             nameCache = NameCache(uid, name)
+            settingsPreferences?.setCachedUserName(uid, name)
             Result.success(name)
         } catch (e: Exception) {
             Result.failure(e)
@@ -96,7 +142,7 @@ class FirebaseAuthRepository(
             val user = authResult.user
                 ?: return Result.failure(IllegalStateException("Authentication succeeded but user was null."))
 
-            val roleResult = getUserRole(user.uid)
+            val roleResult = refreshUserRole(user.uid)
             if (roleResult.isSuccess) {
                 Result.success(roleResult.getOrThrow())
             } else {
@@ -120,6 +166,7 @@ class FirebaseAuthRepository(
     override fun signOut() {
         roleCache = null
         nameCache = null
+        settingsPreferences?.clearCachedUser()
         auth.signOut()
     }
 }

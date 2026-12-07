@@ -175,7 +175,8 @@ class FirestoreStudentRepository(
     override suspend fun enrollStudent(student: StudentModel): Result<String> {
         return try {
             val newStudentId = firestore.collection("students").document().id
-            val now = Timestamp.now()
+            val nowMs = System.currentTimeMillis()
+            val serverNow = com.google.firebase.firestore.FieldValue.serverTimestamp()
             val data = hashMapOf(
                 "fullName" to student.fullName.trim(),
                 "studentClass" to student.studentClass.trim(),
@@ -193,13 +194,13 @@ class FirestoreStudentRepository(
                 "weeklySchedule" to student.weeklySchedule,
                 "totalPaid" to 0L,
                 "isDeleted" to false,
-                "updatedAt" to now,
-                "createdAt" to now
+                "updatedAt" to serverNow,
+                "createdAt" to serverNow
             )
             firestore.collection("students").document(newStudentId).set(data).await()
 
             val enrolled = student.copy(id = newStudentId, totalPaid = 0L)
-            db?.upsertStudent(enrolled, now.toDate().time)
+            db?.upsertStudent(enrolled, nowMs)
             _studentsFlow.value = (listOf(enrolled) + _studentsFlow.value.filter { it.id != newStudentId })
                 .sortedBy { it.fullName.lowercase() }
 
@@ -211,7 +212,7 @@ class FirestoreStudentRepository(
 
     override suspend fun updateStudent(student: StudentModel): Result<Unit> {
         return try {
-            val now = Timestamp.now()
+            val nowMs = System.currentTimeMillis()
             val data = hashMapOf(
                 "fullName" to student.fullName.trim(),
                 "studentClass" to student.studentClass.trim(),
@@ -228,7 +229,7 @@ class FirestoreStudentRepository(
                 "batchTimeSlot" to student.batchTimeSlot.trim(),
                 "weeklySchedule" to student.weeklySchedule,
                 "isDeleted" to false,
-                "updatedAt" to now
+                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
             )
             firestore.collection("students").document(student.id)
                 .set(data, com.google.firebase.firestore.SetOptions.merge())
@@ -237,7 +238,7 @@ class FirestoreStudentRepository(
             val currentTotalPaid = db?.getStudent(student.id)?.totalPaid ?: 0L
             val actualTotalPaid = maxOf(student.totalPaid, currentTotalPaid)
             val resolvedStudent = student.copy(totalPaid = actualTotalPaid)
-            db?.upsertStudent(resolvedStudent, now.toDate().time)
+            db?.upsertStudent(resolvedStudent, nowMs)
             _studentsFlow.value = _studentsFlow.value.map {
                 if (it.id == resolvedStudent.id) resolvedStudent else it
             }
@@ -250,18 +251,18 @@ class FirestoreStudentRepository(
 
     override suspend fun deleteStudent(studentId: String, fullName: String): Result<Unit> {
         return try {
-            val now = Timestamp.now()
-            val purgeAt = Timestamp(Date(System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000)) // 30 days tombstone
+            val nowMs = System.currentTimeMillis()
+            val purgeAt = Timestamp(Date(nowMs + 30L * 24 * 60 * 60 * 1000)) // 30 days tombstone
             val updates = mapOf(
                 "isDeleted" to true,
-                "updatedAt" to now,
+                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
                 "purgeAt" to purgeAt
             )
             firestore.collection("students").document(studentId)
                 .set(updates, com.google.firebase.firestore.SetOptions.merge())
                 .await()
 
-            db?.markStudentDeleted(studentId, now.toDate().time)
+            db?.markStudentDeleted(studentId, nowMs)
             _studentsFlow.value = _studentsFlow.value.filter { it.id != studentId }
 
             Result.success(Unit)

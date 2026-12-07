@@ -113,7 +113,7 @@ interface SyncMetadataDao {
     @Query("SELECT last_sync_time FROM sync_metadata WHERE collection_name = :collectionName LIMIT 1")
     suspend fun getLastSyncTime(collectionName: String): Long?
 
-    @Query("SELECT MAX(last_sync_time) FROM sync_metadata WHERE collection_name IN ('students', 'fee_payments', 'attendance', 'teacher_attendance') AND last_sync_time > 0")
+    @Query("SELECT MAX(last_sync_time) FROM sync_metadata WHERE collection_name IN ('students', 'fee_payments', 'attendance', 'teacher_attendance', 'enquiries', 'call_logs') AND last_sync_time > 0")
     fun getLatestSyncTimeFlow(): Flow<Long?>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -122,10 +122,10 @@ interface SyncMetadataDao {
 
 @Dao
 interface SyncQueueDao {
-    @Query("SELECT * FROM sync_queue WHERE status = 'PENDING' ORDER BY created_at ASC")
+    @Query("SELECT * FROM sync_queue WHERE status IN ('PENDING', 'PROCESSING') ORDER BY created_at ASC")
     suspend fun getPendingItems(): List<SyncQueueEntity>
 
-    @Query("SELECT * FROM sync_queue WHERE status = 'PENDING' ORDER BY created_at ASC")
+    @Query("SELECT * FROM sync_queue WHERE status IN ('PENDING', 'PROCESSING') ORDER BY created_at ASC")
     fun getPendingItemsFlow(): Flow<List<SyncQueueEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

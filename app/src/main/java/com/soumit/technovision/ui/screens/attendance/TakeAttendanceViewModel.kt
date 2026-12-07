@@ -11,6 +11,7 @@ import com.soumit.technovision.data.repository.AuthRepository
 import com.soumit.technovision.data.repository.StaffRepository
 import com.soumit.technovision.data.repository.StudentRepository
 import com.soumit.technovision.util.AttendanceUtils
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,6 +69,8 @@ class TakeAttendanceViewModel @javax.inject.Inject constructor(
 
     private val _uiState = MutableStateFlow(recomputeDerived(TakeAttendanceUiState()))
     val uiState: StateFlow<TakeAttendanceUiState> = _uiState.asStateFlow()
+
+    private var checkAttendanceJob: Job? = null
 
     init {
         loadUsers()
@@ -192,11 +195,13 @@ class TakeAttendanceViewModel @javax.inject.Inject constructor(
     }
 
     private fun checkExistingAttendance(slot: String) {
+        checkAttendanceJob?.cancel()
         val state = _uiState.value
         updateState { it.copy(isCheckingExistingAttendance = true) }
 
-        viewModelScope.launch {
+        checkAttendanceJob = viewModelScope.launch {
             val result = attendanceRepository.getExistingAttendance(state.currentDate, slot)
+            if (_uiState.value.selectedTimeSlot != slot) return@launch
             if (result.isSuccess) {
                 val record = result.getOrNull()
                 if (record != null) {
@@ -214,7 +219,7 @@ class TakeAttendanceViewModel @javax.inject.Inject constructor(
                         }
                     }
 
-                    val extras = state.allStudents.filter { it.id in record.additionalStudentIds }
+                    val extras = _uiState.value.allStudents.filter { it.id in record.additionalStudentIds }
 
                     updateState {
                         it.copy(

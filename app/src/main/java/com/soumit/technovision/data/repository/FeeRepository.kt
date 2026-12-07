@@ -134,6 +134,8 @@ class FirestoreFeeRepository(
     override suspend fun recordPayment(payment: FeePaymentModel): Result<String> {
         return try {
             val now = Timestamp.now()
+            val nowMs = now.toDate().time
+            val serverNow = FieldValue.serverTimestamp()
             val paymentData = hashMapOf(
                 "studentId" to payment.studentId,
                 "studentName" to payment.studentName,
@@ -141,8 +143,8 @@ class FirestoreFeeRepository(
                 "paymentMethod" to payment.paymentMethod,
                 "remarks" to payment.remarks,
                 "receivedBy" to payment.receivedBy,
-                "timestamp" to (payment.timestamp ?: now),
-                "updatedAt" to now,
+                "timestamp" to (payment.timestamp ?: serverNow),
+                "updatedAt" to serverNow,
                 "isDeleted" to false
             )
             val docRef = firestore.collection("fee_payments").document()
@@ -152,21 +154,21 @@ class FirestoreFeeRepository(
             if (payment.studentId.isNotBlank() && payment.amountPaid > 0L) {
                 val studentDocRef = firestore.collection("students").document(payment.studentId)
                 batch.update(studentDocRef, "totalPaid", FieldValue.increment(payment.amountPaid))
-                batch.update(studentDocRef, "updatedAt", now)
+                batch.update(studentDocRef, "updatedAt", serverNow)
             }
 
             batch.commit().await()
 
             // Save in local SQLite
             val savedPayment = payment.copy(id = docRef.id, timestamp = payment.timestamp ?: now)
-            db?.upsertFeePayment(savedPayment, now.toDate().time)
+            db?.upsertFeePayment(savedPayment, nowMs)
             _feePaymentsFlow.value = (listOf(savedPayment) + _feePaymentsFlow.value.filter { it.id != savedPayment.id })
                 .sortedByDescending { it.timestamp?.seconds ?: 0L }
 
             // Update student totalPaid in local SQLite
             val student = db?.getStudent(payment.studentId)
             if (student != null) {
-                db?.upsertStudent(student.copy(totalPaid = student.totalPaid + payment.amountPaid), now.toDate().time)
+                db?.upsertStudent(student.copy(totalPaid = student.totalPaid + payment.amountPaid), nowMs)
             }
 
             Result.success(docRef.id)
@@ -177,7 +179,8 @@ class FirestoreFeeRepository(
 
     override suspend fun deletePayment(paymentId: String): Result<Unit> {
         return try {
-            val now = Timestamp.now()
+            val nowMs = System.currentTimeMillis()
+            val serverNow = FieldValue.serverTimestamp()
             val localPayment = db?.getFeePayment(paymentId)
             val studentId: String
             val amountPaid: Long
@@ -190,31 +193,43 @@ class FirestoreFeeRepository(
                 amountPaid = paymentDoc.getLong("amountPaid") ?: 0L
             }
 
-            val purgeAt = Timestamp(Date(System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000)) // 30 days tombstone
+            val purgeAt = Timestamp(Date(nowMs + 30L * 24 * 60 * 60 * 1000)) // 30 days tombstone
+            val paymentTombstone = mapOf("isDeleted" to true, "updatedAt" to serverNow, "purgeAt" to purgeAt)
             val batch = firestore.batch()
             batch.set(
                 firestore.collection("fee_payments").document(paymentId),
-                mapOf("isDeleted" to true, "updatedAt" to now, "purgeAt" to purgeAt),
+                paymentTombstone,
                 com.google.firebase.firestore.SetOptions.merge()
             )
 
             if (studentId.isNotBlank() && amountPaid > 0L) {
                 val studentDocRef = firestore.collection("students").document(studentId)
                 batch.update(studentDocRef, "totalPaid", FieldValue.increment(-amountPaid))
-                batch.update(studentDocRef, "updatedAt", now)
+                batch.update(studentDocRef, "updatedAt", serverNow)
             }
 
-            batch.commit().await()
+            try {
+                batch.commit().await()
+            } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
+                if (e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.NOT_FOUND) {
+                    // Student document may have already been purged; still soft-delete the payment
+                    firestore.collection("fee_payments").document(paymentId)
+                        .set(paymentTombstone, com.google.firebase.firestore.SetOptions.merge())
+                        .await()
+                } else {
+                    throw e
+                }
+            }
 
             // Update local SQLite
-            db?.markFeePaymentDeleted(paymentId, now.toDate().time)
+            db?.markFeePaymentDeleted(paymentId, nowMs)
             _feePaymentsFlow.value = _feePaymentsFlow.value.filter { it.id != paymentId }
 
             val student = db?.getStudent(studentId)
             if (student != null) {
                 db?.upsertStudent(
                     student.copy(totalPaid = (student.totalPaid - amountPaid).coerceAtLeast(0L)),
-                    now.toDate().time,
+                    nowMs,
                     forceTotalPaid = true
                 )
             }
@@ -261,7 +276,8 @@ class FirestoreFeeRepository(
 
             val batches = mutableListOf(firestore.batch())
             var operationCount = 0
-            val now = Timestamp.now()
+            val nowMs = System.currentTimeMillis()
+            val serverNow = FieldValue.serverTimestamp()
 
             for (doc in studentsSnapshot.documents) {
                 if (doc.getBoolean("isDeleted") == true) continue
@@ -273,13 +289,13 @@ class FirestoreFeeRepository(
                         batches.add(firestore.batch())
                         operationCount = 0
                     }
-                    batches.last().update(doc.reference, mapOf("totalPaid" to correctTotal, "updatedAt" to now))
+                    batches.last().update(doc.reference, mapOf("totalPaid" to correctTotal, "updatedAt" to serverNow))
                     operationCount++
 
                     // Also immediately update local Room database
                     val studentInLocal = db?.getStudent(doc.id)
                     if (studentInLocal != null) {
-                        db?.upsertStudent(studentInLocal.copy(totalPaid = correctTotal), now.toDate().time, forceTotalPaid = true)
+                        db?.upsertStudent(studentInLocal.copy(totalPaid = correctTotal), nowMs, forceTotalPaid = true)
                     }
                 }
             }

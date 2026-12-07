@@ -1,61 +1,97 @@
 package com.soumit.technovision
 
 import android.app.Application
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.firestore.PersistentCacheSettings
+import com.soumit.technovision.data.local.DeltaSyncManager
+import com.soumit.technovision.data.local.LocalDatabase
+import com.soumit.technovision.data.repository.AttendanceRepository
+import com.soumit.technovision.data.repository.AuditLogRepository
+import com.soumit.technovision.data.repository.AuthRepository
+import com.soumit.technovision.data.repository.FeeRepository
+import com.soumit.technovision.data.repository.StaffRepository
+import com.soumit.technovision.data.repository.StudentRepository
+import com.soumit.technovision.data.worker.DeltaSyncWorker
 import com.soumit.technovision.di.AppContainer
-import com.soumit.technovision.di.DefaultAppContainer
+import com.soumit.technovision.domain.usecase.CalculateBillingDuesUseCase
+import com.soumit.technovision.util.NetworkMonitor
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @HiltAndroidApp
 class TechnoVisionApplication : Application() {
-    lateinit var container: AppContainer
-        private set
+
+    @Inject lateinit var localDatabase: LocalDatabase
+    @Inject lateinit var deltaSyncManager: DeltaSyncManager
+    @Inject lateinit var networkMonitor: NetworkMonitor
+    @Inject lateinit var authRepository: AuthRepository
+    @Inject lateinit var studentRepository: StudentRepository
+    @Inject lateinit var attendanceRepository: AttendanceRepository
+    @Inject lateinit var feeRepository: FeeRepository
+    @Inject lateinit var staffRepository: StaffRepository
+    @Inject lateinit var auditLogRepository: AuditLogRepository
+    @Inject lateinit var calculateBillingDuesUseCase: CalculateBillingDuesUseCase
+
+    private val appScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+    val container: AppContainer by lazy {
+        object : AppContainer {
+            override val localDatabase: LocalDatabase get() = this@TechnoVisionApplication.localDatabase
+            override val deltaSyncManager: DeltaSyncManager get() = this@TechnoVisionApplication.deltaSyncManager
+            override val networkMonitor: NetworkMonitor get() = this@TechnoVisionApplication.networkMonitor
+            override val authRepository: AuthRepository get() = this@TechnoVisionApplication.authRepository
+            override val studentRepository: StudentRepository get() = this@TechnoVisionApplication.studentRepository
+            override val attendanceRepository: AttendanceRepository get() = this@TechnoVisionApplication.attendanceRepository
+            override val feeRepository: FeeRepository get() = this@TechnoVisionApplication.feeRepository
+            override val staffRepository: StaffRepository get() = this@TechnoVisionApplication.staffRepository
+            override val auditLogRepository: AuditLogRepository get() = this@TechnoVisionApplication.auditLogRepository
+            override val calculateBillingDuesUseCase: CalculateBillingDuesUseCase
+                get() = this@TechnoVisionApplication.calculateBillingDuesUseCase
+        }
+    }
 
     override fun onCreate() {
-        super.onCreate()
-        instance = this
-
         try {
-            val settings = com.google.firebase.firestore.FirebaseFirestoreSettings.Builder()
+            val settings = FirebaseFirestoreSettings.Builder()
                 .setLocalCacheSettings(
-                    com.google.firebase.firestore.PersistentCacheSettings.newBuilder()
-                        .setSizeBytes(com.google.firebase.firestore.FirebaseFirestoreSettings.CACHE_SIZE_UNLIMITED)
+                    PersistentCacheSettings.newBuilder()
+                        .setSizeBytes(FirebaseFirestoreSettings.CACHE_SIZE_UNLIMITED)
                         .build()
                 )
                 .build()
-            com.google.firebase.firestore.FirebaseFirestore.getInstance().firestoreSettings = settings
+            FirebaseFirestore.getInstance().firestoreSettings = settings
         } catch (_: Exception) {
             // In case firestore settings were already set or during tests
         }
 
-        container = DefaultAppContainer(this)
+        super.onCreate()
+        instance = this
 
-        // Pre-warm local database caches, repositories, and start live delta sync in background
-        CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
+        // Pre-warm the single Hilt repository caches and start live delta sync only when signed in
+        appScope.launch {
             try {
-                container.localDatabase.getAllStudents()
-                container.localDatabase.getAllFeePayments()
-                container.localDatabase.getAllAttendanceRecords()
-                container.localDatabase.getAllTeacherAttendance()
+                studentRepository.prewarm()
+                feeRepository.prewarm()
+                attendanceRepository.prewarm()
 
-                container.studentRepository
-                container.feeRepository
-                container.attendanceRepository
+                if (authRepository.currentUser != null) {
+                    deltaSyncManager.startLiveDeltaSync(appScope)
+                }
 
-                container.deltaSyncManager.startLiveDeltaSync(this)
-
-                // Schedule reliable background delta sync via WorkManager
-                com.soumit.technovision.data.worker.DeltaSyncWorker.schedulePeriodicSync(this@TechnoVisionApplication)
+                // Schedule background offline-queue flush & stale catch-up check via WorkManager
+                DeltaSyncWorker.schedulePeriodicSync(this@TechnoVisionApplication)
 
                 // Automatically flush offline sync queue when network becomes available
                 launch {
-                    container.networkMonitor.isOnline.collect { isOnline ->
-                        if (isOnline) {
+                    networkMonitor.isOnline.collect { isOnline ->
+                        if (isOnline && authRepository.currentUser != null) {
                             try {
-                                container.deltaSyncManager.flushOfflineSyncQueue()
+                                deltaSyncManager.flushOfflineSyncQueue()
                             } catch (_: Exception) {
                             }
                         }

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,13 +58,23 @@ class AttendanceHistoryViewModel @javax.inject.Inject constructor(
         observeData()
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun observeData() {
-        val logsFlow = auditLogRepository?.getLogsStream()?.catch { emit(emptyList()) }
-            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+        val recordsFlow = attendanceRepository.getAttendanceRecordsStream()
+        val logsFlow = recordsFlow.flatMapLatest { records ->
+            val needsLegacyFallback = records.any {
+                it.submittedBy.isBlank() && it.submittedByUid.isBlank() && it.submittedByEmail.isBlank()
+            }
+            if (needsLegacyFallback && auditLogRepository != null) {
+                auditLogRepository.getLogsStream().catch { emit(emptyList()) }
+            } else {
+                kotlinx.coroutines.flow.flowOf(emptyList())
+            }
+        }
 
         viewModelScope.launch {
             combine(
-                attendanceRepository.getAttendanceRecordsStream(),
+                recordsFlow,
                 studentRepository.getStudentsStream(),
                 staffRepository.getUsersMapStream(),
                 attendanceRepository.getTeacherAttendanceRequestsStream(teacherId = null),

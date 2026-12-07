@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -30,6 +31,7 @@ import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.rememberNavController
 import com.soumit.technovision.data.local.ThemeMode
 import com.soumit.technovision.navigation.AppNavHost
@@ -139,6 +141,16 @@ class MainActivity : ComponentActivity() {
                                     navController = navController,
                                     startDestination = uiState.startDestination ?: Screen.Auth
                                 )
+                                LaunchedEffect(navController) {
+                                    viewModel.navigationEvents.collect { destination ->
+                                        if (navController.currentDestination?.hasRoute(destination::class) != true) {
+                                            navController.navigate(destination) {
+                                                popUpTo(navController.graph.id) { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

@@ -150,6 +150,20 @@ class PaymentsViewModel @javax.inject.Inject constructor(
         }
     }
 
+    fun clearSelectedStudent() {
+        paymentsJob?.cancel()
+        paymentsJob = null
+        _uiState.update {
+            it.copy(
+                selectedStudent = null,
+                expectedTotalFees = 0L,
+                totalPaid = 0L,
+                amountPaid = "",
+                paymentHistory = emptyList()
+            )
+        }
+    }
+
     fun onSelectStudent(student: StudentModel) {
         val (_, expected) = BillingUtils.calculateBillingMonths(student.admissionDate, student.monthlyInstallment)
         val initialAmount = if (expected <= 0L) "0" else student.monthlyInstallment.toString()

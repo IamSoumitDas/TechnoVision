@@ -128,11 +128,19 @@ class FirestoreAttendanceRepository(
         if (local != null) {
             return Result.success(local)
         }
+
+        val isOnline = TechnoVisionApplication.instance?.container?.networkMonitor?.isOnline?.value ?: true
+        if (!isOnline) {
+            return Result.success(null)
+        }
+
         return try {
             val slotIdTag = timeSlot.replace(Regex("[^A-Za-z0-9]"), "_")
             val docId = "${cleanDate}_$slotIdTag"
-            val doc = firestore.collection("attendance").document(docId).get().await()
-            if (doc.exists() && doc.getBoolean("isDeleted") != true) {
+            val doc = kotlinx.coroutines.withTimeoutOrNull(2500L) {
+                firestore.collection("attendance").document(docId).get().await()
+            }
+            if (doc != null && doc.exists() && doc.getBoolean("isDeleted") != true) {
                 val record = parseAttendance(doc)
                 db?.upsertAttendanceRecord(record)
                 Result.success(record)
@@ -150,7 +158,8 @@ class FirestoreAttendanceRepository(
             val slotIdTag = record.timeSlot.replace(Regex("[^A-Za-z0-9]"), "_")
             val docId = "${cleanDate}_$slotIdTag"
             val docRef = firestore.collection("attendance").document(docId)
-            val now = Timestamp.now()
+            val nowMs = System.currentTimeMillis()
+            val serverNow = com.google.firebase.firestore.FieldValue.serverTimestamp()
 
             firestore.runTransaction { transaction ->
                 val snapshot = transaction.get(docRef)
@@ -172,15 +181,15 @@ class FirestoreAttendanceRepository(
                     "submittedBy" to record.submittedBy,
                     "submittedByUid" to record.submittedByUid,
                     "submittedByEmail" to record.submittedByEmail,
-                    "timestamp" to (record.timestamp ?: now),
-                    "updatedAt" to now,
+                    "timestamp" to (record.timestamp ?: serverNow),
+                    "updatedAt" to serverNow,
                     "isDeleted" to false
                 )
                 transaction.set(docRef, data)
             }.await()
 
             val saved = record.copy(id = docId)
-            db?.upsertAttendanceRecord(saved, now.toDate().time)
+            db?.upsertAttendanceRecord(saved, nowMs)
             _attendanceRecordsFlow.value = (listOf(saved) + _attendanceRecordsFlow.value.filter { it.id != docId })
                 .sortedByDescending { it.timestamp?.seconds ?: 0L }
 
@@ -229,7 +238,13 @@ class FirestoreAttendanceRepository(
 
     override suspend fun submitTeacherAttendanceRequest(request: TeacherAttendanceRequestModel): Result<String> {
         val now = Timestamp.now()
-        val tempId = if (request.id.isNotBlank()) request.id else "offline_${System.currentTimeMillis()}"
+        val nowMs = now.toDate().time
+        val serverNow = com.google.firebase.firestore.FieldValue.serverTimestamp()
+        val tempId = if (request.id.isNotBlank()) {
+            request.id
+        } else {
+            "offline_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}"
+        }
         val offlineRequest = request.copy(id = tempId, status = "Pending (Offline)", timestamp = now)
 
         val isOnline = TechnoVisionApplication.instance?.container?.networkMonitor?.isOnline?.value ?: true
@@ -237,7 +252,7 @@ class FirestoreAttendanceRepository(
 
         // If known to be offline, save locally and enqueue immediately without blocking
         if (!isOnline && database != null) {
-            database.upsertTeacherAttendance(offlineRequest, now.toDate().time)
+            database.upsertTeacherAttendance(offlineRequest, nowMs)
             database.enqueueSyncItem(
                 entityType = "TEACHER_ATTENDANCE",
                 docId = tempId,
@@ -255,22 +270,22 @@ class FirestoreAttendanceRepository(
                 "date" to request.date,
                 "timeSlot" to request.timeSlot,
                 "status" to "Pending",
-                "timestamp" to (request.timestamp ?: now),
-                "updatedAt" to now,
+                "timestamp" to (request.timestamp ?: serverNow),
+                "updatedAt" to serverNow,
                 "isDeleted" to false
             )
             val docRef = withTimeout(5000L) {
                 firestore.collection("teacher_attendance").add(data).await()
             }
             val saved = request.copy(id = docRef.id, status = "Pending", timestamp = (request.timestamp ?: now))
-            db?.upsertTeacherAttendance(saved, now.toDate().time)
+            db?.upsertTeacherAttendance(saved, nowMs)
             _teacherAttendanceFlow.value = (listOf(saved) + _teacherAttendanceFlow.value.filter { it.id != saved.id })
                 .sortedByDescending { it.timestamp?.seconds ?: 0L }
 
             Result.success(docRef.id)
         } catch (e: Exception) {
             if (database != null) {
-                database.upsertTeacherAttendance(offlineRequest, now.toDate().time)
+                database.upsertTeacherAttendance(offlineRequest, nowMs)
                 database.enqueueSyncItem(
                     entityType = "TEACHER_ATTENDANCE",
                     docId = tempId,
@@ -287,11 +302,11 @@ class FirestoreAttendanceRepository(
 
     override suspend fun verifyTeacherAttendance(requestId: String, verifiedBy: String): Result<Unit> {
         return try {
-            val now = Timestamp.now()
+            val nowMs = System.currentTimeMillis()
             val updates = mapOf(
                 "status" to "Verified",
                 "verifiedBy" to verifiedBy,
-                "updatedAt" to now
+                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
             )
             firestore.collection("teacher_attendance").document(requestId).update(updates).await()
 
@@ -299,7 +314,7 @@ class FirestoreAttendanceRepository(
             val existing = db?.getTeacherAttendance(requestId)
             if (existing != null) {
                 val updated = existing.copy(status = "Verified", verifiedBy = verifiedBy)
-                db?.upsertTeacherAttendance(updated, now.toDate().time)
+                db?.upsertTeacherAttendance(updated, nowMs)
                 _teacherAttendanceFlow.value = _teacherAttendanceFlow.value.map {
                     if (it.id == requestId) updated else it
                 }
@@ -313,18 +328,18 @@ class FirestoreAttendanceRepository(
 
     override suspend fun rejectTeacherAttendance(requestId: String, rejectedBy: String): Result<Unit> {
         return try {
-            val now = Timestamp.now()
+            val nowMs = System.currentTimeMillis()
             val updates = mapOf(
                 "status" to "Rejected",
                 "rejectedBy" to rejectedBy,
-                "updatedAt" to now
+                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
             )
             firestore.collection("teacher_attendance").document(requestId).update(updates).await()
 
             val existing = db?.getTeacherAttendance(requestId)
             if (existing != null) {
                 val updated = existing.copy(status = "Rejected", rejectedBy = rejectedBy)
-                db?.upsertTeacherAttendance(updated, now.toDate().time)
+                db?.upsertTeacherAttendance(updated, nowMs)
                 _teacherAttendanceFlow.value = _teacherAttendanceFlow.value.map {
                     if (it.id == requestId) updated else it
                 }

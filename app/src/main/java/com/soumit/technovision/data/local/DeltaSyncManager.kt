@@ -2,9 +2,14 @@ package com.soumit.technovision.data.local
 
 import android.util.Log
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
+import com.soumit.technovision.data.local.room.CallLogEntity
+import com.soumit.technovision.data.local.room.EnquiryEntity
 import com.soumit.technovision.data.model.AttendanceRecordModel
 import com.soumit.technovision.data.model.FeePaymentModel
 import com.soumit.technovision.data.model.StudentModel
@@ -13,12 +18,15 @@ import com.soumit.technovision.util.getSafeLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import java.util.Date
+import java.util.concurrent.ConcurrentHashMap
 
 class DeltaSyncManager(
     private val localDb: LocalDatabase,
@@ -27,57 +35,72 @@ class DeltaSyncManager(
 
     companion object {
         private const val TAG = "DeltaSyncManager"
-        private const val CLOCK_SKEW_BUFFER_MS = 5000L
         private const val SYNC_THROTTLE_MS = 30_000L // 30-second cooldown per collection
+        private const val CALL_LOGS_INITIAL_LIMIT = 200L
     }
 
-    private val lastSyncAttempt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val lastSyncAttempt = ConcurrentHashMap<String, Long>()
+    private val collectionMutexes = ConcurrentHashMap<String, Mutex>()
     private val activeListeners = mutableListOf<ListenerRegistration>()
     private val listenerLock = Any()
     private var liveSyncScope: CoroutineScope? = null
+    private val flushMutex = Mutex()
 
-    suspend fun syncStudents(force: Boolean = false): Result<Int> {
+    private fun mutexFor(collection: String): Mutex =
+        collectionMutexes.getOrPut(collection) { Mutex() }
+
+    private fun isNewerTimestamp(candidate: Timestamp, baseline: Timestamp?): Boolean {
+        if (baseline == null) return true
+        return candidate.seconds > baseline.seconds ||
+            (candidate.seconds == baseline.seconds && candidate.nanoseconds > baseline.nanoseconds)
+    }
+
+    private fun maxTimestamp(a: Timestamp?, b: Timestamp?): Timestamp? {
+        if (a == null) return b
+        if (b == null) return a
+        return if (isNewerTimestamp(a, b)) a else b
+    }
+
+    suspend fun syncStudents(force: Boolean = false): Result<Int> = mutexFor("students").withLock {
         val now = System.currentTimeMillis()
         val lastAttempt = lastSyncAttempt["students"] ?: 0L
         if (!force && now - lastAttempt < SYNC_THROTTLE_MS) {
-            return Result.success(0)
+            return@withLock Result.success(0)
         }
         lastSyncAttempt["students"] = now
 
-        return try {
-            val lastSync = localDb.getLastSyncTime("students")
-            val syncStartTime = System.currentTimeMillis()
-            var maxServerTime = syncStartTime
-
-            val query = if (lastSync > 0L) {
-                val safeLastSync = (lastSync - CLOCK_SKEW_BUFFER_MS).coerceAtLeast(0L)
+        return@withLock try {
+            val lastCursor = localDb.getLastSyncCursor("students")
+            val query = if (lastCursor != null) {
                 firestore.collection("students")
-                    .whereGreaterThan("updatedAt", Timestamp(Date(safeLastSync)))
+                    .whereGreaterThan("updatedAt", lastCursor)
             } else {
                 firestore.collection("students")
             }
 
             val snapshot = query.get().await()
+            val syncWallTime = System.currentTimeMillis()
             if (snapshot.isEmpty) {
-                localDb.setLastSyncTime("students", maxServerTime)
-                return Result.success(0)
+                if (lastCursor == null) localDb.setLastSyncCursor("students", Timestamp(0, 0))
+                localDb.setLastSyncTime("students", syncWallTime)
+                return@withLock Result.success(0)
             }
 
             var count = 0
+            var maxServerCursor: Timestamp? = lastCursor
             val batchUpserts = mutableListOf<Pair<StudentModel, Long>>()
 
             for (doc in snapshot.documents) {
-                val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: syncStartTime
-                if (updatedAt > maxServerTime) {
-                    maxServerTime = updatedAt
+                val estimatedTs = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                val updatedAtMs = estimatedTs?.toDate()?.time ?: syncWallTime
+                if (!doc.metadata.hasPendingWrites()) {
+                    maxServerCursor = maxTimestamp(maxServerCursor, doc.getTimestamp("updatedAt"))
                 }
-                val isDeleted = doc.getBoolean("isDeleted") ?: false
 
-                if (isDeleted) {
-                    localDb.markStudentDeleted(doc.id, updatedAt)
+                if (doc.getBoolean("isDeleted") == true) {
+                    localDb.markStudentDeleted(doc.id, updatedAtMs)
                 } else {
-                    val student = parseStudent(doc)
-                    batchUpserts.add(Pair(student, updatedAt))
+                    batchUpserts.add(Pair(parseStudent(doc), updatedAtMs))
                 }
                 count++
             }
@@ -86,8 +109,11 @@ class DeltaSyncManager(
                 localDb.upsertStudentsBatch(batchUpserts, forceTotalPaid = true)
             }
 
-            localDb.setLastSyncTime("students", maxServerTime)
-            Log.d(TAG, "Synced $count student updates (Delta query from lastSync: $lastSync)")
+            if (maxServerCursor != null && isNewerTimestamp(maxServerCursor, lastCursor)) {
+                localDb.setLastSyncCursor("students", maxServerCursor)
+            }
+            localDb.setLastSyncTime("students", syncWallTime)
+            Log.d(TAG, "Synced $count student updates")
             Result.success(count)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to sync students: ${e.localizedMessage}")
@@ -95,48 +121,46 @@ class DeltaSyncManager(
         }
     }
 
-    suspend fun syncFees(force: Boolean = false): Result<Int> {
+    suspend fun syncFees(force: Boolean = false): Result<Int> = mutexFor("fee_payments").withLock {
         val now = System.currentTimeMillis()
         val lastAttempt = lastSyncAttempt["fee_payments"] ?: 0L
         if (!force && now - lastAttempt < SYNC_THROTTLE_MS) {
-            return Result.success(0)
+            return@withLock Result.success(0)
         }
         lastSyncAttempt["fee_payments"] = now
 
-        return try {
-            val lastSync = localDb.getLastSyncTime("fee_payments")
-            val syncStartTime = System.currentTimeMillis()
-            var maxServerTime = syncStartTime
-
-            val query = if (lastSync > 0L) {
-                val safeLastSync = (lastSync - CLOCK_SKEW_BUFFER_MS).coerceAtLeast(0L)
+        return@withLock try {
+            val lastCursor = localDb.getLastSyncCursor("fee_payments")
+            val query = if (lastCursor != null) {
                 firestore.collection("fee_payments")
-                    .whereGreaterThan("updatedAt", Timestamp(Date(safeLastSync)))
+                    .whereGreaterThan("updatedAt", lastCursor)
             } else {
                 firestore.collection("fee_payments")
             }
 
             val snapshot = query.get().await()
+            val syncWallTime = System.currentTimeMillis()
             if (snapshot.isEmpty) {
-                localDb.setLastSyncTime("fee_payments", maxServerTime)
-                return Result.success(0)
+                if (lastCursor == null) localDb.setLastSyncCursor("fee_payments", Timestamp(0, 0))
+                localDb.setLastSyncTime("fee_payments", syncWallTime)
+                return@withLock Result.success(0)
             }
 
             var count = 0
+            var maxServerCursor: Timestamp? = lastCursor
             val batchUpserts = mutableListOf<Pair<FeePaymentModel, Long>>()
 
             for (doc in snapshot.documents) {
-                val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: syncStartTime
-                if (updatedAt > maxServerTime) {
-                    maxServerTime = updatedAt
+                val estimatedTs = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                val updatedAtMs = estimatedTs?.toDate()?.time ?: syncWallTime
+                if (!doc.metadata.hasPendingWrites()) {
+                    maxServerCursor = maxTimestamp(maxServerCursor, doc.getTimestamp("updatedAt"))
                 }
-                val isDeleted = doc.getBoolean("isDeleted") ?: false
 
-                if (isDeleted) {
-                    localDb.markFeePaymentDeleted(doc.id, updatedAt)
+                if (doc.getBoolean("isDeleted") == true) {
+                    localDb.markFeePaymentDeleted(doc.id, updatedAtMs)
                 } else {
-                    val payment = parseFeePayment(doc)
-                    batchUpserts.add(Pair(payment, updatedAt))
+                    batchUpserts.add(Pair(parseFeePayment(doc), updatedAtMs))
                 }
                 count++
             }
@@ -145,8 +169,11 @@ class DeltaSyncManager(
                 localDb.upsertFeePaymentsBatch(batchUpserts)
             }
 
-            localDb.setLastSyncTime("fee_payments", maxServerTime)
-            Log.d(TAG, "Synced $count fee updates (Delta query from lastSync: $lastSync)")
+            if (maxServerCursor != null && isNewerTimestamp(maxServerCursor, lastCursor)) {
+                localDb.setLastSyncCursor("fee_payments", maxServerCursor)
+            }
+            localDb.setLastSyncTime("fee_payments", syncWallTime)
+            Log.d(TAG, "Synced $count fee updates")
             Result.success(count)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to sync fees: ${e.localizedMessage}")
@@ -154,48 +181,46 @@ class DeltaSyncManager(
         }
     }
 
-    suspend fun syncAttendance(force: Boolean = false): Result<Int> {
+    suspend fun syncAttendance(force: Boolean = false): Result<Int> = mutexFor("attendance").withLock {
         val now = System.currentTimeMillis()
         val lastAttempt = lastSyncAttempt["attendance"] ?: 0L
         if (!force && now - lastAttempt < SYNC_THROTTLE_MS) {
-            return Result.success(0)
+            return@withLock Result.success(0)
         }
         lastSyncAttempt["attendance"] = now
 
-        return try {
-            val lastSync = localDb.getLastSyncTime("attendance")
-            val syncStartTime = System.currentTimeMillis()
-            var maxServerTime = syncStartTime
-
-            val query = if (lastSync > 0L) {
-                val safeLastSync = (lastSync - CLOCK_SKEW_BUFFER_MS).coerceAtLeast(0L)
+        return@withLock try {
+            val lastCursor = localDb.getLastSyncCursor("attendance")
+            val query = if (lastCursor != null) {
                 firestore.collection("attendance")
-                    .whereGreaterThan("updatedAt", Timestamp(Date(safeLastSync)))
+                    .whereGreaterThan("updatedAt", lastCursor)
             } else {
                 firestore.collection("attendance")
             }
 
             val snapshot = query.get().await()
+            val syncWallTime = System.currentTimeMillis()
             if (snapshot.isEmpty) {
-                localDb.setLastSyncTime("attendance", maxServerTime)
-                return Result.success(0)
+                if (lastCursor == null) localDb.setLastSyncCursor("attendance", Timestamp(0, 0))
+                localDb.setLastSyncTime("attendance", syncWallTime)
+                return@withLock Result.success(0)
             }
 
             var count = 0
+            var maxServerCursor: Timestamp? = lastCursor
             val batchUpserts = mutableListOf<Pair<AttendanceRecordModel, Long>>()
 
             for (doc in snapshot.documents) {
-                val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: syncStartTime
-                if (updatedAt > maxServerTime) {
-                    maxServerTime = updatedAt
+                val estimatedTs = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                val updatedAtMs = estimatedTs?.toDate()?.time ?: syncWallTime
+                if (!doc.metadata.hasPendingWrites()) {
+                    maxServerCursor = maxTimestamp(maxServerCursor, doc.getTimestamp("updatedAt"))
                 }
-                val isDeleted = doc.getBoolean("isDeleted") ?: false
 
-                if (isDeleted) {
-                    localDb.markAttendanceDeleted(doc.id, updatedAt)
+                if (doc.getBoolean("isDeleted") == true) {
+                    localDb.markAttendanceDeleted(doc.id, updatedAtMs)
                 } else {
-                    val record = parseAttendance(doc)
-                    batchUpserts.add(Pair(record, updatedAt))
+                    batchUpserts.add(Pair(parseAttendance(doc), updatedAtMs))
                 }
                 count++
             }
@@ -204,8 +229,11 @@ class DeltaSyncManager(
                 localDb.upsertAttendanceBatch(batchUpserts)
             }
 
-            localDb.setLastSyncTime("attendance", maxServerTime)
-            Log.d(TAG, "Synced $count attendance updates (Delta query from lastSync: $lastSync)")
+            if (maxServerCursor != null && isNewerTimestamp(maxServerCursor, lastCursor)) {
+                localDb.setLastSyncCursor("attendance", maxServerCursor)
+            }
+            localDb.setLastSyncTime("attendance", syncWallTime)
+            Log.d(TAG, "Synced $count attendance updates")
             Result.success(count)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to sync attendance: ${e.localizedMessage}")
@@ -213,48 +241,46 @@ class DeltaSyncManager(
         }
     }
 
-    suspend fun syncTeacherAttendance(force: Boolean = false): Result<Int> {
+    suspend fun syncTeacherAttendance(force: Boolean = false): Result<Int> = mutexFor("teacher_attendance").withLock {
         val now = System.currentTimeMillis()
         val lastAttempt = lastSyncAttempt["teacher_attendance"] ?: 0L
         if (!force && now - lastAttempt < SYNC_THROTTLE_MS) {
-            return Result.success(0)
+            return@withLock Result.success(0)
         }
         lastSyncAttempt["teacher_attendance"] = now
 
-        return try {
-            val lastSync = localDb.getLastSyncTime("teacher_attendance")
-            val syncStartTime = System.currentTimeMillis()
-            var maxServerTime = syncStartTime
-
-            val query = if (lastSync > 0L) {
-                val safeLastSync = (lastSync - CLOCK_SKEW_BUFFER_MS).coerceAtLeast(0L)
+        return@withLock try {
+            val lastCursor = localDb.getLastSyncCursor("teacher_attendance")
+            val query = if (lastCursor != null) {
                 firestore.collection("teacher_attendance")
-                    .whereGreaterThan("updatedAt", Timestamp(Date(safeLastSync)))
+                    .whereGreaterThan("updatedAt", lastCursor)
             } else {
                 firestore.collection("teacher_attendance")
             }
 
             val snapshot = query.get().await()
+            val syncWallTime = System.currentTimeMillis()
             if (snapshot.isEmpty) {
-                localDb.setLastSyncTime("teacher_attendance", maxServerTime)
-                return Result.success(0)
+                if (lastCursor == null) localDb.setLastSyncCursor("teacher_attendance", Timestamp(0, 0))
+                localDb.setLastSyncTime("teacher_attendance", syncWallTime)
+                return@withLock Result.success(0)
             }
 
             var count = 0
+            var maxServerCursor: Timestamp? = lastCursor
             val batchUpserts = mutableListOf<Pair<TeacherAttendanceRequestModel, Long>>()
 
             for (doc in snapshot.documents) {
-                val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: syncStartTime
-                if (updatedAt > maxServerTime) {
-                    maxServerTime = updatedAt
+                val estimatedTs = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                val updatedAtMs = estimatedTs?.toDate()?.time ?: syncWallTime
+                if (!doc.metadata.hasPendingWrites()) {
+                    maxServerCursor = maxTimestamp(maxServerCursor, doc.getTimestamp("updatedAt"))
                 }
-                val isDeleted = doc.getBoolean("isDeleted") ?: false
 
-                if (isDeleted) {
-                    localDb.markTeacherAttendanceDeleted(doc.id, updatedAt)
+                if (doc.getBoolean("isDeleted") == true) {
+                    localDb.markTeacherAttendanceDeleted(doc.id, updatedAtMs)
                 } else {
-                    val req = parseTeacherAttendance(doc)
-                    batchUpserts.add(Pair(req, updatedAt))
+                    batchUpserts.add(Pair(parseTeacherAttendance(doc), updatedAtMs))
                 }
                 count++
             }
@@ -263,8 +289,11 @@ class DeltaSyncManager(
                 localDb.upsertTeacherAttendanceBatch(batchUpserts)
             }
 
-            localDb.setLastSyncTime("teacher_attendance", maxServerTime)
-            Log.d(TAG, "Synced $count teacher attendance updates (Delta query from lastSync: $lastSync)")
+            if (maxServerCursor != null && isNewerTimestamp(maxServerCursor, lastCursor)) {
+                localDb.setLastSyncCursor("teacher_attendance", maxServerCursor)
+            }
+            localDb.setLastSyncTime("teacher_attendance", syncWallTime)
+            Log.d(TAG, "Synced $count teacher attendance updates")
             Result.success(count)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to sync teacher attendance: ${e.localizedMessage}")
@@ -272,87 +301,146 @@ class DeltaSyncManager(
         }
     }
 
-    suspend fun purgeExpiredRecords(): Result<Int> {
+    suspend fun syncEnquiries(force: Boolean = false): Result<Int> = mutexFor("enquiries").withLock {
         val now = System.currentTimeMillis()
-        val lastPurge = localDb.getLastSyncTime("purge_cleanup")
-        // Run at most once every 24 hours per device
-        if (now - lastPurge < 24L * 60 * 60 * 1000) {
-            return Result.success(0)
+        val lastAttempt = lastSyncAttempt["enquiries"] ?: 0L
+        if (!force && now - lastAttempt < SYNC_THROTTLE_MS) {
+            return@withLock Result.success(0)
         }
-        // Record attempt timestamp so failures (e.g. permission denied) do not retry repeatedly on every sync
-        localDb.setLastSyncTime("purge_cleanup", now)
+        lastSyncAttempt["enquiries"] = now
 
-        return try {
-            var totalPurged = 0
-            val currentTs = Timestamp.now()
+        return@withLock try {
+            val lastCursor = localDb.getLastSyncCursor("enquiries")
+            val query = if (lastCursor != null) {
+                firestore.collection("enquiries")
+                    .whereGreaterThan("updatedAt", lastCursor)
+            } else {
+                firestore.collection("enquiries")
+            }
 
-            // 1. Purge system logs older than 90 days
-            val ninetyDaysAgo = Timestamp(Date(now - 90L * 24 * 60 * 60 * 1000))
-            val oldLogs = firestore.collection("system_logs")
-                .whereLessThan("timestamp", ninetyDaysAgo)
-                .limit(50)
-                .get()
-                .await()
+            val snapshot = query.get().await()
+            val syncWallTime = System.currentTimeMillis()
+            if (snapshot.isEmpty) {
+                if (lastCursor == null) localDb.setLastSyncCursor("enquiries", Timestamp(0, 0))
+                localDb.setLastSyncTime("enquiries", syncWallTime)
+                return@withLock Result.success(0)
+            }
 
-            if (!oldLogs.isEmpty) {
-                val batch = firestore.batch()
-                for (doc in oldLogs.documents) {
-                    batch.delete(doc.reference)
-                    totalPurged++
+            var count = 0
+            var maxServerCursor: Timestamp? = lastCursor
+            val entities = mutableListOf<EnquiryEntity>()
+            val enquiryDao = localDb.roomDatabase.enquiryDao()
+
+            for (doc in snapshot.documents) {
+                val estimatedTs = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                val updatedAtMs = estimatedTs?.toDate()?.time ?: syncWallTime
+                if (!doc.metadata.hasPendingWrites()) {
+                    maxServerCursor = maxTimestamp(maxServerCursor, doc.getTimestamp("updatedAt"))
                 }
-                batch.commit().await()
-            }
 
-            // 2. Purge expired student tombstones (older than 30 days)
-            val expiredStudents = firestore.collection("students")
-                .whereLessThan("purgeAt", currentTs)
-                .limit(50)
-                .get()
-                .await()
-
-            if (!expiredStudents.isEmpty) {
-                val batch = firestore.batch()
-                for (doc in expiredStudents.documents) {
-                    batch.delete(doc.reference)
-                    totalPurged++
+                if (doc.getBoolean("isDeleted") == true) {
+                    enquiryDao.markDeleted(doc.id, updatedAtMs)
+                } else {
+                    parseEnquiryEntity(doc)?.let { entities.add(it) }
                 }
-                batch.commit().await()
+                count++
             }
 
-            // 3. Purge expired fee tombstones (older than 30 days)
-            val expiredFees = firestore.collection("fee_payments")
-                .whereLessThan("purgeAt", currentTs)
-                .limit(50)
-                .get()
-                .await()
-
-            if (!expiredFees.isEmpty) {
-                val batch = firestore.batch()
-                for (doc in expiredFees.documents) {
-                    batch.delete(doc.reference)
-                    totalPurged++
-                }
-                batch.commit().await()
+            if (entities.isNotEmpty()) {
+                entities.chunked(100).forEach { enquiryDao.upsertAll(it) }
             }
 
-            localDb.setLastSyncTime("purge_cleanup", now)
-            if (totalPurged > 0) {
-                Log.d(TAG, "Purged $totalPurged expired cloud records (logs/tombstones).")
+            if (maxServerCursor != null && isNewerTimestamp(maxServerCursor, lastCursor)) {
+                localDb.setLastSyncCursor("enquiries", maxServerCursor)
             }
-            Result.success(totalPurged)
+            localDb.setLastSyncTime("enquiries", syncWallTime)
+            Log.d(TAG, "Synced $count enquiry updates")
+            Result.success(count)
         } catch (e: Exception) {
-            Log.w(TAG, "Purge expired records encountered an issue: ${e.localizedMessage}")
+            Log.w(TAG, "Failed to sync enquiries: ${e.localizedMessage}")
             Result.failure(e)
         }
     }
 
-    suspend fun syncAll(force: Boolean = false): Result<Unit> {
-        syncStudents(force)
-        syncFees(force)
-        syncAttendance(force)
-        syncTeacherAttendance(force)
-        purgeExpiredRecords()
-        return Result.success(Unit)
+    suspend fun syncCallLogs(force: Boolean = false): Result<Int> = mutexFor("call_logs").withLock {
+        val now = System.currentTimeMillis()
+        val lastAttempt = lastSyncAttempt["call_logs"] ?: 0L
+        if (!force && now - lastAttempt < SYNC_THROTTLE_MS) {
+            return@withLock Result.success(0)
+        }
+        lastSyncAttempt["call_logs"] = now
+
+        return@withLock try {
+            val lastCursor = localDb.getLastSyncCursor("call_logs")
+            val query = if (lastCursor != null) {
+                firestore.collection("call_logs")
+                    .whereGreaterThan("timestamp", lastCursor)
+            } else {
+                firestore.collection("call_logs")
+                    .orderBy("timestamp", Query.Direction.DESCENDING)
+                    .limit(CALL_LOGS_INITIAL_LIMIT)
+            }
+
+            val snapshot = query.get().await()
+            val syncWallTime = System.currentTimeMillis()
+            if (snapshot.isEmpty) {
+                if (lastCursor == null) localDb.setLastSyncCursor("call_logs", Timestamp(0, 0))
+                localDb.setLastSyncTime("call_logs", syncWallTime)
+                return@withLock Result.success(0)
+            }
+
+            var count = 0
+            var maxServerCursor: Timestamp? = lastCursor
+            val entities = mutableListOf<CallLogEntity>()
+            val callLogDao = localDb.roomDatabase.callLogDao()
+
+            for (doc in snapshot.documents) {
+                if (!doc.metadata.hasPendingWrites()) {
+                    maxServerCursor = maxTimestamp(maxServerCursor, doc.getTimestamp("timestamp"))
+                }
+
+                if (doc.getBoolean("isDeleted") == true) {
+                    callLogDao.markDeleted(doc.id)
+                } else {
+                    entities.add(parseCallLogEntity(doc))
+                }
+                count++
+            }
+
+            if (entities.isNotEmpty()) {
+                entities.chunked(100).forEach { callLogDao.upsertAll(it) }
+            }
+
+            if (maxServerCursor != null && isNewerTimestamp(maxServerCursor, lastCursor)) {
+                localDb.setLastSyncCursor("call_logs", maxServerCursor)
+            }
+            localDb.setLastSyncTime("call_logs", syncWallTime)
+            Log.d(TAG, "Synced $count call log updates")
+            Result.success(count)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to sync call logs: ${e.localizedMessage}")
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Retained as a no-op for API compatibility.
+     * Cloud documents now carry `expireAt` / `purgeAt` fields managed by Firestore TTL policies.
+     */
+    @Suppress("unused")
+    fun purgeExpiredRecords(): Result<Int> = Result.success(0)
+
+    suspend fun syncAll(force: Boolean = false): Result<Unit> = coroutineScope {
+        val jobs = listOf(
+            async { syncStudents(force) },
+            async { syncFees(force) },
+            async { syncAttendance(force) },
+            async { syncTeacherAttendance(force) },
+            async { syncEnquiries(force) },
+            async { syncCallLogs(force) }
+        )
+        jobs.forEach { it.await() }
+        Result.success(Unit)
     }
 
     fun startLiveDeltaSync(scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())) {
@@ -364,7 +452,6 @@ class DeltaSyncManager(
             liveSyncScope = scope
         }
 
-        // 1. Initial catch-up delta sync and queue flush (completed before attaching live stream)
         scope.launch {
             try {
                 flushOfflineSyncQueue()
@@ -373,8 +460,13 @@ class DeltaSyncManager(
                 Log.w(TAG, "Initial delta catch-up failed: ${e.localizedMessage}")
             }
 
-            // 2. Attach live delta stream listeners with timestamp starting after catch-up
-            val startTs = Timestamp(Date((System.currentTimeMillis() - CLOCK_SKEW_BUFFER_MS).coerceAtLeast(0L)))
+            val zeroTs = Timestamp(0, 0)
+            val studentsStart = localDb.getLastSyncCursor("students") ?: zeroTs
+            val feesStart = localDb.getLastSyncCursor("fee_payments") ?: zeroTs
+            val attendanceStart = localDb.getLastSyncCursor("attendance") ?: zeroTs
+            val teacherAttendanceStart = localDb.getLastSyncCursor("teacher_attendance") ?: zeroTs
+            val enquiriesStart = localDb.getLastSyncCursor("enquiries") ?: zeroTs
+            val callLogsStart = localDb.getLastSyncCursor("call_logs") ?: zeroTs
 
             synchronized(listenerLock) {
                 if (liveSyncScope == null) return@launch
@@ -384,34 +476,43 @@ class DeltaSyncManager(
                 }
                 activeListeners.clear()
 
-                // Students live listener
+                // Students live listener (only incremental documentChanges)
                 val studentsReg = firestore.collection("students")
-                    .whereGreaterThan("updatedAt", startTs)
+                    .whereGreaterThan("updatedAt", studentsStart)
                     .addSnapshotListener { snapshot, error ->
                         if (error != null) {
                             Log.w(TAG, "Live students stream error: ${error.localizedMessage}")
                             return@addSnapshotListener
                         }
-                        if (snapshot == null || snapshot.isEmpty) return@addSnapshotListener
+                        if (snapshot == null || snapshot.documentChanges.isEmpty()) return@addSnapshotListener
                         scope.launch {
                             try {
-                                var maxServerTime = 0L
+                                val wallNow = System.currentTimeMillis()
+                                var maxServerCursor: Timestamp? = null
                                 val batchUpserts = mutableListOf<Pair<StudentModel, Long>>()
-                                for (doc in snapshot.documents) {
-                                    val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: System.currentTimeMillis()
-                                    if (updatedAt > maxServerTime) maxServerTime = updatedAt
-                                    if (doc.getBoolean("isDeleted") == true) {
-                                        localDb.markStudentDeleted(doc.id, updatedAt)
+                                for (change in snapshot.documentChanges) {
+                                    val doc = change.document
+                                    val estimatedTs = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                                    val updatedAtMs = estimatedTs?.toDate()?.time ?: wallNow
+                                    if (!doc.metadata.hasPendingWrites()) {
+                                        maxServerCursor = maxTimestamp(maxServerCursor, doc.getTimestamp("updatedAt"))
+                                    }
+                                    if (change.type == DocumentChange.Type.REMOVED || doc.getBoolean("isDeleted") == true) {
+                                        localDb.markStudentDeleted(doc.id, updatedAtMs)
                                     } else {
-                                        batchUpserts.add(Pair(parseStudent(doc), updatedAt))
+                                        batchUpserts.add(Pair(parseStudent(doc), updatedAtMs))
                                     }
                                 }
                                 if (batchUpserts.isNotEmpty()) {
                                     localDb.upsertStudentsBatch(batchUpserts, forceTotalPaid = true)
                                 }
-                                if (maxServerTime > 0L) {
-                                    localDb.setLastSyncTime("students", maxServerTime)
+                                if (maxServerCursor != null) {
+                                    val current = localDb.getLastSyncCursor("students")
+                                    if (isNewerTimestamp(maxServerCursor, current)) {
+                                        localDb.setLastSyncCursor("students", maxServerCursor)
+                                    }
                                 }
+                                localDb.setLastSyncTime("students", wallNow)
                             } catch (e: Exception) {
                                 Log.w(TAG, "Failed processing live student updates: ${e.localizedMessage}")
                             }
@@ -420,32 +521,41 @@ class DeltaSyncManager(
 
                 // Fee payments live listener
                 val feesReg = firestore.collection("fee_payments")
-                    .whereGreaterThan("updatedAt", startTs)
+                    .whereGreaterThan("updatedAt", feesStart)
                     .addSnapshotListener { snapshot, error ->
                         if (error != null) {
                             Log.w(TAG, "Live fee stream error: ${error.localizedMessage}")
                             return@addSnapshotListener
                         }
-                        if (snapshot == null || snapshot.isEmpty) return@addSnapshotListener
+                        if (snapshot == null || snapshot.documentChanges.isEmpty()) return@addSnapshotListener
                         scope.launch {
                             try {
-                                var maxServerTime = 0L
+                                val wallNow = System.currentTimeMillis()
+                                var maxServerCursor: Timestamp? = null
                                 val batchUpserts = mutableListOf<Pair<FeePaymentModel, Long>>()
-                                for (doc in snapshot.documents) {
-                                    val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: System.currentTimeMillis()
-                                    if (updatedAt > maxServerTime) maxServerTime = updatedAt
-                                    if (doc.getBoolean("isDeleted") == true) {
-                                        localDb.markFeePaymentDeleted(doc.id, updatedAt)
+                                for (change in snapshot.documentChanges) {
+                                    val doc = change.document
+                                    val estimatedTs = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                                    val updatedAtMs = estimatedTs?.toDate()?.time ?: wallNow
+                                    if (!doc.metadata.hasPendingWrites()) {
+                                        maxServerCursor = maxTimestamp(maxServerCursor, doc.getTimestamp("updatedAt"))
+                                    }
+                                    if (change.type == DocumentChange.Type.REMOVED || doc.getBoolean("isDeleted") == true) {
+                                        localDb.markFeePaymentDeleted(doc.id, updatedAtMs)
                                     } else {
-                                        batchUpserts.add(Pair(parseFeePayment(doc), updatedAt))
+                                        batchUpserts.add(Pair(parseFeePayment(doc), updatedAtMs))
                                     }
                                 }
                                 if (batchUpserts.isNotEmpty()) {
                                     localDb.upsertFeePaymentsBatch(batchUpserts)
                                 }
-                                if (maxServerTime > 0L) {
-                                    localDb.setLastSyncTime("fee_payments", maxServerTime)
+                                if (maxServerCursor != null) {
+                                    val current = localDb.getLastSyncCursor("fee_payments")
+                                    if (isNewerTimestamp(maxServerCursor, current)) {
+                                        localDb.setLastSyncCursor("fee_payments", maxServerCursor)
+                                    }
                                 }
+                                localDb.setLastSyncTime("fee_payments", wallNow)
                             } catch (e: Exception) {
                                 Log.w(TAG, "Failed processing live fee updates: ${e.localizedMessage}")
                             }
@@ -454,32 +564,41 @@ class DeltaSyncManager(
 
                 // Attendance live listener
                 val attendanceReg = firestore.collection("attendance")
-                    .whereGreaterThan("updatedAt", startTs)
+                    .whereGreaterThan("updatedAt", attendanceStart)
                     .addSnapshotListener { snapshot, error ->
                         if (error != null) {
                             Log.w(TAG, "Live attendance stream error: ${error.localizedMessage}")
                             return@addSnapshotListener
                         }
-                        if (snapshot == null || snapshot.isEmpty) return@addSnapshotListener
+                        if (snapshot == null || snapshot.documentChanges.isEmpty()) return@addSnapshotListener
                         scope.launch {
                             try {
-                                var maxServerTime = 0L
+                                val wallNow = System.currentTimeMillis()
+                                var maxServerCursor: Timestamp? = null
                                 val batchUpserts = mutableListOf<Pair<AttendanceRecordModel, Long>>()
-                                for (doc in snapshot.documents) {
-                                    val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: System.currentTimeMillis()
-                                    if (updatedAt > maxServerTime) maxServerTime = updatedAt
-                                    if (doc.getBoolean("isDeleted") == true) {
-                                        localDb.markAttendanceDeleted(doc.id, updatedAt)
+                                for (change in snapshot.documentChanges) {
+                                    val doc = change.document
+                                    val estimatedTs = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                                    val updatedAtMs = estimatedTs?.toDate()?.time ?: wallNow
+                                    if (!doc.metadata.hasPendingWrites()) {
+                                        maxServerCursor = maxTimestamp(maxServerCursor, doc.getTimestamp("updatedAt"))
+                                    }
+                                    if (change.type == DocumentChange.Type.REMOVED || doc.getBoolean("isDeleted") == true) {
+                                        localDb.markAttendanceDeleted(doc.id, updatedAtMs)
                                     } else {
-                                        batchUpserts.add(Pair(parseAttendance(doc), updatedAt))
+                                        batchUpserts.add(Pair(parseAttendance(doc), updatedAtMs))
                                     }
                                 }
                                 if (batchUpserts.isNotEmpty()) {
                                     localDb.upsertAttendanceBatch(batchUpserts)
                                 }
-                                if (maxServerTime > 0L) {
-                                    localDb.setLastSyncTime("attendance", maxServerTime)
+                                if (maxServerCursor != null) {
+                                    val current = localDb.getLastSyncCursor("attendance")
+                                    if (isNewerTimestamp(maxServerCursor, current)) {
+                                        localDb.setLastSyncCursor("attendance", maxServerCursor)
+                                    }
                                 }
+                                localDb.setLastSyncTime("attendance", wallNow)
                             } catch (e: Exception) {
                                 Log.w(TAG, "Failed processing live attendance updates: ${e.localizedMessage}")
                             }
@@ -488,34 +607,139 @@ class DeltaSyncManager(
 
                 // Teacher attendance live listener
                 val teacherAttendanceReg = firestore.collection("teacher_attendance")
-                    .whereGreaterThan("updatedAt", startTs)
+                    .whereGreaterThan("updatedAt", teacherAttendanceStart)
                     .addSnapshotListener { snapshot, error ->
                         if (error != null) {
                             Log.w(TAG, "Live teacher attendance stream error: ${error.localizedMessage}")
                             return@addSnapshotListener
                         }
-                        if (snapshot == null || snapshot.isEmpty) return@addSnapshotListener
+                        if (snapshot == null || snapshot.documentChanges.isEmpty()) return@addSnapshotListener
                         scope.launch {
                             try {
-                                var maxServerTime = 0L
+                                val wallNow = System.currentTimeMillis()
+                                var maxServerCursor: Timestamp? = null
                                 val batchUpserts = mutableListOf<Pair<TeacherAttendanceRequestModel, Long>>()
-                                for (doc in snapshot.documents) {
-                                    val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: System.currentTimeMillis()
-                                    if (updatedAt > maxServerTime) maxServerTime = updatedAt
-                                    if (doc.getBoolean("isDeleted") == true) {
-                                        localDb.markTeacherAttendanceDeleted(doc.id, updatedAt)
+                                for (change in snapshot.documentChanges) {
+                                    val doc = change.document
+                                    val estimatedTs = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                                    val updatedAtMs = estimatedTs?.toDate()?.time ?: wallNow
+                                    if (!doc.metadata.hasPendingWrites()) {
+                                        maxServerCursor = maxTimestamp(maxServerCursor, doc.getTimestamp("updatedAt"))
+                                    }
+                                    if (change.type == DocumentChange.Type.REMOVED || doc.getBoolean("isDeleted") == true) {
+                                        localDb.markTeacherAttendanceDeleted(doc.id, updatedAtMs)
                                     } else {
-                                        batchUpserts.add(Pair(parseTeacherAttendance(doc), updatedAt))
+                                        batchUpserts.add(Pair(parseTeacherAttendance(doc), updatedAtMs))
                                     }
                                 }
                                 if (batchUpserts.isNotEmpty()) {
                                     localDb.upsertTeacherAttendanceBatch(batchUpserts)
                                 }
-                                if (maxServerTime > 0L) {
-                                    localDb.setLastSyncTime("teacher_attendance", maxServerTime)
+                                if (maxServerCursor != null) {
+                                    val current = localDb.getLastSyncCursor("teacher_attendance")
+                                    if (isNewerTimestamp(maxServerCursor, current)) {
+                                        localDb.setLastSyncCursor("teacher_attendance", maxServerCursor)
+                                    }
                                 }
+                                localDb.setLastSyncTime("teacher_attendance", wallNow)
                             } catch (e: Exception) {
                                 Log.w(TAG, "Failed processing live teacher attendance updates: ${e.localizedMessage}")
+                            }
+                        }
+                    }
+
+                // Enquiries live delta listener
+                val enquiriesReg = firestore.collection("enquiries")
+                    .whereGreaterThan("updatedAt", enquiriesStart)
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) {
+                            Log.w(TAG, "Live enquiries stream error: ${error.localizedMessage}")
+                            return@addSnapshotListener
+                        }
+                        if (snapshot == null || snapshot.documentChanges.isEmpty()) return@addSnapshotListener
+                        scope.launch {
+                            try {
+                                val wallNow = System.currentTimeMillis()
+                                var maxServerCursor: Timestamp? = null
+                                val entities = mutableListOf<EnquiryEntity>()
+                                val enquiryDao = localDb.roomDatabase.enquiryDao()
+                                for (change in snapshot.documentChanges) {
+                                    val doc = change.document
+                                    val estimatedTs = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                                    val updatedAtMs = estimatedTs?.toDate()?.time ?: wallNow
+                                    if (!doc.metadata.hasPendingWrites()) {
+                                        maxServerCursor = maxTimestamp(maxServerCursor, doc.getTimestamp("updatedAt"))
+                                    }
+                                    if (change.type == DocumentChange.Type.REMOVED || doc.getBoolean("isDeleted") == true) {
+                                        enquiryDao.markDeleted(doc.id, updatedAtMs)
+                                    } else {
+                                        parseEnquiryEntity(doc)?.let { entities.add(it) }
+                                    }
+                                }
+                                if (entities.isNotEmpty()) {
+                                    entities.chunked(100).forEach { enquiryDao.upsertAll(it) }
+                                }
+                                if (maxServerCursor != null) {
+                                    val current = localDb.getLastSyncCursor("enquiries")
+                                    if (isNewerTimestamp(maxServerCursor, current)) {
+                                        localDb.setLastSyncCursor("enquiries", maxServerCursor)
+                                    }
+                                }
+                                localDb.setLastSyncTime("enquiries", wallNow)
+                            } catch (e: Exception) {
+                                Log.w(TAG, "Failed processing live enquiry updates: ${e.localizedMessage}")
+                            }
+                        }
+                    }
+
+                // Call logs live delta listener (bounded when starting from epoch 0)
+                val isBoundedCallLogs = callLogsStart == zeroTs
+                val callLogsQuery = if (isBoundedCallLogs) {
+                    firestore.collection("call_logs")
+                        .orderBy("timestamp", Query.Direction.DESCENDING)
+                        .limit(CALL_LOGS_INITIAL_LIMIT)
+                } else {
+                    firestore.collection("call_logs")
+                        .whereGreaterThan("timestamp", callLogsStart)
+                }
+                val callLogsReg = callLogsQuery
+                    .addSnapshotListener { snapshot, error ->
+                        if (error != null) {
+                            Log.w(TAG, "Live call logs stream error: ${error.localizedMessage}")
+                            return@addSnapshotListener
+                        }
+                        if (snapshot == null || snapshot.documentChanges.isEmpty()) return@addSnapshotListener
+                        scope.launch {
+                            try {
+                                val wallNow = System.currentTimeMillis()
+                                var maxServerCursor: Timestamp? = null
+                                val entities = mutableListOf<CallLogEntity>()
+                                val callLogDao = localDb.roomDatabase.callLogDao()
+                                for (change in snapshot.documentChanges) {
+                                    val doc = change.document
+                                    if (!doc.metadata.hasPendingWrites()) {
+                                        maxServerCursor = maxTimestamp(maxServerCursor, doc.getTimestamp("timestamp"))
+                                    }
+                                    val isExplicitDelete = doc.getBoolean("isDeleted") == true
+                                    val isWindowEviction = isBoundedCallLogs && change.type == DocumentChange.Type.REMOVED && !isExplicitDelete
+                                    if (isExplicitDelete || (!isWindowEviction && change.type == DocumentChange.Type.REMOVED)) {
+                                        callLogDao.markDeleted(doc.id)
+                                    } else if (!isWindowEviction) {
+                                        entities.add(parseCallLogEntity(doc))
+                                    }
+                                }
+                                if (entities.isNotEmpty()) {
+                                    entities.chunked(100).forEach { callLogDao.upsertAll(it) }
+                                }
+                                if (maxServerCursor != null) {
+                                    val current = localDb.getLastSyncCursor("call_logs")
+                                    if (isNewerTimestamp(maxServerCursor, current)) {
+                                        localDb.setLastSyncCursor("call_logs", maxServerCursor)
+                                    }
+                                }
+                                localDb.setLastSyncTime("call_logs", wallNow)
+                            } catch (e: Exception) {
+                                Log.w(TAG, "Failed processing live call log updates: ${e.localizedMessage}")
                             }
                         }
                     }
@@ -524,12 +748,12 @@ class DeltaSyncManager(
                 activeListeners.add(feesReg)
                 activeListeners.add(attendanceReg)
                 activeListeners.add(teacherAttendanceReg)
+                activeListeners.add(enquiriesReg)
+                activeListeners.add(callLogsReg)
             }
             Log.d(TAG, "Started live delta sync listeners after catch-up.")
         }
     }
-
-    private val flushMutex = Mutex()
 
     suspend fun flushOfflineSyncQueue(): Result<Int> = withContext(Dispatchers.IO) {
         if (!flushMutex.tryLock()) {
@@ -547,21 +771,22 @@ class DeltaSyncManager(
                     if (req != null) {
                         try {
                             localDb.syncQueueDao.updateStatus(item.id, "PROCESSING")
-                            val now = Timestamp.now()
+                            val nowMs = System.currentTimeMillis()
+                            val serverNow = FieldValue.serverTimestamp()
                             val data = hashMapOf(
                                 "teacherId" to req.teacherId,
                                 "teacherName" to req.teacherName,
                                 "date" to req.date,
                                 "timeSlot" to req.timeSlot,
                                 "status" to req.status.replace(" (Offline)", ""),
-                                "timestamp" to (req.timestamp ?: now),
-                                "updatedAt" to now,
+                                "timestamp" to (req.timestamp ?: serverNow),
+                                "updatedAt" to serverNow,
                                 "isDeleted" to false
                             )
-                            val docRef = if (req.id.startsWith("offline_")) {
-                                firestore.collection("teacher_attendance").document()
-                            } else {
+                            val docRef = if (req.id.isNotBlank()) {
                                 firestore.collection("teacher_attendance").document(req.id)
+                            } else {
+                                firestore.collection("teacher_attendance").document()
                             }
 
                             withTimeout(7000L) {
@@ -575,9 +800,15 @@ class DeltaSyncManager(
                             if (req.id != docRef.id) {
                                 localDb.deleteTeacherAttendancePermanently(req.id)
                             }
-                            localDb.upsertTeacherAttendance(updatedReq, now.toDate().time)
+                            localDb.upsertTeacherAttendance(updatedReq, nowMs)
                             localDb.removeSyncItem(item.id)
                             flushedCount++
+                        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                            Log.w(TAG, "Timed out syncing item ${item.id}: ${e.localizedMessage}")
+                            localDb.syncQueueDao.updateStatus(item.id, "PENDING")
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            localDb.syncQueueDao.updateStatus(item.id, "PENDING")
+                            throw e
                         } catch (e: Exception) {
                             Log.w(TAG, "Failed syncing item ${item.id}: ${e.localizedMessage}")
                             localDb.syncQueueDao.updateStatus(item.id, "PENDING")
@@ -714,6 +945,50 @@ class DeltaSyncManager(
             timestamp = doc.getTimestamp("timestamp"),
             verifiedBy = doc.getString("verifiedBy") ?: "",
             rejectedBy = doc.getString("rejectedBy") ?: ""
+        )
+    }
+
+    private fun parseEnquiryEntity(doc: DocumentSnapshot): EnquiryEntity? {
+        val name = doc.getString("name") ?: return null
+        val createdAt = doc.getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time
+            ?: doc.getLong("createdAt")
+            ?: System.currentTimeMillis()
+        val updatedAt = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time
+            ?: doc.getLong("updatedAt")
+            ?: System.currentTimeMillis()
+
+        return EnquiryEntity(
+            id = doc.id,
+            name = name,
+            phone = doc.getString("phone") ?: "",
+            courseOrClass = doc.getString("courseOrClass") ?: "",
+            status = doc.getString("status") ?: "New",
+            leadSource = doc.getString("leadSource") ?: "Walk-in",
+            nextFollowUpDate = doc.getString("nextFollowUpDate") ?: "",
+            notes = doc.getString("notes") ?: "",
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+            isDeleted = if (doc.getBoolean("isDeleted") == true) 1 else 0,
+            convertedStudentId = doc.getString("convertedStudentId")
+        )
+    }
+
+    private fun parseCallLogEntity(doc: DocumentSnapshot): CallLogEntity {
+        val timestamp = doc.getTimestamp("timestamp", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time
+            ?: doc.getLong("timestamp")
+            ?: System.currentTimeMillis()
+        return CallLogEntity(
+            id = doc.id,
+            enquiryId = doc.getString("enquiryId") ?: "",
+            enquiryName = doc.getString("enquiryName") ?: "",
+            phone = doc.getString("phone") ?: "",
+            callType = doc.getString("callType") ?: "Outgoing",
+            outcome = doc.getString("outcome") ?: "Answered",
+            notes = doc.getString("notes") ?: "",
+            callerStaffName = doc.getString("callerStaffName") ?: "",
+            callerStaffId = doc.getString("callerStaffId") ?: "",
+            timestamp = timestamp,
+            isDeleted = if (doc.getBoolean("isDeleted") == true) 1 else 0
         )
     }
 }

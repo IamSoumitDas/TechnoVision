@@ -204,6 +204,24 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
         appDb.syncMetadataDao().setLastSyncTime(SyncMetadataEntity(collection, timestamp))
     }
 
+    suspend fun getLastSyncCursor(collection: String): Timestamp? = withContext(Dispatchers.IO) {
+        val sec = appDb.syncMetadataDao().getLastSyncTime("${collection}_cursor_sec")
+        val nano = appDb.syncMetadataDao().getLastSyncTime("${collection}_cursor_nano") ?: 0L
+        when {
+            sec != null && sec > 0L -> Timestamp(sec, nano.toInt().coerceIn(0, 999_999_999))
+            sec != null -> null // Explicitly initialized empty (no server docs yet); avoid client-clock fallback
+            else -> {
+                val fallbackMs = appDb.syncMetadataDao().getLastSyncTime(collection) ?: 0L
+                if (fallbackMs > 0L) Timestamp(java.util.Date(fallbackMs)) else null
+            }
+        }
+    }
+
+    suspend fun setLastSyncCursor(collection: String, cursor: Timestamp) = withContext(Dispatchers.IO) {
+        appDb.syncMetadataDao().setLastSyncTime(SyncMetadataEntity("${collection}_cursor_sec", cursor.seconds))
+        appDb.syncMetadataDao().setLastSyncTime(SyncMetadataEntity("${collection}_cursor_nano", cursor.nanoseconds.toLong()))
+    }
+
     suspend fun isMigrationDone(key: String): Boolean {
         return getLastSyncTime("migration_$key") > 0L
     }

@@ -62,10 +62,6 @@ class AllStudentsViewModel @Inject constructor(
     init {
         loadUserRole()
         observeStudentsAndBalances()
-        viewModelScope.launch {
-            // One-off sync in the background so legacy students have totalPaid populated
-            feeRepository.syncAllStudentsTotalPaid()
-        }
     }
 
     private fun loadUserRole() {
@@ -220,7 +216,6 @@ class AllStudentsViewModel @Inject constructor(
             runCatching {
                 deltaSyncManager?.syncStudents(force = true)
                 deltaSyncManager?.syncFees(force = true)
-                feeRepository.syncAllStudentsTotalPaid()
             }
             _uiState.update { it.copy(isRefreshing = false) }
         }

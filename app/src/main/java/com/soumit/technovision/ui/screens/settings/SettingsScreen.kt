@@ -69,6 +69,7 @@ fun SettingsScreen(
         onBack = onBack,
         onThemeModeSelected = viewModel::setThemeMode,
         onDynamicColorChanged = viewModel::setDynamicColor,
+        onShowEmailInDashboardChanged = viewModel::setShowEmailInDashboard,
         onSyncNow = viewModel::syncNow,
         onSignOut = { viewModel.signOut(onSignedOut) }
     )
@@ -81,6 +82,7 @@ fun SettingsContent(
     onBack: () -> Unit,
     onThemeModeSelected: (ThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
+    onShowEmailInDashboardChanged: (Boolean) -> Unit = {},
     onSyncNow: () -> Unit,
     onSignOut: () -> Unit
 ) {
@@ -286,6 +288,18 @@ fun SettingsContent(
                             onCheckedChange = onDynamicColorChanged
                         )
                     }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+
+                    SettingsSwitchRow(
+                        icon = Icons.Default.AlternateEmail,
+                        title = "Show Email on Dashboard",
+                        checked = uiState.showEmailInDashboard,
+                        onCheckedChange = onShowEmailInDashboardChanged
+                    )
                 }
             }
 
@@ -385,7 +399,7 @@ fun SettingsContent(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Version ${uiState.currentVersionName} (${uiState.currentVersionCode})",
+                                text = "Version ${uiState.currentVersionName}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

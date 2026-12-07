@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.PhoneCallback
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -309,7 +310,14 @@ fun AppNavHost(
             val route = backStackEntry.toRoute<Screen.UpdateDeleteStudent>()
             UpdateDeleteStudentScreen(
                 studentId = route.studentId,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onStudentDeleted = {
+                    if (navController.previousBackStackEntry?.destination?.hasRoute<Screen.StudentViewer>() == true) {
+                        navController.popBackStack<Screen.StudentViewer>(inclusive = true)
+                    } else {
+                        navController.popBackStack()
+                    }
+                }
             )
         }
 

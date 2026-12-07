@@ -39,6 +39,11 @@ class SettingsPreferences @Inject constructor(
     )
     val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
 
+    private val _showEmailInDashboard = MutableStateFlow(
+        prefs.getBoolean(KEY_SHOW_EMAIL_IN_DASHBOARD, false)
+    )
+    val showEmailInDashboard: StateFlow<Boolean> = _showEmailInDashboard.asStateFlow()
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit { putString(KEY_THEME_MODE, mode.name) }
         _themeMode.value = mode
@@ -49,9 +54,50 @@ class SettingsPreferences @Inject constructor(
         _dynamicColor.value = enabled
     }
 
+    fun setShowEmailInDashboard(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_SHOW_EMAIL_IN_DASHBOARD, enabled) }
+        _showEmailInDashboard.value = enabled
+    }
+
+    fun getCachedUserRole(userId: String): String? {
+        val cachedUid = prefs.getString(KEY_CACHED_UID, null)
+        return if (cachedUid == userId) prefs.getString(KEY_CACHED_ROLE, null) else null
+    }
+
+    fun getCachedUserName(userId: String): String? {
+        val cachedUid = prefs.getString(KEY_CACHED_UID, null)
+        return if (cachedUid == userId) prefs.getString(KEY_CACHED_NAME, null) else null
+    }
+
+    fun setCachedUserRole(userId: String, role: String) {
+        prefs.edit {
+            putString(KEY_CACHED_UID, userId)
+            putString(KEY_CACHED_ROLE, role)
+        }
+    }
+
+    fun setCachedUserName(userId: String, name: String) {
+        prefs.edit {
+            putString(KEY_CACHED_UID, userId)
+            putString(KEY_CACHED_NAME, name)
+        }
+    }
+
+    fun clearCachedUser() {
+        prefs.edit {
+            remove(KEY_CACHED_UID)
+            remove(KEY_CACHED_ROLE)
+            remove(KEY_CACHED_NAME)
+        }
+    }
+
     companion object {
         private const val PREFS_NAME = "technovision_settings"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
+        private const val KEY_SHOW_EMAIL_IN_DASHBOARD = "show_email_in_dashboard"
+        private const val KEY_CACHED_UID = "cached_user_uid"
+        private const val KEY_CACHED_ROLE = "cached_user_role"
+        private const val KEY_CACHED_NAME = "cached_user_name"
     }
 }

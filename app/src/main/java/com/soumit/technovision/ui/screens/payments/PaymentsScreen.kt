@@ -56,7 +56,7 @@ fun PaymentsScreen(
         onBack = onBack,
         onNavigateToGlobalHistory = onNavigateToGlobalHistory,
         onSelectStudent = viewModel::onSelectStudent,
-        onChangeStudent = { viewModel.onSelectStudent(StudentModel()) },
+        onChangeStudent = viewModel::clearSelectedStudent,
         onSearchQueryChange = viewModel::onSearchQueryChanged,
         onAmountChange = viewModel::onAmountChanged,
         onMethodChange = viewModel::onMethodChanged,

@@ -15,6 +15,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,7 +40,9 @@ fun PortalDashboardScreen(
         portalTitle = portalTitle,
         roleSubtitle = roleSubtitle,
         sections = sections,
-        userName = uiState.userName
+        userName = uiState.userName,
+        userEmail = uiState.userEmail,
+        showEmailSubtitle = uiState.showEmailSubtitle
     )
 }
 
@@ -49,9 +52,16 @@ fun PortalDashboardContent(
     portalTitle: String,
     roleSubtitle: String = "",
     sections: List<PortalSectionModel>,
-    userName: String
+    userName: String,
+    userEmail: String = "",
+    showEmailSubtitle: Boolean = false
 ) {
     val defaultSubtitle = stringResource(R.string.common_portal_subtitle)
+    val subtitleText = if (showEmailSubtitle && userEmail.isNotBlank()) {
+        userEmail
+    } else {
+        roleSubtitle.ifBlank { defaultSubtitle }
+    }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
@@ -75,12 +85,16 @@ fun PortalDashboardContent(
                                 text = userName,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = roleSubtitle.ifBlank { defaultSubtitle },
+                                text = subtitleText,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

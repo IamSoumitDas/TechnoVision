@@ -277,6 +277,7 @@ fun CallsContent(
                         onWhatsAppClick = onWhatsAppPhone,
                         onLogCallClick = onOpenCallLogger,
                         onEditClick = onOpenEditEnquiry,
+                        onDeleteClick = onDeleteEnquiry,
                         onEnrollClick = { enquiry ->
                             val cleanName = if (enquiry.isNamePending) "" else enquiry.name
                             onEnrollStudent(cleanName, enquiry.phone, enquiry.courseOrClass, enquiry.id)
@@ -436,6 +437,7 @@ private fun FollowUpsTabContent(
     onWhatsAppClick: (String) -> Unit,
     onLogCallClick: (EnquiryModel) -> Unit,
     onEditClick: (EnquiryModel) -> Unit,
+    onDeleteClick: (EnquiryModel) -> Unit,
     onEnrollClick: (EnquiryModel) -> Unit
 ) {
     val followUps = uiState.followUpsDueList
@@ -475,7 +477,7 @@ private fun FollowUpsTabContent(
                     onWhatsAppClick = { onWhatsAppClick(enquiry.phone) },
                     onLogCallClick = { onLogCallClick(enquiry) },
                     onEditClick = { onEditClick(enquiry) },
-                    onDeleteClick = {},
+                    onDeleteClick = { onDeleteClick(enquiry) },
                     onEnrollClick = { onEnrollClick(enquiry) }
                 )
             }

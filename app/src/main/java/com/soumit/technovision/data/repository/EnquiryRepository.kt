@@ -2,21 +2,17 @@ package com.soumit.technovision.data.repository
 
 import android.util.Log
 import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
 import com.soumit.technovision.data.local.room.CallLogDao
 import com.soumit.technovision.data.local.room.CallLogEntity
 import com.soumit.technovision.data.local.room.EnquiryDao
 import com.soumit.technovision.data.local.room.EnquiryEntity
 import com.soumit.technovision.data.model.CallLogModel
 import com.soumit.technovision.data.model.EnquiryModel
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.Date
 import java.util.UUID
@@ -46,116 +42,10 @@ class FirestoreEnquiryRepository(
     private val auditLogRepository: AuditLogRepository? = null
 ) : EnquiryRepository {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     companion object {
         private const val TAG = "EnquiryRepository"
         private const val ENQUIRIES_COLLECTION = "enquiries"
         private const val CALL_LOGS_COLLECTION = "call_logs"
-    }
-
-    init {
-        startRealtimeSync()
-    }
-
-    private fun startRealtimeSync() {
-        // Real-time listener for Enquiries
-        firestore.collection(ENQUIRIES_COLLECTION)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    Log.e(TAG, "Error syncing enquiries from Firestore", error)
-                    return@addSnapshotListener
-                }
-                if (snapshot != null) {
-                    scope.launch {
-                        val entities = snapshot.documents.mapNotNull { doc ->
-                            parseEnquiryDocument(doc)
-                        }
-                        if (entities.isNotEmpty()) {
-                            enquiryDao.upsertAll(entities)
-                        }
-                    }
-                }
-            }
-
-        // Real-time listener for Call Logs
-        firestore.collection(CALL_LOGS_COLLECTION)
-            .orderBy("timestamp", Query.Direction.DESCENDING)
-            .limit(200)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    Log.e(TAG, "Error syncing call logs from Firestore", error)
-                    return@addSnapshotListener
-                }
-                if (snapshot != null) {
-                    scope.launch {
-                        val entities = snapshot.documents.mapNotNull { doc ->
-                            parseCallLogDocument(doc)
-                        }
-                        if (entities.isNotEmpty()) {
-                            callLogDao.upsertAll(entities)
-                        }
-                    }
-                }
-            }
-    }
-
-    private fun parseEnquiryDocument(doc: DocumentSnapshot): EnquiryEntity? {
-        val id = doc.id
-        val name = doc.getString("name") ?: return null
-        val phone = doc.getString("phone") ?: ""
-        val courseOrClass = doc.getString("courseOrClass") ?: ""
-        val status = doc.getString("status") ?: "New"
-        val leadSource = doc.getString("leadSource") ?: "Walk-in"
-        val nextFollowUpDate = doc.getString("nextFollowUpDate") ?: ""
-        val notes = doc.getString("notes") ?: ""
-        val createdAt = doc.getTimestamp("createdAt")?.toDate()?.time ?: doc.getLong("createdAt") ?: System.currentTimeMillis()
-        val updatedAt = doc.getTimestamp("updatedAt")?.toDate()?.time ?: doc.getLong("updatedAt") ?: System.currentTimeMillis()
-        val isDeleted = if (doc.getBoolean("isDeleted") == true) 1 else 0
-        val convertedStudentId = doc.getString("convertedStudentId")
-
-        return EnquiryEntity(
-            id = id,
-            name = name,
-            phone = phone,
-            courseOrClass = courseOrClass,
-            status = status,
-            leadSource = leadSource,
-            nextFollowUpDate = nextFollowUpDate,
-            notes = notes,
-            createdAt = createdAt,
-            updatedAt = updatedAt,
-            isDeleted = isDeleted,
-            convertedStudentId = convertedStudentId
-        )
-    }
-
-    private fun parseCallLogDocument(doc: DocumentSnapshot): CallLogEntity? {
-        val id = doc.id
-        val enquiryId = doc.getString("enquiryId") ?: ""
-        val enquiryName = doc.getString("enquiryName") ?: ""
-        val phone = doc.getString("phone") ?: ""
-        val callType = doc.getString("callType") ?: "Outgoing"
-        val outcome = doc.getString("outcome") ?: "Answered"
-        val notes = doc.getString("notes") ?: ""
-        val callerStaffName = doc.getString("callerStaffName") ?: ""
-        val callerStaffId = doc.getString("callerStaffId") ?: ""
-        val timestamp = doc.getTimestamp("timestamp")?.toDate()?.time ?: doc.getLong("timestamp") ?: System.currentTimeMillis()
-        val isDeleted = if (doc.getBoolean("isDeleted") == true) 1 else 0
-
-        return CallLogEntity(
-            id = id,
-            enquiryId = enquiryId,
-            enquiryName = enquiryName,
-            phone = phone,
-            callType = callType,
-            outcome = outcome,
-            notes = notes,
-            callerStaffName = callerStaffName,
-            callerStaffId = callerStaffId,
-            timestamp = timestamp,
-            isDeleted = isDeleted
-        )
     }
 
     override fun getEnquiriesStream(): Flow<List<EnquiryModel>> {
@@ -246,7 +136,7 @@ class FirestoreEnquiryRepository(
         // 1. Save to Room immediately
         enquiryDao.upsert(entity)
 
-        // 2. Push to Firestore
+        // 2. Push to Firestore (bounded wait so offline persistence doesn't block UI)
         try {
             val map = hashMapOf(
                 "id" to updatedEnquiry.id,
@@ -257,12 +147,15 @@ class FirestoreEnquiryRepository(
                 "leadSource" to updatedEnquiry.leadSource,
                 "nextFollowUpDate" to updatedEnquiry.nextFollowUpDate,
                 "notes" to updatedEnquiry.notes,
-                "createdAt" to Timestamp(Date(updatedEnquiry.createdAt)),
-                "updatedAt" to Timestamp(Date(updatedEnquiry.updatedAt)),
+                "createdAt" to if (enquiry.id.isBlank()) FieldValue.serverTimestamp() else Timestamp(Date(updatedEnquiry.createdAt)),
+                "updatedAt" to FieldValue.serverTimestamp(),
                 "isDeleted" to updatedEnquiry.isDeleted,
                 "convertedStudentId" to updatedEnquiry.convertedStudentId
             )
-            firestore.collection(ENQUIRIES_COLLECTION).document(enquiryId).set(map).await()
+            val task = firestore.collection(ENQUIRIES_COLLECTION).document(enquiryId).set(map)
+            if (isNetworkOnline()) {
+                kotlinx.coroutines.withTimeoutOrNull(2500L) { task.await() }
+            }
 
             auditLogRepository?.log(
                 action = if (enquiry.id.isBlank()) "CREATE_ENQUIRY" else "UPDATE_ENQUIRY",
@@ -279,10 +172,18 @@ class FirestoreEnquiryRepository(
         val now = System.currentTimeMillis()
         enquiryDao.markDeleted(enquiryId, now)
         try {
-            firestore.collection(ENQUIRIES_COLLECTION).document(enquiryId).update(
-                "isDeleted", true,
-                "updatedAt", Timestamp(Date(now))
-            ).await()
+            val purgeAt = Timestamp(Date(now + 30L * 24 * 60 * 60 * 1000)) // 30 days tombstone
+            val task = firestore.collection(ENQUIRIES_COLLECTION).document(enquiryId).set(
+                mapOf(
+                    "isDeleted" to true,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                    "purgeAt" to purgeAt
+                ),
+                SetOptions.merge()
+            )
+            if (isNetworkOnline()) {
+                kotlinx.coroutines.withTimeoutOrNull(2500L) { task.await() }
+            }
             auditLogRepository?.log(
                 action = "DELETE_ENQUIRY",
                 details = "Deleted enquiry $enquiryName ($enquiryId)"
@@ -304,12 +205,25 @@ class FirestoreEnquiryRepository(
         )
         enquiryDao.upsert(updated)
         try {
-            firestore.collection(ENQUIRIES_COLLECTION).document(enquiryId).update(
-                "status", "Admitted",
-                "convertedStudentId", studentId,
-                "nextFollowUpDate", "",
-                "updatedAt", Timestamp(Date(now))
-            ).await()
+            val task = firestore.collection(ENQUIRIES_COLLECTION).document(enquiryId).set(
+                hashMapOf(
+                    "id" to updated.id,
+                    "name" to updated.name,
+                    "phone" to updated.phone,
+                    "courseOrClass" to updated.courseOrClass,
+                    "leadSource" to updated.leadSource,
+                    "notes" to updated.notes,
+                    "status" to "Admitted",
+                    "convertedStudentId" to studentId,
+                    "nextFollowUpDate" to "",
+                    "isDeleted" to false,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                ),
+                SetOptions.merge()
+            )
+            if (isNetworkOnline()) {
+                kotlinx.coroutines.withTimeoutOrNull(2500L) { task.await() }
+            }
             auditLogRepository?.log(
                 action = "CONVERT_ENQUIRY",
                 details = "Enquiry ${existing.name} converted to enrolled student (ID: $studentId)"
@@ -344,28 +258,34 @@ class FirestoreEnquiryRepository(
         // 1. Bulk insert in Room
         enquiryDao.upsertAll(entities)
 
-        // 2. Batch commit to Firestore
+        // 2. Batch commit to Firestore (chunked under 500-op Firestore batch limit)
         try {
-            val batch = firestore.batch()
-            entities.forEach { entity ->
-                val docRef = firestore.collection(ENQUIRIES_COLLECTION).document(entity.id)
-                val map = hashMapOf(
-                    "id" to entity.id,
-                    "name" to entity.name,
-                    "phone" to entity.phone,
-                    "courseOrClass" to entity.courseOrClass,
-                    "status" to entity.status,
-                    "leadSource" to entity.leadSource,
-                    "nextFollowUpDate" to entity.nextFollowUpDate,
-                    "notes" to entity.notes,
-                    "createdAt" to Timestamp(Date(entity.createdAt)),
-                    "updatedAt" to Timestamp(Date(entity.updatedAt)),
-                    "isDeleted" to false,
-                    "convertedStudentId" to null
-                )
-                batch.set(docRef, map)
+            val online = isNetworkOnline()
+            entities.chunked(450).forEach { chunk ->
+                val batch = firestore.batch()
+                chunk.forEach { entity ->
+                    val docRef = firestore.collection(ENQUIRIES_COLLECTION).document(entity.id)
+                    val map = hashMapOf(
+                        "id" to entity.id,
+                        "name" to entity.name,
+                        "phone" to entity.phone,
+                        "courseOrClass" to entity.courseOrClass,
+                        "status" to entity.status,
+                        "leadSource" to entity.leadSource,
+                        "nextFollowUpDate" to entity.nextFollowUpDate,
+                        "notes" to entity.notes,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                        "isDeleted" to false,
+                        "convertedStudentId" to null
+                    )
+                    batch.set(docRef, map)
+                }
+                val task = batch.commit()
+                if (online) {
+                    kotlinx.coroutines.withTimeoutOrNull(4000L) { task.await() }
+                }
             }
-            batch.commit().await()
 
             auditLogRepository?.log(
                 action = "BULK_IMPORT_ENQUIRIES",
@@ -407,6 +327,8 @@ class FirestoreEnquiryRepository(
         // 1. Save Call to Room
         callLogDao.upsert(entity)
 
+        val online = isNetworkOnline()
+
         // 2. Optionally update Enquiry status, follow up date, name or class
         val hasEnquiryUpdates = updateEnquiryStatus != null ||
                 nextFollowUpDate != null ||
@@ -429,13 +351,22 @@ class FirestoreEnquiryRepository(
 
                 try {
                     val updates = mutableMapOf<String, Any>(
-                        "updatedAt" to Timestamp(Date(now))
+                        "id" to updatedEnquiry.id,
+                        "name" to newName,
+                        "phone" to updatedEnquiry.phone,
+                        "courseOrClass" to newClass,
+                        "status" to updatedEnquiry.status,
+                        "leadSource" to updatedEnquiry.leadSource,
+                        "nextFollowUpDate" to updatedEnquiry.nextFollowUpDate,
+                        "isDeleted" to false,
+                        "updatedAt" to FieldValue.serverTimestamp()
                     )
-                    if (updateEnquiryStatus != null) updates["status"] = updateEnquiryStatus
-                    if (nextFollowUpDate != null) updates["nextFollowUpDate"] = nextFollowUpDate
-                    if (!updateEnquiryName.isNullOrBlank()) updates["name"] = newName
-                    if (!updateEnquiryClass.isNullOrBlank()) updates["courseOrClass"] = newClass
-                    firestore.collection(ENQUIRIES_COLLECTION).document(callLog.enquiryId).update(updates).await()
+                    val task = firestore.collection(ENQUIRIES_COLLECTION)
+                        .document(callLog.enquiryId)
+                        .set(updates, SetOptions.merge())
+                    if (online) {
+                        kotlinx.coroutines.withTimeoutOrNull(2500L) { task.await() }
+                    }
                 } catch (e: Exception) {
                     Log.w(TAG, "Offline enquiry update on call log", e)
                 }
@@ -454,10 +385,14 @@ class FirestoreEnquiryRepository(
                 "notes" to updatedCall.notes,
                 "callerStaffName" to updatedCall.callerStaffName,
                 "callerStaffId" to updatedCall.callerStaffId,
-                "timestamp" to Timestamp(Date(updatedCall.timestamp)),
+                "timestamp" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp(),
                 "isDeleted" to false
             )
-            firestore.collection(CALL_LOGS_COLLECTION).document(callId).set(map).await()
+            val task = firestore.collection(CALL_LOGS_COLLECTION).document(callId).set(map)
+            if (online) {
+                kotlinx.coroutines.withTimeoutOrNull(2500L) { task.await() }
+            }
 
             auditLogRepository?.log(
                 action = "LOG_CALL",
@@ -468,6 +403,11 @@ class FirestoreEnquiryRepository(
             Log.w(TAG, "Offline call log $callId, Firestore push deferred", e)
             return Result.success(callId)
         }
+    }
+
+    private fun isNetworkOnline(): Boolean {
+        return com.soumit.technovision.TechnoVisionApplication.instance
+            ?.container?.networkMonitor?.isOnline?.value ?: true
     }
 
     override suspend fun findEnquiryByPhone(phone: String, excludeId: String?): EnquiryModel? {

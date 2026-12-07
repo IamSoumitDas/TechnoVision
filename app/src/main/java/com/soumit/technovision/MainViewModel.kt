@@ -7,9 +7,11 @@ import com.soumit.technovision.data.local.ThemeMode
 import com.soumit.technovision.data.repository.AuthRepository
 import com.soumit.technovision.navigation.Screen
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -36,13 +38,19 @@ class MainViewModel @Inject constructor(
     private val attendanceRepository: com.soumit.technovision.data.repository.AttendanceRepository? = null,
     private val feeRepository: com.soumit.technovision.data.repository.FeeRepository? = null,
     private val deltaSyncManager: com.soumit.technovision.data.local.DeltaSyncManager? = null,
+    private val localDatabase: com.soumit.technovision.data.local.LocalDatabase? = null,
     private val networkMonitor: com.soumit.technovision.util.NetworkMonitor? = null,
     private val appUpdateRepository: com.soumit.technovision.data.repository.AppUpdateRepository? = null,
-    private val settingsPreferences: SettingsPreferences? = null
+    private val settingsPreferences: SettingsPreferences? = null,
+    private val staffRepository: com.soumit.technovision.data.repository.StaffRepository? = null,
+    private val auditLogRepository: com.soumit.technovision.data.repository.AuditLogRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+
+    private val _navigationEvents = Channel<Any>(Channel.BUFFERED)
+    val navigationEvents = _navigationEvents.receiveAsFlow()
 
     private var isCheckingUpdate = false
     private var hasSucceededUpdateCheck = false
@@ -136,6 +144,13 @@ class MainViewModel @Inject constructor(
         const val UPDATE_CHECK_INTERVAL_MS = 30L * 60L * 1000L
     }
 
+    private fun roleToDestination(role: String): Any = when (role.lowercase()) {
+        "owner" -> Screen.OwnerHome
+        "faculty" -> Screen.FacultyHome
+        "receptionist" -> Screen.ReceptionistHome
+        else -> Screen.Auth
+    }
+
     private fun determineStartDestination() {
         val currentUser = authRepository.currentUser
         if (currentUser == null) {
@@ -146,15 +161,10 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingData = true, loadingMessage = "Setting up your workspace...") }
 
-            // 1. Determine user role
+            // 1. Resolve role from local cache / Firestore cache first for instant startup
             val roleResult = authRepository.getUserRole(currentUser.uid)
             val destination: Any = if (roleResult.isSuccess) {
-                when (roleResult.getOrThrow().lowercase()) {
-                    "owner" -> Screen.OwnerHome
-                    "faculty" -> Screen.FacultyHome
-                    "receptionist" -> Screen.ReceptionistHome
-                    else -> Screen.Auth
-                }
+                roleToDestination(roleResult.getOrThrow())
             } else {
                 Screen.Auth
             }
@@ -167,19 +177,20 @@ class MainViewModel @Inject constructor(
                 feeRepository?.prewarm()
             }
 
-            // 3. Catch-up delta sync with Firestore bounded by timeout
-            _uiState.update { it.copy(loadingMessage = "Syncing latest updates...") }
-            kotlinx.coroutines.withTimeoutOrNull(2500L) {
-                runCatching {
-                    deltaSyncManager?.syncAll(force = false)
+            // 3. Only block briefly on first-ever launch with empty local sync metadata
+            val hasSyncedBefore = (localDatabase?.getLastSyncTime("students") ?: 0L) > 0L
+            if (!hasSyncedBefore && destination != Screen.Auth) {
+                _uiState.update { it.copy(loadingMessage = "Syncing latest updates...") }
+                kotlinx.coroutines.withTimeoutOrNull(2500L) {
+                    runCatching {
+                        deltaSyncManager?.syncAll(force = false)
+                    }
                 }
-            }
-
-            // 4. Re-prewarm to ensure newly fetched records are in RAM
-            runCatching {
-                studentRepository?.prewarm()
-                attendanceRepository?.prewarm()
-                feeRepository?.prewarm()
+                runCatching {
+                    studentRepository?.prewarm()
+                    attendanceRepository?.prewarm()
+                    feeRepository?.prewarm()
+                }
             }
 
             _uiState.update {
@@ -188,6 +199,27 @@ class MainViewModel @Inject constructor(
                     isLoadingRole = false,
                     isLoadingData = false
                 )
+            }
+
+            // 4. Verify role silently against server in background so role changes/revocations still apply
+            if (destination != Screen.Auth) {
+                launch {
+                    val freshRole = authRepository.refreshUserRole(currentUser.uid)
+                    if (freshRole.isSuccess) {
+                        val updatedDest = roleToDestination(freshRole.getOrThrow())
+                        if (updatedDest != _uiState.value.startDestination) {
+                            _uiState.update { it.copy(startDestination = updatedDest) }
+                            _navigationEvents.send(updatedDest)
+                        }
+                    } else if (freshRole.exceptionOrNull() is NoSuchElementException) {
+                        deltaSyncManager?.stopLiveDeltaSync()
+                        staffRepository?.clearCache()
+                        auditLogRepository?.clearCache()
+                        authRepository.signOut()
+                        _uiState.update { it.copy(startDestination = Screen.Auth) }
+                        _navigationEvents.send(Screen.Auth)
+                    }
+                }
             }
         }
     }

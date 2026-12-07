@@ -32,6 +32,7 @@ import java.util.Locale
 fun UpdateDeleteStudentScreen(
     @Suppress("UNUSED_PARAMETER") studentId: String,
     onBack: () -> Unit,
+    onStudentDeleted: () -> Unit = onBack,
     viewModel: UpdateDeleteStudentViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -60,7 +61,7 @@ fun UpdateDeleteStudentScreen(
         onAltPhoneChanged = viewModel::onAltPhoneChanged,
         onDayScheduleChanged = viewModel::onDayScheduleChanged,
         onUpdateClicked = { viewModel.updateStudent(onBack) },
-        onDeleteConfirmed = { viewModel.deleteStudent(onBack) }
+        onDeleteConfirmed = { viewModel.deleteStudent(onStudentDeleted) }
     )
 }
 
