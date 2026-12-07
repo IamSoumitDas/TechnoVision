@@ -19,10 +19,10 @@ sealed interface Screen {
     data object ReceptionistHome : Screen
 
     @Serializable
-    data object EnrollStudent : Screen
+    data object AddStudent : Screen
 
     @Serializable
-    data class EnrollStudentWithPrefill(
+    data class AddStudentWithPrefill(
         val initialName: String = "",
         val initialPhone: String = "",
         val initialCourse: String = "",
@@ -30,7 +30,7 @@ sealed interface Screen {
     ) : Screen
 
     @Serializable
-    data object EnquiryManager : Screen
+    data object Calls : Screen
 
     @Serializable
     data class StudentViewer(val studentId: String) : Screen
@@ -39,43 +39,43 @@ sealed interface Screen {
     data object ManageStaff : Screen
 
     @Serializable
-    data object Attendance : Screen
+    data object TakeAttendance : Screen
 
     @Serializable
     data object AttendanceHistory : Screen
 
     @Serializable
-    data object StudentDirectory : Screen
+    data object AllStudents : Screen
 
     @Serializable
     data class UpdateDeleteStudent(val studentId: String) : Screen
 
     @Serializable
-    data object Batches : Screen
+    data object ClassTimings : Screen
 
     @Serializable
-    data object SystemLogs : Screen
+    data object ActivityHistory : Screen
 
     @Serializable
-    data object TeacherAttendance : Screen
+    data object GiveAttendance : Screen
 
     @Serializable
-    data object VerifyTeacherAttendance : Screen
+    data object VerifyAttendance : Screen
 
     @Serializable
-    data object FeeCollection : Screen
+    data object Payments : Screen
 
     @Serializable
-    data object GlobalHistory : Screen
+    data object PaymentHistory : Screen
 
     @Serializable
-    data object FacultyAttendanceViewer : Screen
+    data object AttendanceRecord : Screen
 
     @Serializable
     data object BirthdayCalendar : Screen
 
     @Serializable
-    data object AppUpdate : Screen
+    data object Update : Screen
 
     @Serializable
     data object Settings : Screen
@@ -86,21 +86,23 @@ object Routes {
     const val OWNER_HOME = "owner_home"
     const val FACULTY_HOME = "faculty_home"
     const val RECEPTIONIST_HOME = "receptionist_home"
-    const val ENROLL_STUDENT = "enroll_student"
+    const val CALLS = "calls"
+    const val ADD_STUDENT = "add_student"
     const val STUDENT_VIEWER = "student_viewer/{studentId}"
     const val MANAGE_STAFF = "manage_staff"
-    const val ATTENDANCE = "attendance"
+    const val TAKE_ATTENDANCE = "take_attendance"
     const val ATTENDANCE_HISTORY = "attendance_history"
-    const val STUDENT_DIRECTORY = "student_directory"
+    const val ALL_STUDENTS = "all_students"
     const val UPDATE_DELETE_STUDENT = "update_delete_student/{studentId}"
-    const val BATCHES = "batches"
-    const val SYSTEM_LOGS = "system_logs"
-    const val TEACHER_ATTENDANCE = "teacher_attendance"
-    const val VERIFY_TEACHER_ATTENDANCE = "verify_teacher_attendance"
-    const val FEE_COLLECTION = "fee_collection"
-    const val GLOBAL_HISTORY = "global_history"
-    const val FACULTY_ATTENDANCE_VIEWER = "faculty_attendance_viewer"
+    const val CLASS_TIMINGS = "class_timings"
+    const val ACTIVITY_HISTORY = "activity_history"
+    const val GIVE_ATTENDANCE = "give_attendance"
+    const val VERIFY_ATTENDANCE = "verify_attendance"
+    const val PAYMENTS = "payments"
+    const val PAYMENT_HISTORY = "payment_history"
+    const val ATTENDANCE_RECORD = "attendance_record"
     const val BIRTHDAY_CALENDAR = "birthday_calendar"
+    const val UPDATE = "update"
     const val SETTINGS = "settings"
 
     fun studentViewer(studentId: String) = "student_viewer/$studentId"

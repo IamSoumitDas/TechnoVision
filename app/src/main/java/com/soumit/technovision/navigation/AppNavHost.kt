@@ -19,26 +19,26 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.soumit.technovision.data.model.PortalAction
 import com.soumit.technovision.data.model.PortalSectionModel
+import com.soumit.technovision.ui.screens.activityhistory.ActivityHistoryScreen
 import com.soumit.technovision.ui.screens.attendance.AttendanceHistoryScreen
-import com.soumit.technovision.ui.screens.attendance.FacultyAttendanceViewerScreen
+import com.soumit.technovision.ui.screens.attendance.AttendanceRecordScreen
+import com.soumit.technovision.ui.screens.attendance.GiveAttendanceScreen
 import com.soumit.technovision.ui.screens.attendance.TakeAttendanceScreen
-import com.soumit.technovision.ui.screens.attendance.TeacherAttendanceScreen
-import com.soumit.technovision.ui.screens.attendance.VerifyTeacherAttendanceScreen
+import com.soumit.technovision.ui.screens.attendance.VerifyAttendanceScreen
 import com.soumit.technovision.ui.screens.auth.AuthScreen
-import com.soumit.technovision.ui.screens.batches.BatchesScreen
+import com.soumit.technovision.ui.screens.calls.CallsScreen
+import com.soumit.technovision.ui.screens.classtimings.ClassTimingsScreen
 import com.soumit.technovision.ui.screens.dashboard.PortalDashboardScreen
-import com.soumit.technovision.ui.screens.fees.FeeCollectionScreen
-import com.soumit.technovision.ui.screens.fees.GlobalHistoryScreen
-import com.soumit.technovision.ui.screens.logs.SystemLogsScreen
+import com.soumit.technovision.ui.screens.payments.PaymentHistoryScreen
+import com.soumit.technovision.ui.screens.payments.PaymentsScreen
+import com.soumit.technovision.ui.screens.settings.SettingsScreen
 import com.soumit.technovision.ui.screens.staff.ManageStaffScreen
+import com.soumit.technovision.ui.screens.students.AddStudentScreen
+import com.soumit.technovision.ui.screens.students.AllStudentsScreen
 import com.soumit.technovision.ui.screens.students.BirthdayCalendarScreen
-import com.soumit.technovision.ui.screens.students.EnrollStudentScreen
-import com.soumit.technovision.ui.screens.students.StudentDirectoryScreen
 import com.soumit.technovision.ui.screens.students.StudentViewerScreen
 import com.soumit.technovision.ui.screens.students.UpdateDeleteStudentScreen
-import com.soumit.technovision.ui.screens.enquiry.EnquiryManagerScreen
-import com.soumit.technovision.ui.screens.settings.SettingsScreen
-import com.soumit.technovision.ui.screens.update.AppUpdateScreen
+import com.soumit.technovision.ui.screens.update.UpdateScreen
 
 @Composable
 fun AppNavHost(
@@ -111,21 +111,21 @@ fun AppNavHost(
                 roleSubtitle = "Techno Vision Portal",
                 sections = listOf(
                     PortalSectionModel(
-                        title = "Admissions & Enquiries",
+                        title = "Admission",
                         actions = listOf(
-                            PortalAction("Enquiries & Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.EnquiryManager) }
+                            PortalAction("Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.Calls) }
                         )
                     ),
                     PortalSectionModel(
                         title = "Student Management",
                         actions = listOf(
-                            PortalAction("Add Student", "Register a new student", Icons.Default.AppRegistration) { navController.navigate(Screen.EnrollStudent) },
-                            PortalAction("All Students", "Directory and profiles", Icons.Default.People) { navController.navigate(Screen.StudentDirectory) },
-                            PortalAction("Take Attendance", "Mark session attendance", Icons.Default.CheckCircle) { navController.navigate(Screen.Attendance) },
+                            PortalAction("Add Student", "Register a new student", Icons.Default.AppRegistration) { navController.navigate(Screen.AddStudent) },
+                            PortalAction("All Students", "Directory and profiles", Icons.Default.People) { navController.navigate(Screen.AllStudents) },
+                            PortalAction("Take Attendance", "Mark session attendance", Icons.Default.CheckCircle) { navController.navigate(Screen.TakeAttendance) },
                             PortalAction("Attendance History", "Past attendance sessions", Icons.AutoMirrored.Filled.Assignment) { navController.navigate(Screen.AttendanceHistory) },
-                            PortalAction("Batch Schedules", "Timings and day assignments", Icons.Default.School) { navController.navigate(Screen.Batches) },
-                            PortalAction("Collect Payment", "Record payments & dues", Icons.Default.Payment) { navController.navigate(Screen.FeeCollection) },
-                            PortalAction("Payment History", "View payment receipts", Icons.Default.History) { navController.navigate(Screen.GlobalHistory) },
+                            PortalAction("Class Timings", "Timings and day assignments", Icons.Default.School) { navController.navigate(Screen.ClassTimings) },
+                            PortalAction("Payments", "Record payments & dues", Icons.Default.Payment) { navController.navigate(Screen.Payments) },
+                            PortalAction("Payment History", "View payment receipts", Icons.Default.History) { navController.navigate(Screen.PaymentHistory) },
                             PortalAction("Birthday Calendar", "Upcoming student birthdays", Icons.Default.Cake) { navController.navigate(Screen.BirthdayCalendar) }
                         )
                     ),
@@ -133,16 +133,16 @@ fun AppNavHost(
                         title = "Staff Management",
                         actions = listOf(
                             PortalAction("Manage Staff", "Staff accounts & permissions", Icons.Default.Badge) { navController.navigate(Screen.ManageStaff) },
-                            PortalAction("Verify Attendance", "Review faculty requests", Icons.AutoMirrored.Filled.FactCheck) { navController.navigate(Screen.VerifyTeacherAttendance) },
-                            PortalAction("Faculty Records", "Approved faculty logs", Icons.Default.EventAvailable) { navController.navigate(Screen.FacultyAttendanceViewer) }
+                            PortalAction("Verify Attendance", "Review faculty requests", Icons.AutoMirrored.Filled.FactCheck) { navController.navigate(Screen.VerifyAttendance) },
+                            PortalAction("Attendance Record", "Approved faculty logs", Icons.Default.EventAvailable) { navController.navigate(Screen.AttendanceRecord) }
                         )
                     ),
                     PortalSectionModel(
                         title = "System",
                         actions = listOf(
-                            PortalAction("Activity Logs", "Center activity & audit trail", Icons.Default.History) { navController.navigate(Screen.SystemLogs) },
+                            PortalAction("Activity History", "Center activity & audit trail", Icons.Default.History) { navController.navigate(Screen.ActivityHistory) },
                             PortalAction("Settings", "Preferences, sync & account", Icons.Default.Settings) { navController.navigate(Screen.Settings) },
-                            PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { navController.navigate(Screen.AppUpdate) }
+                            PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { navController.navigate(Screen.Update) }
                         )
                     )
                 )
@@ -158,26 +158,26 @@ fun AppNavHost(
                     PortalSectionModel(
                         title = "Student Management",
                         actions = listOf(
-                            PortalAction("Take Attendance", "Mark session attendance", Icons.Default.CheckCircle) { navController.navigate(Screen.Attendance) },
+                            PortalAction("Take Attendance", "Mark session attendance", Icons.Default.CheckCircle) { navController.navigate(Screen.TakeAttendance) },
                             PortalAction("Attendance History", "Past attendance sessions", Icons.AutoMirrored.Filled.Assignment) { navController.navigate(Screen.AttendanceHistory) },
-                            PortalAction("All Students", "Directory and profiles", Icons.Default.People) { navController.navigate(Screen.StudentDirectory) },
-                            PortalAction("Batch Schedules", "Timings and day assignments", Icons.Default.School) { navController.navigate(Screen.Batches) },
+                            PortalAction("All Students", "Directory and profiles", Icons.Default.People) { navController.navigate(Screen.AllStudents) },
+                            PortalAction("Class Timings", "Timings and day assignments", Icons.Default.School) { navController.navigate(Screen.ClassTimings) },
                             PortalAction("Birthday Calendar", "Upcoming student birthdays", Icons.Default.Cake) { navController.navigate(Screen.BirthdayCalendar) }
                         )
                     ),
                     PortalSectionModel(
                         title = "Faculty Management",
                         actions = listOf(
-                            PortalAction("Faculty Attendance", "Submit attendance request", Icons.AutoMirrored.Filled.Assignment) { navController.navigate(Screen.TeacherAttendance) },
-                            PortalAction("Faculty Records", "Approved faculty logs", Icons.Default.EventAvailable) { navController.navigate(Screen.FacultyAttendanceViewer) }
+                            PortalAction("Give Attendance", "Submit attendance request", Icons.AutoMirrored.Filled.Assignment) { navController.navigate(Screen.GiveAttendance) },
+                            PortalAction("Attendance Record", "Approved faculty logs", Icons.Default.EventAvailable) { navController.navigate(Screen.AttendanceRecord) }
                         )
                     ),
                     PortalSectionModel(
                         title = "System",
                         actions = listOf(
-                            PortalAction("Activity Logs", "Center activity & audit trail", Icons.Default.History) { navController.navigate(Screen.SystemLogs) },
+                            PortalAction("Activity History", "Center activity & audit trail", Icons.Default.History) { navController.navigate(Screen.ActivityHistory) },
                             PortalAction("Settings", "Preferences, sync & account", Icons.Default.Settings) { navController.navigate(Screen.Settings) },
-                            PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { navController.navigate(Screen.AppUpdate) }
+                            PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { navController.navigate(Screen.Update) }
                         )
                     )
                 )
@@ -191,36 +191,36 @@ fun AppNavHost(
                 roleSubtitle = "Techno Vision Portal",
                 sections = listOf(
                     PortalSectionModel(
-                        title = "Admissions & Enquiries",
+                        title = "Admission",
                         actions = listOf(
-                            PortalAction("Enquiries & Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.EnquiryManager) }
+                            PortalAction("Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.Calls) }
                         )
                     ),
                     PortalSectionModel(
                         title = "Student Management",
                         actions = listOf(
-                            PortalAction("Add Student", "Register a new student", Icons.Default.AppRegistration) { navController.navigate(Screen.EnrollStudent) },
-                            PortalAction("All Students", "Directory and profiles", Icons.Default.People) { navController.navigate(Screen.StudentDirectory) },
+                            PortalAction("Add Student", "Register a new student", Icons.Default.AppRegistration) { navController.navigate(Screen.AddStudent) },
+                            PortalAction("All Students", "Directory and profiles", Icons.Default.People) { navController.navigate(Screen.AllStudents) },
                             PortalAction("Attendance History", "Past attendance sessions", Icons.AutoMirrored.Filled.Assignment) { navController.navigate(Screen.AttendanceHistory) },
-                            PortalAction("Batch Schedules", "Timings and day assignments", Icons.Default.School) { navController.navigate(Screen.Batches) },
-                            PortalAction("Collect Payment", "Record payments & dues", Icons.Default.Payment) { navController.navigate(Screen.FeeCollection) },
-                            PortalAction("Payment History", "View payment receipts", Icons.Default.History) { navController.navigate(Screen.GlobalHistory) },
+                            PortalAction("Class Timings", "Timings and day assignments", Icons.Default.School) { navController.navigate(Screen.ClassTimings) },
+                            PortalAction("Payments", "Record payments & dues", Icons.Default.Payment) { navController.navigate(Screen.Payments) },
+                            PortalAction("Payment History", "View payment receipts", Icons.Default.History) { navController.navigate(Screen.PaymentHistory) },
                             PortalAction("Birthday Calendar", "Upcoming student birthdays", Icons.Default.Cake) { navController.navigate(Screen.BirthdayCalendar) }
                         )
                     ),
                     PortalSectionModel(
                         title = "Staff Management",
                         actions = listOf(
-                            PortalAction("Verify Attendance", "Review faculty requests", Icons.AutoMirrored.Filled.FactCheck) { navController.navigate(Screen.VerifyTeacherAttendance) },
-                            PortalAction("Faculty Records", "Approved faculty logs", Icons.Default.EventAvailable) { navController.navigate(Screen.FacultyAttendanceViewer) }
+                            PortalAction("Verify Attendance", "Review faculty requests", Icons.AutoMirrored.Filled.FactCheck) { navController.navigate(Screen.VerifyAttendance) },
+                            PortalAction("Attendance Record", "Approved faculty logs", Icons.Default.EventAvailable) { navController.navigate(Screen.AttendanceRecord) }
                         )
                     ),
                     PortalSectionModel(
                         title = "System",
                         actions = listOf(
-                            PortalAction("Activity Logs", "Center activity & audit trail", Icons.Default.History) { navController.navigate(Screen.SystemLogs) },
+                            PortalAction("Activity History", "Center activity & audit trail", Icons.Default.History) { navController.navigate(Screen.ActivityHistory) },
                             PortalAction("Settings", "Preferences, sync & account", Icons.Default.Settings) { navController.navigate(Screen.Settings) },
-                            PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { navController.navigate(Screen.AppUpdate) }
+                            PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { navController.navigate(Screen.Update) }
                         )
                     )
                 )
@@ -228,29 +228,29 @@ fun AppNavHost(
         }
 
         // Sub-screens & Functional Routes
-        composable<Screen.EnquiryManager> {
-            EnquiryManagerScreen(
+        composable<Screen.Calls> {
+            CallsScreen(
                 onBack = { navController.popBackStack() },
                 onEnrollStudent = { name, phone, course, enquiryId ->
-                    navController.navigate(Screen.EnrollStudentWithPrefill(name, phone, course, enquiryId))
+                    navController.navigate(Screen.AddStudentWithPrefill(name, phone, course, enquiryId))
                 }
             )
         }
 
-        composable<Screen.EnrollStudent> {
-            EnrollStudentScreen(
+        composable<Screen.AddStudent> {
+            AddStudentScreen(
                 onBack = { navController.popBackStack() },
                 onStudentEnrolled = { studentId ->
                     navController.navigate(Screen.StudentViewer(studentId)) {
-                        popUpTo<Screen.EnrollStudent> { inclusive = true }
+                        popUpTo<Screen.AddStudent> { inclusive = true }
                     }
                 }
             )
         }
 
-        composable<Screen.EnrollStudentWithPrefill> { backStackEntry ->
-            val route = backStackEntry.toRoute<Screen.EnrollStudentWithPrefill>()
-            EnrollStudentScreen(
+        composable<Screen.AddStudentWithPrefill> { backStackEntry ->
+            val route = backStackEntry.toRoute<Screen.AddStudentWithPrefill>()
+            AddStudentScreen(
                 initialName = route.initialName,
                 initialPhone = route.initialPhone,
                 initialCourse = route.initialCourse,
@@ -258,7 +258,7 @@ fun AppNavHost(
                 onBack = { navController.popBackStack() },
                 onStudentEnrolled = { studentId ->
                     navController.navigate(Screen.StudentViewer(studentId)) {
-                        popUpTo<Screen.EnrollStudentWithPrefill> { inclusive = true }
+                        popUpTo<Screen.AddStudentWithPrefill> { inclusive = true }
                     }
                 }
             )
@@ -273,7 +273,7 @@ fun AppNavHost(
                     navController.navigate(Screen.UpdateDeleteStudent(studentId))
                 },
                 onNavigateToFeeCollection = {
-                    navController.navigate(Screen.FeeCollection)
+                    navController.navigate(Screen.Payments)
                 }
             )
         }
@@ -282,7 +282,7 @@ fun AppNavHost(
             ManageStaffScreen(onBack = { navController.popBackStack() })
         }
 
-        composable<Screen.Attendance> {
+        composable<Screen.TakeAttendance> {
             TakeAttendanceScreen(
                 onBack = { navController.popBackStack() },
                 onNavigateToHistory = { navController.navigate(Screen.AttendanceHistory) }
@@ -293,8 +293,8 @@ fun AppNavHost(
             AttendanceHistoryScreen(onBack = { navController.popBackStack() })
         }
 
-        composable<Screen.StudentDirectory> {
-            StudentDirectoryScreen(
+        composable<Screen.AllStudents> {
+            AllStudentsScreen(
                 onBack = { navController.popBackStack() },
                 onNavigateToUpdateDelete = { studentId ->
                     navController.navigate(Screen.UpdateDeleteStudent(studentId))
@@ -313,44 +313,44 @@ fun AppNavHost(
             )
         }
 
-        composable<Screen.Batches> {
-            BatchesScreen(onBack = { navController.popBackStack() })
+        composable<Screen.ClassTimings> {
+            ClassTimingsScreen(onBack = { navController.popBackStack() })
         }
 
-        composable<Screen.SystemLogs> {
-            SystemLogsScreen(onBack = { navController.popBackStack() })
+        composable<Screen.ActivityHistory> {
+            ActivityHistoryScreen(onBack = { navController.popBackStack() })
         }
 
-        composable<Screen.TeacherAttendance> {
-            TeacherAttendanceScreen(
+        composable<Screen.GiveAttendance> {
+            GiveAttendanceScreen(
                 onBack = { navController.popBackStack() },
-                onNavigateToViewer = { navController.navigate(Screen.FacultyAttendanceViewer) }
+                onNavigateToViewer = { navController.navigate(Screen.AttendanceRecord) }
             )
         }
 
-        composable<Screen.VerifyTeacherAttendance> {
-            VerifyTeacherAttendanceScreen(
+        composable<Screen.VerifyAttendance> {
+            VerifyAttendanceScreen(
                 onBack = { navController.popBackStack() },
-                onNavigateToViewer = { navController.navigate(Screen.FacultyAttendanceViewer) }
+                onNavigateToViewer = { navController.navigate(Screen.AttendanceRecord) }
             )
         }
 
-        composable<Screen.FacultyAttendanceViewer> {
-            FacultyAttendanceViewerScreen(
+        composable<Screen.AttendanceRecord> {
+            AttendanceRecordScreen(
                 onBack = { navController.popBackStack() },
-                onNavigateToVerify = { navController.navigate(Screen.VerifyTeacherAttendance) }
+                onNavigateToVerify = { navController.navigate(Screen.VerifyAttendance) }
             )
         }
 
-        composable<Screen.FeeCollection> {
-            FeeCollectionScreen(
+        composable<Screen.Payments> {
+            PaymentsScreen(
                 onBack = { navController.popBackStack() },
-                onNavigateToGlobalHistory = { navController.navigate(Screen.GlobalHistory) }
+                onNavigateToGlobalHistory = { navController.navigate(Screen.PaymentHistory) }
             )
         }
 
-        composable<Screen.GlobalHistory> {
-            GlobalHistoryScreen(onBack = { navController.popBackStack() })
+        composable<Screen.PaymentHistory> {
+            PaymentHistoryScreen(onBack = { navController.popBackStack() })
         }
 
         composable<Screen.BirthdayCalendar> {
@@ -362,8 +362,8 @@ fun AppNavHost(
             )
         }
 
-        composable<Screen.AppUpdate> {
-            AppUpdateScreen(
+        composable<Screen.Update> {
+            UpdateScreen(
                 onBack = { navController.popBackStack() }
             )
         }

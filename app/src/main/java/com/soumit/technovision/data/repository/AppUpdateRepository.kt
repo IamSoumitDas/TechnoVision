@@ -8,13 +8,18 @@ import com.soumit.technovision.data.model.AppUpdateInfo
 import com.soumit.technovision.data.model.DownloadStatus
 import com.soumit.technovision.data.model.GitHubReleaseDto
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -29,6 +34,10 @@ interface AppUpdateRepository {
     val downloadStatus: StateFlow<DownloadStatus>
     suspend fun checkForUpdate(): Result<AppUpdateInfo?>
     fun downloadApk(downloadUrl: String, apkName: String): Flow<DownloadStatus>
+    fun startDownload(updateInfo: AppUpdateInfo) {
+        // Default no-op for test fakes that only implement downloadApk
+    }
+    fun cancelDownload() {}
 }
 
 @Singleton
@@ -41,6 +50,9 @@ class GitHubAppUpdateRepository @Inject constructor(
 
     private val _downloadStatus = MutableStateFlow<DownloadStatus>(DownloadStatus.Idle)
     override val downloadStatus: StateFlow<DownloadStatus> = _downloadStatus.asStateFlow()
+
+    private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var downloadJob: Job? = null
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -62,7 +74,7 @@ class GitHubAppUpdateRepository @Inject constructor(
             try {
                 val responseCode = connection.responseCode
                 if (responseCode == HttpURLConnection.HTTP_NOT_FOUND) {
-                    // No releases published yet
+                    _latestUpdateInfo.value = null
                     return@runCatching null
                 }
                 if (responseCode !in 200..299) {
@@ -83,7 +95,10 @@ class GitHubAppUpdateRepository @Inject constructor(
                 val currentVersionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
 
                 val apkAsset = release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
-                    ?: return@runCatching null
+                    ?: run {
+                        _latestUpdateInfo.value = null
+                        return@runCatching null
+                    }
 
                 // Prioritize GitHub release tag, fallback to version extracted from APK asset name
                 val candidateVersion = release.tagName.takeIf { it.isNotBlank() }
@@ -96,7 +111,10 @@ class GitHubAppUpdateRepository @Inject constructor(
                     currentVersionCode = currentVersionCode
                 )
 
-                if (!isNewer) return@runCatching null
+                if (!isNewer) {
+                    _latestUpdateInfo.value = null
+                    return@runCatching null
+                }
 
                 val updateInfo = AppUpdateInfo(
                     versionName = candidateVersion.removePrefix("v").removePrefix("V"),
@@ -106,6 +124,17 @@ class GitHubAppUpdateRepository @Inject constructor(
                     sizeBytes = apkAsset.size
                 )
                 _latestUpdateInfo.value = updateInfo
+
+                // Reuse already-downloaded valid APK if present and not actively downloading
+                if (downloadJob?.isActive != true) {
+                    val cachedFile = findValidCachedApk(updateInfo.apkName, updateInfo.sizeBytes)
+                    if (cachedFile != null) {
+                        _downloadStatus.value = DownloadStatus.Completed(cachedFile)
+                    } else if (_downloadStatus.value is DownloadStatus.Completed) {
+                        _downloadStatus.value = DownloadStatus.Idle
+                    }
+                }
+
                 updateInfo
             } finally {
                 connection.disconnect()
@@ -113,17 +142,79 @@ class GitHubAppUpdateRepository @Inject constructor(
         }
     }
 
+    override fun startDownload(updateInfo: AppUpdateInfo) {
+        if (downloadJob?.isActive == true) return
+
+        val cachedFile = findValidCachedApk(updateInfo.apkName, updateInfo.sizeBytes)
+        if (cachedFile != null) {
+            _downloadStatus.value = DownloadStatus.Completed(cachedFile)
+            return
+        }
+
+        downloadJob = repoScope.launch {
+            performDownload(
+                downloadUrl = updateInfo.downloadUrl,
+                apkName = updateInfo.apkName,
+                expectedSizeBytes = updateInfo.sizeBytes
+            ) {}
+        }
+    }
+
+    override fun cancelDownload() {
+        downloadJob?.cancel()
+        downloadJob = null
+        val updatesDir = File(context.cacheDir, "updates")
+        updatesDir.listFiles()?.forEach { file ->
+            if (file.isFile && file.name.endsWith(".tmp")) {
+                file.delete()
+            }
+        }
+        if (_downloadStatus.value is DownloadStatus.Progress) {
+            _downloadStatus.value = DownloadStatus.Idle
+        }
+    }
+
     override fun downloadApk(downloadUrl: String, apkName: String): Flow<DownloadStatus> = flow {
-        val initialStatus = DownloadStatus.Progress(downloadedBytes = 0L, totalBytes = -1L, progress = 0f)
+        val expectedSize = _latestUpdateInfo.value
+            ?.takeIf { it.apkName == apkName }
+            ?.sizeBytes ?: -1L
+        performDownload(downloadUrl, apkName, expectedSize) { status ->
+            emit(status)
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private fun findValidCachedApk(apkName: String, expectedSizeBytes: Long): File? {
+        val updatesDir = File(context.cacheDir, "updates")
+        val file = File(updatesDir, apkName)
+        if (!file.exists() || !file.isFile || file.length() <= 0L) return null
+        if (expectedSizeBytes > 0L && file.length() != expectedSizeBytes) return null
+        return file
+    }
+
+    private suspend fun performDownload(
+        downloadUrl: String,
+        apkName: String,
+        expectedSizeBytes: Long,
+        onStatus: suspend (DownloadStatus) -> Unit
+    ) = withContext(Dispatchers.IO) {
+        val cachedFile = findValidCachedApk(apkName, expectedSizeBytes)
+        if (cachedFile != null) {
+            val completed = DownloadStatus.Completed(cachedFile)
+            _downloadStatus.value = completed
+            onStatus(completed)
+            return@withContext
+        }
+
+        val initialStatus = DownloadStatus.Progress(downloadedBytes = 0L, totalBytes = expectedSizeBytes, progress = 0f)
         _downloadStatus.value = initialStatus
-        emit(initialStatus)
+        onStatus(initialStatus)
 
         val updatesDir = File(context.cacheDir, "updates")
         if (!updatesDir.exists()) {
             updatesDir.mkdirs()
         }
         updatesDir.listFiles()?.forEach { file ->
-            if (file.isFile && file.name.endsWith(".apk")) {
+            if (file.isFile && file.name.endsWith(".apk") && file.name != apkName) {
                 file.delete()
             }
         }
@@ -168,7 +259,7 @@ class GitHubAppUpdateRepository @Inject constructor(
                 throw IllegalStateException("HTTP ${conn.responseCode}: ${conn.responseMessage}")
             }
 
-            val totalBytes = conn.contentLengthLong
+            val totalBytes = conn.contentLengthLong.takeIf { it > 0L } ?: expectedSizeBytes
             var downloadedBytes = 0L
 
             conn.inputStream.use { input ->
@@ -186,12 +277,16 @@ class GitHubAppUpdateRepository @Inject constructor(
                             val progress = if (totalBytes > 0) downloadedBytes.toFloat() / totalBytes else 0f
                             val status = DownloadStatus.Progress(downloadedBytes, totalBytes, progress)
                             _downloadStatus.value = status
-                            emit(status)
+                            onStatus(status)
                             lastEmittedTime = now
                         }
                     }
                     output.flush()
                 }
+            }
+
+            if (downloadedBytes <= 0L || (totalBytes > 0L && downloadedBytes != totalBytes)) {
+                throw IllegalStateException("Download incomplete. Please try again.")
             }
 
             if (outputFile.exists()) outputFile.delete()
@@ -202,16 +297,20 @@ class GitHubAppUpdateRepository @Inject constructor(
 
             val completed = DownloadStatus.Completed(outputFile)
             _downloadStatus.value = completed
-            emit(completed)
+            onStatus(completed)
+        } catch (e: CancellationException) {
+            if (tempFile.exists()) tempFile.delete()
+            _downloadStatus.value = DownloadStatus.Idle
+            throw e
         } catch (e: Exception) {
             if (tempFile.exists()) tempFile.delete()
             val failed = DownloadStatus.Failed(e.message ?: "Failed to download update")
             _downloadStatus.value = failed
-            emit(failed)
+            onStatus(failed)
         } finally {
             connection?.disconnect()
         }
-    }.flowOn(Dispatchers.IO)
+    }
 
     internal fun isNewerVersion(
         remoteTag: String,

@@ -7,13 +7,13 @@ import com.soumit.technovision.data.model.StaffModel
 import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.data.model.TeacherAttendanceRequestModel
 import com.soumit.technovision.data.repository.*
+import com.soumit.technovision.ui.screens.activityhistory.ActivityHistoryViewModel
 import com.soumit.technovision.ui.screens.attendance.AttendanceHistoryViewModel
-import com.soumit.technovision.ui.screens.attendance.FacultyAttendanceViewerViewModel
+import com.soumit.technovision.ui.screens.attendance.AttendanceRecordViewModel
 import com.soumit.technovision.ui.screens.attendance.TakeAttendanceViewModel
-import com.soumit.technovision.ui.screens.attendance.VerifyTeacherAttendanceViewModel
-import com.soumit.technovision.ui.screens.batches.BatchesViewModel
-import com.soumit.technovision.ui.screens.fees.GlobalHistoryViewModel
-import com.soumit.technovision.ui.screens.logs.SystemLogsViewModel
+import com.soumit.technovision.ui.screens.attendance.VerifyAttendanceViewModel
+import com.soumit.technovision.ui.screens.classtimings.ClassTimingsViewModel
+import com.soumit.technovision.ui.screens.payments.PaymentHistoryViewModel
 import com.soumit.technovision.ui.screens.staff.ManageStaffViewModel
 import com.soumit.technovision.ui.screens.students.BirthdayCalendarViewModel
 import com.soumit.technovision.ui.screens.students.UpdateDeleteStudentViewModel
@@ -287,7 +287,7 @@ class ComprehensiveStressAndFuzzingTest {
                 )
             )
 
-            val vm = FacultyAttendanceViewerViewModel(attRepo, staffRepo)
+            val vm = AttendanceRecordViewModel(attRepo, staffRepo)
             testScheduler.advanceUntilIdle()
 
             val state = vm.uiState.value
@@ -335,7 +335,7 @@ class ComprehensiveStressAndFuzzingTest {
                 )
             )
 
-            val vm = BatchesViewModel(studentRepo)
+            val vm = ClassTimingsViewModel(studentRepo)
             testScheduler.advanceUntilIdle()
 
             val state = vm.uiState.value
@@ -418,7 +418,7 @@ class ComprehensiveStressAndFuzzingTest {
             auditRepo.logs.add(LogModel(id = "l2", action = "Student Enrolled", details = "New admission"))
             auditRepo.logs.add(LogModel(id = "l3", action = "Attendance Verified", details = "Slot [9:00 AM - 11:00 AM]"))
 
-            val vm = SystemLogsViewModel(auditRepo, staffRepo)
+            val vm = ActivityHistoryViewModel(auditRepo, staffRepo)
             testScheduler.advanceUntilIdle()
 
             val state = vm.uiState.value
@@ -471,7 +471,7 @@ class ComprehensiveStressAndFuzzingTest {
             )
             attRepo.teacherRequests.addAll(listOf(req1, req2))
 
-            val vm = VerifyTeacherAttendanceViewModel(
+            val vm = VerifyAttendanceViewModel(
                 attendanceRepository = attRepo,
                 staffRepository = staffRepo,
                 authRepository = authRepo,
@@ -539,7 +539,7 @@ class ComprehensiveStressAndFuzzingTest {
             )
             feeRepo.payments.addAll(listOf(p1, p2))
 
-            val vm = GlobalHistoryViewModel(
+            val vm = PaymentHistoryViewModel(
                 feeRepository = feeRepo,
                 studentRepository = studentRepo,
                 authRepository = authRepo,

@@ -23,9 +23,11 @@ data class MainUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     val updateInfo: com.soumit.technovision.data.model.AppUpdateInfo? = null,
-    val downloadStatus: com.soumit.technovision.data.model.DownloadStatus = com.soumit.technovision.data.model.DownloadStatus.Idle,
-    val showUpdateDialog: Boolean = false
-)
+    val downloadStatus: com.soumit.technovision.data.model.DownloadStatus = com.soumit.technovision.data.model.DownloadStatus.Idle
+) {
+    val isForceUpdateRequired: Boolean
+        get() = updateInfo != null
+}
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -42,8 +44,13 @@ class MainViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
+    private var isCheckingUpdate = false
+    private var hasSucceededUpdateCheck = false
+    private var lastUpdateCheckMillis = 0L
+
     init {
         observeSettings()
+        observeAppUpdates()
         determineStartDestination()
         observeNetwork()
         checkForAppUpdate()
@@ -63,18 +70,44 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private fun checkForAppUpdate() {
-        if (appUpdateRepository == null) return
-        if (settingsPreferences?.autoCheckUpdates?.value == false) return
+    private fun observeAppUpdates() {
+        val repo = appUpdateRepository ?: return
         viewModelScope.launch {
-            val result = appUpdateRepository.checkForUpdate()
-            result.getOrNull()?.let { updateInfo ->
-                _uiState.update {
-                    it.copy(
-                        updateInfo = updateInfo,
-                        showUpdateDialog = true
-                    )
+            repo.latestUpdateInfo.collect { info ->
+                _uiState.update { it.copy(updateInfo = info) }
+            }
+        }
+        viewModelScope.launch {
+            repo.downloadStatus.collect { status ->
+                _uiState.update { it.copy(downloadStatus = status) }
+            }
+        }
+    }
+
+    fun onAppForegrounded() {
+        checkForAppUpdate(force = false)
+    }
+
+    fun checkForAppUpdate(force: Boolean = false) {
+        val repo = appUpdateRepository ?: return
+        if (isCheckingUpdate) return
+
+        val now = System.currentTimeMillis()
+        if (!force && hasSucceededUpdateCheck && (now - lastUpdateCheckMillis) < UPDATE_CHECK_INTERVAL_MS) {
+            return
+        }
+
+        isCheckingUpdate = true
+        viewModelScope.launch {
+            try {
+                val result = repo.checkForUpdate()
+                if (result.isSuccess) {
+                    hasSucceededUpdateCheck = true
+                    lastUpdateCheckMillis = System.currentTimeMillis()
+                    _uiState.update { it.copy(updateInfo = result.getOrNull()) }
                 }
+            } finally {
+                isCheckingUpdate = false
             }
         }
     }
@@ -82,24 +115,25 @@ class MainViewModel @Inject constructor(
     fun startUpdateDownload() {
         val info = _uiState.value.updateInfo ?: return
         val repo = appUpdateRepository ?: return
-        viewModelScope.launch {
-            repo.downloadApk(info.downloadUrl, info.apkName).collect { status ->
-                _uiState.update { it.copy(downloadStatus = status) }
-            }
-        }
-    }
-
-    fun dismissUpdateDialog() {
-        _uiState.update { it.copy(showUpdateDialog = false) }
+        repo.startDownload(info)
     }
 
     private fun observeNetwork() {
         if (networkMonitor == null) return
         viewModelScope.launch {
+            var wasOnline = networkMonitor.isOnline.value
             networkMonitor.isOnline.collect { online ->
                 _uiState.update { it.copy(isOnline = online) }
+                if (online && (!wasOnline || !hasSucceededUpdateCheck)) {
+                    checkForAppUpdate(force = false)
+                }
+                wasOnline = online
             }
         }
+    }
+
+    private companion object {
+        const val UPDATE_CHECK_INTERVAL_MS = 30L * 60L * 1000L
     }
 
     private fun determineStartDestination() {

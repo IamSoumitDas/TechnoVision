@@ -1,0 +1,175 @@
+package com.soumit.technovision.ui.screens.update
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.pm.PackageInfoCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.soumit.technovision.data.model.AppUpdateInfo
+import com.soumit.technovision.data.model.DownloadStatus
+import com.soumit.technovision.data.repository.AppUpdateRepository
+import com.soumit.technovision.util.ApkInstaller
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+import javax.inject.Inject
+
+data class UpdateUiState(
+    val currentVersionName: String = "",
+    val currentVersionCode: Long = 0L,
+    val isChecking: Boolean = false,
+    val updateInfo: AppUpdateInfo? = null,
+    val isUpToDate: Boolean = false,
+    val downloadStatus: DownloadStatus = DownloadStatus.Idle,
+    val errorMessage: String? = null,
+    val showPermissionGuidance: Boolean = false,
+    val installError: String? = null
+)
+
+sealed interface UpdateEvent {
+    data class LaunchInstaller(val apkFile: File) : UpdateEvent
+    data object OpenInstallPermissionSettings : UpdateEvent
+}
+
+@HiltViewModel
+class UpdateViewModel @Inject constructor(
+    private val appUpdateRepository: AppUpdateRepository,
+    @ApplicationContext private val context: Context
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(UpdateUiState())
+    val uiState: StateFlow<UpdateUiState> = _uiState.asStateFlow()
+
+    private val _events = Channel<UpdateEvent>(Channel.BUFFERED)
+    val events = _events.receiveAsFlow()
+
+    private var autoInstallOnComplete = false
+    private var awaitingPermissionForInstall = false
+
+    init {
+        loadCurrentVersion()
+        observeRepository()
+        if (appUpdateRepository.latestUpdateInfo.value == null) {
+            checkForUpdates(silent = false)
+        }
+    }
+
+    private fun loadCurrentVersion() {
+        val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }
+        val versionName = packageInfo.versionName ?: "1.0.0"
+        val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
+        _uiState.update {
+            it.copy(
+                currentVersionName = versionName,
+                currentVersionCode = versionCode
+            )
+        }
+    }
+
+    private fun observeRepository() {
+        viewModelScope.launch {
+            appUpdateRepository.latestUpdateInfo.collect { info ->
+                if (info != null) {
+                    _uiState.update { it.copy(updateInfo = info, isUpToDate = false, isChecking = false) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            appUpdateRepository.downloadStatus.collect { status ->
+                _uiState.update { it.copy(downloadStatus = status) }
+                if (status is DownloadStatus.Completed && autoInstallOnComplete) {
+                    autoInstallOnComplete = false
+                    triggerInstallOrPermissionGuidance(status.apkFile, openSettingsIfDenied = false)
+                }
+            }
+        }
+    }
+
+    fun checkForUpdates(silent: Boolean = false) {
+        if (_uiState.value.isChecking) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isChecking = true, errorMessage = null) }
+            val result = appUpdateRepository.checkForUpdate()
+            result.fold(
+                onSuccess = { info ->
+                    _uiState.update {
+                        it.copy(
+                            isChecking = false,
+                            updateInfo = info,
+                            isUpToDate = (info == null)
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            isChecking = false,
+                            errorMessage = if (silent) null else (error.message ?: "Failed to check for updates")
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun startDownload() {
+        val info = _uiState.value.updateInfo ?: return
+        autoInstallOnComplete = true
+        _uiState.update { it.copy(installError = null, showPermissionGuidance = false) }
+        appUpdateRepository.startDownload(info)
+    }
+
+    fun cancelDownload() {
+        autoInstallOnComplete = false
+        appUpdateRepository.cancelDownload()
+    }
+
+    fun onInstallClicked() {
+        val apkFile = (_uiState.value.downloadStatus as? DownloadStatus.Completed)?.apkFile ?: return
+        _uiState.update { it.copy(installError = null) }
+        triggerInstallOrPermissionGuidance(apkFile, openSettingsIfDenied = true)
+    }
+
+    fun onResume() {
+        if (!awaitingPermissionForInstall) return
+        if (ApkInstaller.canRequestPackageInstalls(context)) {
+            awaitingPermissionForInstall = false
+            _uiState.update { it.copy(showPermissionGuidance = false, installError = null) }
+            val apkFile = (_uiState.value.downloadStatus as? DownloadStatus.Completed)?.apkFile
+            if (apkFile != null) {
+                _events.trySend(UpdateEvent.LaunchInstaller(apkFile))
+            }
+        }
+    }
+
+    fun onInstallLaunchFailed(message: String) {
+        _uiState.update { it.copy(installError = message) }
+    }
+
+    private fun triggerInstallOrPermissionGuidance(apkFile: File, openSettingsIfDenied: Boolean) {
+        if (ApkInstaller.canRequestPackageInstalls(context)) {
+            awaitingPermissionForInstall = false
+            _uiState.update { it.copy(showPermissionGuidance = false) }
+            _events.trySend(UpdateEvent.LaunchInstaller(apkFile))
+        } else {
+            awaitingPermissionForInstall = true
+            _uiState.update { it.copy(showPermissionGuidance = true) }
+            if (openSettingsIfDenied) {
+                _events.trySend(UpdateEvent.OpenInstallPermissionSettings)
+            }
+        }
+    }
+}

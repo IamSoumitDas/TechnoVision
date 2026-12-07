@@ -429,17 +429,17 @@ object PreviewData {
         TeacherAttendanceRequestModel(
             id = "tar_01",
             teacherId = "staff_faculty_01",
-            teacherName = "Amitabha Roy",
+            teacherName = "Soumit Das",
             date = "18-11-2026",
             timeSlot = "9:00 AM - 11:00 AM",
             status = "Verified",
             timestamp = Timestamp(Date()),
-            verifiedBy = "Soumit Das"
+            verifiedBy = "Bishal Sha"
         ),
         TeacherAttendanceRequestModel(
             id = "tar_02",
             teacherId = "staff_faculty_02",
-            teacherName = "Rahul Sharma",
+            teacherName = "Rinki Das",
             date = "18-11-2026",
             timeSlot = "11:00 AM - 1:00 PM",
             status = "Pending",
@@ -453,7 +453,67 @@ object PreviewData {
             timeSlot = "5:00 PM - 7:00 PM",
             status = "Verified",
             timestamp = Timestamp(Date(System.currentTimeMillis() - 86400000L)),
-            verifiedBy = "Soumit Das"
+            verifiedBy = "Bishal Sha"
+        ),
+        TeacherAttendanceRequestModel(
+            id = "tar_04",
+            teacherId = "staff_faculty_01",
+            teacherName = "Soumit Das",
+            date = "16-11-2026",
+            timeSlot = "3:30 PM - 5:00 PM",
+            status = "Verified",
+            timestamp = Timestamp(Date(System.currentTimeMillis() - 172800000L)),
+            verifiedBy = "Bishal Sha"
+        ),
+        TeacherAttendanceRequestModel(
+            id = "tar_05",
+            teacherId = "staff_faculty_01",
+            teacherName = "Soumit Das",
+            date = "14-11-2026",
+            timeSlot = "9:00 AM - 11:00 AM",
+            status = "Verified",
+            timestamp = Timestamp(Date(System.currentTimeMillis() - 345600000L)),
+            verifiedBy = "Bishal Sha"
+        ),
+        TeacherAttendanceRequestModel(
+            id = "tar_06",
+            teacherId = "staff_faculty_02",
+            teacherName = "Rinki Das",
+            date = "13-11-2026",
+            timeSlot = "1:00 PM - 3:00 PM",
+            status = "Verified",
+            timestamp = Timestamp(Date(System.currentTimeMillis() - 432000000L)),
+            verifiedBy = "Bishal Sha"
+        ),
+        TeacherAttendanceRequestModel(
+            id = "tar_07",
+            teacherId = "staff_faculty_03",
+            teacherName = "Priya Sengupta",
+            date = "12-11-2026",
+            timeSlot = "7:00 PM - 9:00 PM",
+            status = "Verified",
+            timestamp = Timestamp(Date(System.currentTimeMillis() - 518400000L)),
+            verifiedBy = "Bishal Sha"
+        ),
+        TeacherAttendanceRequestModel(
+            id = "tar_08",
+            teacherId = "staff_faculty_01",
+            teacherName = "Soumit Das",
+            date = "10-11-2026",
+            timeSlot = "5:00 PM - 7:00 PM",
+            status = "Rejected",
+            timestamp = Timestamp(Date(System.currentTimeMillis() - 691200000L)),
+            rejectedBy = "Bishal Sha"
+        ),
+        TeacherAttendanceRequestModel(
+            id = "tar_09",
+            teacherId = "staff_faculty_02",
+            teacherName = "Rinki Das",
+            date = "28-10-2026",
+            timeSlot = "9:00 AM - 11:00 AM",
+            status = "Verified",
+            timestamp = Timestamp(Date(System.currentTimeMillis() - 1814400000L)),
+            verifiedBy = "Bishal Sha"
         )
     )
 

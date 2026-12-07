@@ -72,20 +72,20 @@ HSPLcom/soumit/technovision/util/AttendanceUtils;->normalizeDate(Ljava/lang/Stri
 HSPLcom/soumit/technovision/util/AttendanceUtils;->parseDateForSorting(Ljava/lang/String;)Ljava/time/LocalDate;
 
 # Critical UI Screens and ViewModels
-Lcom/soumit/technovision/ui/screens/students/StudentDirectoryViewModel;
-Lcom/soumit/technovision/ui/screens/students/StudentDirectoryScreenKt;
+Lcom/soumit/technovision/ui/screens/students/AllStudentsViewModel;
+Lcom/soumit/technovision/ui/screens/students/AllStudentsScreenKt;
 Lcom/soumit/technovision/ui/screens/students/components/StudentCardKt;
 Lcom/soumit/technovision/ui/screens/students/StudentViewerViewModel;
 Lcom/soumit/technovision/ui/screens/students/StudentViewerScreenKt;
 Lcom/soumit/technovision/ui/screens/students/BirthdayCalendarViewModel;
 Lcom/soumit/technovision/ui/screens/students/BirthdayCalendarScreenKt;
-Lcom/soumit/technovision/ui/screens/fees/FeeCollectionViewModel;
-Lcom/soumit/technovision/ui/screens/fees/FeeCollectionScreenKt;
+Lcom/soumit/technovision/ui/screens/payments/PaymentsViewModel;
+Lcom/soumit/technovision/ui/screens/payments/PaymentsScreenKt;
 Lcom/soumit/technovision/ui/screens/attendance/TakeAttendanceViewModel;
 Lcom/soumit/technovision/ui/screens/attendance/TakeAttendanceScreenKt;
 Lcom/soumit/technovision/ui/screens/attendance/AttendanceHistoryViewModel;
 Lcom/soumit/technovision/ui/screens/attendance/AttendanceHistoryScreenKt;
-Lcom/soumit/technovision/ui/screens/batches/BatchesViewModel;
-Lcom/soumit/technovision/ui/screens/batches/BatchesScreenKt;
+Lcom/soumit/technovision/ui/screens/classtimings/ClassTimingsViewModel;
+Lcom/soumit/technovision/ui/screens/classtimings/ClassTimingsScreenKt;
 Lcom/soumit/technovision/ui/screens/auth/AuthViewModel;
 Lcom/soumit/technovision/ui/screens/auth/AuthScreenKt;

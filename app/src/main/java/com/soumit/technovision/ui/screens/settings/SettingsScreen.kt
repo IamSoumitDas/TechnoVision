@@ -69,7 +69,6 @@ fun SettingsScreen(
         onBack = onBack,
         onThemeModeSelected = viewModel::setThemeMode,
         onDynamicColorChanged = viewModel::setDynamicColor,
-        onAutoCheckUpdatesChanged = viewModel::setAutoCheckUpdates,
         onSyncNow = viewModel::syncNow,
         onSignOut = { viewModel.signOut(onSignedOut) }
     )
@@ -82,7 +81,6 @@ fun SettingsContent(
     onBack: () -> Unit,
     onThemeModeSelected: (ThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
-    onAutoCheckUpdatesChanged: (Boolean) -> Unit,
     onSyncNow: () -> Unit,
     onSignOut: () -> Unit
 ) {
@@ -367,18 +365,6 @@ fun SettingsContent(
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    SettingsSwitchRow(
-                        icon = Icons.Default.AutoAwesome,
-                        title = "Check Updates Automatically",
-                        checked = uiState.autoCheckUpdates,
-                        onCheckedChange = onAutoCheckUpdatesChanged
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -631,7 +617,6 @@ private fun SettingsScreenPreviewLight() {
             onBack = {},
             onThemeModeSelected = {},
             onDynamicColorChanged = {},
-            onAutoCheckUpdatesChanged = {},
             onSyncNow = {},
             onSignOut = {}
         )
@@ -658,7 +643,6 @@ private fun SettingsScreenPreviewDark() {
             onBack = {},
             onThemeModeSelected = {},
             onDynamicColorChanged = {},
-            onAutoCheckUpdatesChanged = {},
             onSyncNow = {},
             onSignOut = {}
         )

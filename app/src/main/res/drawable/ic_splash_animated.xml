@@ -9,32 +9,32 @@
             android:viewportWidth="108"
             android:viewportHeight="108">
 
-            <!-- Outer V draws from apex/start -->
+            <!-- Outer V frame (always visible, highlights during wave) -->
             <path
                 android:name="v_path"
                 android:fillColor="#00000000"
                 android:pathData="M33,41.5L54,79L75,41.5"
+                android:strokeAlpha="0.45"
                 android:strokeColor="@color/splash_v_color"
                 android:strokeLineCap="round"
                 android:strokeLineJoin="round"
-                android:strokeWidth="6.8"
-                android:trimPathEnd="0" />
+                android:strokeWidth="6.8" />
 
             <!-- Floating T crossbar + short stem -->
             <group
                 android:name="t_group"
                 android:pivotX="54"
                 android:pivotY="33"
-                android:scaleX="0"
-                android:scaleY="0.85">
+                android:scaleX="1"
+                android:scaleY="1">
                 <path
                     android:name="t_bar"
-                    android:fillAlpha="0"
+                    android:fillAlpha="0.45"
                     android:fillColor="@color/splash_t_color"
                     android:pathData="M32.4,29.5L75.6,29.5A3.4,3.4 0 0 1 79,32.9A3.4,3.4 0 0 1 75.6,36.3L32.4,36.3A3.4,3.4 0 0 1 29,32.9A3.4,3.4 0 0 1 32.4,29.5Z" />
                 <path
                     android:name="t_stem"
-                    android:fillAlpha="0"
+                    android:fillAlpha="0.45"
                     android:fillColor="@color/splash_t_color"
                     android:pathData="M50.9,33L57.1,33L57.1,44.4A3.1,3.1 0 0 1 54,47.5A3.1,3.1 0 0 1 50.9,44.4Z" />
             </group>
@@ -44,105 +44,137 @@
                 android:name="diamond_group"
                 android:pivotX="54"
                 android:pivotY="54.5"
-                android:rotation="-45"
-                android:scaleX="0"
-                android:scaleY="0">
+                android:rotation="0"
+                android:scaleX="0.92"
+                android:scaleY="0.92">
                 <path
+                    android:name="diamond_path"
+                    android:fillAlpha="0.55"
                     android:fillColor="@color/splash_diamond_color"
                     android:pathData="M54,49.5L59,54.5L54,59.5L49,54.5Z" />
             </group>
         </vector>
     </aapt:attr>
 
-    <target android:name="v_path">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="400"
-                android:interpolator="@android:interpolator/fast_out_slow_in"
-                android:propertyName="trimPathEnd"
-                android:valueFrom="0"
-                android:valueTo="1"
-                android:valueType="floatType" />
-        </aapt:attr>
-    </target>
-
+    <!-- Wave 1: T bar & stem pulse (0ms -> 320ms) -->
     <target android:name="t_group">
         <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="300"
-                    android:interpolator="@android:interpolator/overshoot"
+            <objectAnimator
+                android:duration="640"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
                     android:propertyName="scaleX"
-                    android:startOffset="140"
-                    android:valueFrom="0"
-                    android:valueTo="1"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="300"
-                    android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:propertyName="scaleY"
-                    android:startOffset="140"
-                    android:valueFrom="0.85"
-                    android:valueTo="1"
-                    android:valueType="floatType" />
-            </set>
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="1.0" />
+                    <keyframe android:fraction="0.25" android:value="1.06" />
+                    <keyframe android:fraction="0.5" android:value="1.0" />
+                    <keyframe android:fraction="1" android:value="1.0" />
+                </propertyValuesHolder>
+            </objectAnimator>
         </aapt:attr>
     </target>
 
     <target android:name="t_bar">
         <aapt:attr name="android:animation">
             <objectAnimator
-                android:duration="220"
-                android:interpolator="@android:interpolator/fast_out_slow_in"
-                android:propertyName="fillAlpha"
-                android:startOffset="140"
-                android:valueFrom="0"
-                android:valueTo="1"
-                android:valueType="floatType" />
+                android:duration="640"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="fillAlpha"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.45" />
+                    <keyframe android:fraction="0.25" android:value="1.0" />
+                    <keyframe android:fraction="0.5" android:value="0.45" />
+                    <keyframe android:fraction="1" android:value="0.45" />
+                </propertyValuesHolder>
+            </objectAnimator>
         </aapt:attr>
     </target>
 
     <target android:name="t_stem">
         <aapt:attr name="android:animation">
             <objectAnimator
-                android:duration="220"
-                android:interpolator="@android:interpolator/fast_out_slow_in"
-                android:propertyName="fillAlpha"
-                android:startOffset="140"
-                android:valueFrom="0"
-                android:valueTo="1"
-                android:valueType="floatType" />
+                android:duration="640"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="fillAlpha"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.45" />
+                    <keyframe android:fraction="0.25" android:value="1.0" />
+                    <keyframe android:fraction="0.5" android:value="0.45" />
+                    <keyframe android:fraction="1" android:value="0.45" />
+                </propertyValuesHolder>
+            </objectAnimator>
         </aapt:attr>
     </target>
 
+    <!-- Wave 2: V frame highlights (140ms -> 480ms) -->
+    <target android:name="v_path">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="640"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="strokeAlpha"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.45" />
+                    <keyframe android:fraction="0.22" android:value="0.45" />
+                    <keyframe android:fraction="0.47" android:value="1.0" />
+                    <keyframe android:fraction="0.75" android:value="0.45" />
+                    <keyframe android:fraction="1" android:value="0.45" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+
+    <!-- Wave 3: Center diamond pulses & rotates (280ms -> 640ms) -->
     <target android:name="diamond_group">
         <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="320"
-                    android:interpolator="@android:interpolator/overshoot"
+            <objectAnimator
+                android:duration="640"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
                     android:propertyName="scaleX"
-                    android:startOffset="280"
-                    android:valueFrom="0"
-                    android:valueTo="1"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="320"
-                    android:interpolator="@android:interpolator/overshoot"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.92" />
+                    <keyframe android:fraction="0.44" android:value="0.92" />
+                    <keyframe android:fraction="0.72" android:value="1.22" />
+                    <keyframe android:fraction="1" android:value="0.92" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
                     android:propertyName="scaleY"
-                    android:startOffset="280"
-                    android:valueFrom="0"
-                    android:valueTo="1"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="320"
-                    android:interpolator="@android:interpolator/overshoot"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.92" />
+                    <keyframe android:fraction="0.44" android:value="0.92" />
+                    <keyframe android:fraction="0.72" android:value="1.22" />
+                    <keyframe android:fraction="1" android:value="0.92" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
                     android:propertyName="rotation"
-                    android:startOffset="280"
-                    android:valueFrom="-45"
-                    android:valueTo="0"
-                    android:valueType="floatType" />
-            </set>
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.0" />
+                    <keyframe android:fraction="0.44" android:value="0.0" />
+                    <keyframe android:fraction="0.72" android:value="45.0" />
+                    <keyframe android:fraction="1" android:value="0.0" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+
+    <target android:name="diamond_path">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="640"
+                android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder
+                    android:propertyName="fillAlpha"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.55" />
+                    <keyframe android:fraction="0.44" android:value="0.55" />
+                    <keyframe android:fraction="0.72" android:value="1.0" />
+                    <keyframe android:fraction="1" android:value="0.55" />
+                </propertyValuesHolder>
+            </objectAnimator>
         </aapt:attr>
     </target>
 

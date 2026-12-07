@@ -1,6 +1,6 @@
 package com.soumit.technovision.ui.common
 
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
+import kotlin.math.abs
 
 /**
  * Dynamic-color Techno Vision brand mark (TV Prism + Vision Node).
@@ -56,32 +58,45 @@ fun TechnoVisionLogo(
     tColor: Color = MaterialTheme.colorScheme.primary,
     nodeColor: Color = MaterialTheme.colorScheme.tertiary
 ) {
+    val tAlpha: Float
+    val tScaleX: Float
+    val vAlpha: Float
+    val diamondAlpha: Float
     val diamondScale: Float
     val diamondRotation: Float
 
     if (isAnimating) {
-        val infiniteTransition = rememberInfiniteTransition(label = "tv_logo_pulse")
-        val animatedScale by infiniteTransition.animateFloat(
-            initialValue = 0.86f,
-            targetValue = 1.18f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "diamond_scale"
-        )
-        val animatedRotation by infiniteTransition.animateFloat(
+        val infiniteTransition = rememberInfiniteTransition(label = "tv_logo_prism_wave")
+        val phase by infiniteTransition.animateFloat(
             initialValue = 0f,
-            targetValue = 90f,
+            targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = 1500, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
-            label = "diamond_rotation"
+            label = "wave_phase"
         )
-        diamondScale = animatedScale
-        diamondRotation = animatedRotation
+
+        fun pulseWindow(center: Float, width: Float = 0.28f): Float {
+            val dist = abs(phase - center).let { d -> minOf(d, 1f - d) }
+            return (1f - (dist / width)).coerceIn(0f, 1f)
+        }
+
+        val tBoost = pulseWindow(0.18f)
+        val vBoost = pulseWindow(0.45f)
+        val dBoost = pulseWindow(0.72f)
+
+        tAlpha = 0.45f + 0.55f * tBoost
+        tScaleX = 1f + 0.05f * tBoost
+        vAlpha = 0.45f + 0.55f * vBoost
+        diamondAlpha = 0.55f + 0.45f * dBoost
+        diamondScale = 0.92f + 0.28f * dBoost
+        diamondRotation = dBoost * 45f
     } else {
+        tAlpha = 1f
+        tScaleX = 1f
+        vAlpha = 1f
+        diamondAlpha = 1f
         diamondScale = 1f
         diamondRotation = 0f
     }
@@ -104,6 +119,9 @@ fun TechnoVisionLogo(
         modifier.then(semanticsModifier)
     }
 
+    val vPath = remember { Path() }
+    val diamondPath = remember { Path() }
+
     Box(
         modifier = containerModifier,
         contentAlignment = Alignment.Center
@@ -117,31 +135,35 @@ fun TechnoVisionLogo(
             fun sx(x: Float): Float = (x * scale) + offset
             fun sy(y: Float): Float = (y * scale) + offset
 
-            // Floating T crossbar
-            drawRoundRect(
-                color = tColor,
-                topLeft = Offset(sx(29f), sy(29.5f)),
-                size = Size(50f * scale, 6.8f * scale),
-                cornerRadius = CornerRadius(3.4f * scale, 3.4f * scale)
-            )
+            val effectiveTColor = tColor.copy(alpha = tColor.alpha * tAlpha)
+            withTransform({
+                scale(scaleX = tScaleX, scaleY = 1f, pivot = Offset(sx(54f), sy(33f)))
+            }) {
+                // Floating T crossbar
+                drawRoundRect(
+                    color = effectiveTColor,
+                    topLeft = Offset(sx(29f), sy(29.5f)),
+                    size = Size(50f * scale, 6.8f * scale),
+                    cornerRadius = CornerRadius(3.4f * scale, 3.4f * scale)
+                )
 
-            // Short T vertical stem
-            drawRoundRect(
-                color = tColor,
-                topLeft = Offset(sx(50.9f), sy(33f)),
-                size = Size(6.2f * scale, 14.5f * scale),
-                cornerRadius = CornerRadius(3.1f * scale, 3.1f * scale)
-            )
+                // Short T vertical stem
+                drawRoundRect(
+                    color = effectiveTColor,
+                    topLeft = Offset(sx(50.9f), sy(33f)),
+                    size = Size(6.2f * scale, 14.5f * scale),
+                    cornerRadius = CornerRadius(3.1f * scale, 3.1f * scale)
+                )
+            }
 
             // Outer V frame
-            val vPath = Path().apply {
-                moveTo(sx(33f), sy(41.5f))
-                lineTo(sx(54f), sy(79f))
-                lineTo(sx(75f), sy(41.5f))
-            }
+            vPath.reset()
+            vPath.moveTo(sx(33f), sy(41.5f))
+            vPath.lineTo(sx(54f), sy(79f))
+            vPath.lineTo(sx(75f), sy(41.5f))
             drawPath(
                 path = vPath,
-                color = vColor,
+                color = vColor.copy(alpha = vColor.alpha * vAlpha),
                 style = Stroke(
                     width = 6.8f * scale,
                     cap = StrokeCap.Round,
@@ -151,18 +173,20 @@ fun TechnoVisionLogo(
 
             // Center Vision diamond node
             val center = Offset(sx(54f), sy(54.5f))
-            val diamond = Path().apply {
-                moveTo(sx(54f), sy(49.5f))
-                lineTo(sx(59f), sy(54.5f))
-                lineTo(sx(54f), sy(59.5f))
-                lineTo(sx(49f), sy(54.5f))
-                close()
-            }
+            diamondPath.reset()
+            diamondPath.moveTo(sx(54f), sy(49.5f))
+            diamondPath.lineTo(sx(59f), sy(54.5f))
+            diamondPath.lineTo(sx(54f), sy(59.5f))
+            diamondPath.lineTo(sx(49f), sy(54.5f))
+            diamondPath.close()
             withTransform({
                 rotate(degrees = diamondRotation, pivot = center)
                 scale(scaleX = diamondScale, scaleY = diamondScale, pivot = center)
             }) {
-                drawPath(path = diamond, color = nodeColor)
+                drawPath(
+                    path = diamondPath,
+                    color = nodeColor.copy(alpha = nodeColor.alpha * diamondAlpha)
+                )
             }
         }
     }
@@ -184,6 +208,21 @@ fun TechnoVisionLogoPreview() {
             }
             TechnoVisionTheme(darkTheme = false, dynamicColor = false, isOnline = false) {
                 TechnoVisionLogo(modifier = Modifier.size(76.dp))
+            }
+        }
+    }
+}
+
+@Preview(name = "Logo - Prism Wave Animated", showBackground = true, widthDp = 220, heightDp = 220)
+@Composable
+fun TechnoVisionLogoAnimatedPreview() {
+    TechnoVisionTheme(darkTheme = false, dynamicColor = false, isOnline = true) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Box(contentAlignment = Alignment.Center) {
+                TechnoVisionLogo(
+                    modifier = Modifier.size(80.dp),
+                    isAnimating = true
+                )
             }
         }
     }

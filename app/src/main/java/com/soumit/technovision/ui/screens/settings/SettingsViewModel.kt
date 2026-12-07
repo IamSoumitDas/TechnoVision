@@ -28,7 +28,6 @@ data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     val supportsDynamicColor: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-    val autoCheckUpdates: Boolean = true,
     val isOnline: Boolean = true,
     val isSyncing: Boolean = false,
     val pendingSyncCount: Int = 0,
@@ -112,11 +111,6 @@ class SettingsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            settingsPreferences.autoCheckUpdates.collect { enabled ->
-                _uiState.update { it.copy(autoCheckUpdates = enabled) }
-            }
-        }
-        viewModelScope.launch {
             networkMonitor.isOnline.collect { online ->
                 _uiState.update { it.copy(isOnline = online) }
             }
@@ -139,10 +133,6 @@ class SettingsViewModel @Inject constructor(
 
     fun setDynamicColor(enabled: Boolean) {
         settingsPreferences.setDynamicColor(enabled)
-    }
-
-    fun setAutoCheckUpdates(enabled: Boolean) {
-        settingsPreferences.setAutoCheckUpdates(enabled)
     }
 
     fun syncNow() {

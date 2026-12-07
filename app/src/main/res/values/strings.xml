@@ -46,9 +46,9 @@
     <string name="action_take_attendance_desc">Mark session attendance</string>
     <string name="action_attendance_history">Attendance History</string>
     <string name="action_attendance_history_desc">View past attendance sessions</string>
-    <string name="action_class_timings">Batch Schedules</string>
+    <string name="action_class_timings">Class Timings</string>
     <string name="action_class_timings_desc">Timings and day assignments</string>
-    <string name="action_collect_payment">Collect Payment</string>
+    <string name="action_collect_payment">Payments</string>
     <string name="action_collect_payment_desc">Record payments &amp; dues</string>
     <string name="action_payment_history">Payment History</string>
     <string name="action_payment_history_desc">View payment receipts</string>
@@ -58,30 +58,30 @@
     <string name="action_manage_staff_desc">Staff accounts &amp; permissions</string>
     <string name="action_verify_attendance">Verify Attendance</string>
     <string name="action_verify_attendance_desc">Review faculty requests</string>
-    <string name="action_attendance_records">Attendance Records</string>
+    <string name="action_attendance_records">Attendance Record</string>
     <string name="action_attendance_records_desc">Approved faculty logs</string>
-    <string name="action_faculty_attendance">Faculty Attendance</string>
+    <string name="action_faculty_attendance">Give Attendance</string>
     <string name="action_faculty_attendance_desc">Submit attendance request</string>
-    <string name="action_activity_history">Activity Logs</string>
+    <string name="action_activity_history">Activity History</string>
     <string name="action_activity_history_desc">Center activity &amp; audit trail</string>
     <string name="action_settings">Settings</string>
     <string name="action_settings_desc">Preferences, sync &amp; account</string>
 
     <!-- Screen Titles -->
-    <string name="title_student_directory">Student Directory</string>
-    <string name="title_enroll_student">Enroll Student</string>
+    <string name="title_student_directory">All Students</string>
+    <string name="title_enroll_student">Add Student</string>
     <string name="title_student_viewer">Student Profile &amp; Payments</string>
     <string name="title_update_student">Edit Student</string>
     <string name="title_take_attendance">Take Attendance</string>
     <string name="title_attendance_history">Attendance History</string>
-    <string name="title_batches">Batch Schedules</string>
-    <string name="title_system_logs">Activity Logs</string>
-    <string name="title_fee_collection">Collect Payment</string>
+    <string name="title_batches">Class Timings</string>
+    <string name="title_system_logs">Activity History</string>
+    <string name="title_fee_collection">Payments</string>
     <string name="title_global_history">Payment History</string>
-    <string name="title_manage_staff">Staff Management</string>
-    <string name="title_teacher_attendance">Faculty Attendance</string>
-    <string name="title_verify_teacher_attendance">Verify Faculty Attendance</string>
-    <string name="title_faculty_attendance_viewer">Faculty Attendance Records</string>
+    <string name="title_manage_staff">Manage Staff</string>
+    <string name="title_teacher_attendance">Give Attendance</string>
+    <string name="title_verify_teacher_attendance">Verify Attendance</string>
+    <string name="title_faculty_attendance_viewer">Attendance Record</string>
     <string name="title_birthday_calendar">Birthday Calendar</string>
     <string name="title_settings">Settings</string>
 

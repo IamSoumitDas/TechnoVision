@@ -107,7 +107,7 @@ class AppUpdateTest {
     }
 
     @Test
-    fun testMainViewModel_receivesUpdateAndControlsDialog() = runTest {
+    fun testMainViewModel_forcesUpdateWhenAvailable_andAllowsOfflineWhenUnavailable() = runTest {
         val fakeUpdate = AppUpdateInfo(
             versionName = "26.11.27",
             changelog = "Bug fixes",
@@ -116,14 +116,21 @@ class AppUpdateTest {
             sizeBytes = 1024L
         )
 
+        val latestFlow = kotlinx.coroutines.flow.MutableStateFlow<AppUpdateInfo?>(null)
+        val statusFlow = kotlinx.coroutines.flow.MutableStateFlow<DownloadStatus>(DownloadStatus.Idle)
+
         val fakeRepo = object : AppUpdateRepository {
-            override val latestUpdateInfo: kotlinx.coroutines.flow.StateFlow<AppUpdateInfo?> =
-                kotlinx.coroutines.flow.MutableStateFlow(fakeUpdate)
-            override val downloadStatus: kotlinx.coroutines.flow.StateFlow<DownloadStatus> =
-                kotlinx.coroutines.flow.MutableStateFlow(DownloadStatus.Idle)
-            override suspend fun checkForUpdate(): Result<AppUpdateInfo?> = Result.success(fakeUpdate)
+            override val latestUpdateInfo: kotlinx.coroutines.flow.StateFlow<AppUpdateInfo?> = latestFlow
+            override val downloadStatus: kotlinx.coroutines.flow.StateFlow<DownloadStatus> = statusFlow
+            override suspend fun checkForUpdate(): Result<AppUpdateInfo?> {
+                latestFlow.value = fakeUpdate
+                return Result.success(fakeUpdate)
+            }
             override fun downloadApk(downloadUrl: String, apkName: String): Flow<DownloadStatus> =
                 flowOf(DownloadStatus.Progress(512L, 1024L, 0.5f))
+            override fun startDownload(updateInfo: AppUpdateInfo) {
+                statusFlow.value = DownloadStatus.Progress(512L, 1024L, 0.5f)
+            }
         }
 
         val fakeAuthRepo = object : com.soumit.technovision.data.repository.AuthRepository {
@@ -141,11 +148,10 @@ class AppUpdateTest {
             appUpdateRepository = fakeRepo
         )
 
-        // Wait for coroutine in init
         testScheduler.advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertTrue(state.showUpdateDialog)
+        assertTrue(state.isForceUpdateRequired)
         assertEquals(fakeUpdate, state.updateInfo)
 
         viewModel.startUpdateDownload()
@@ -153,8 +159,40 @@ class AppUpdateTest {
 
         val downloadingState = viewModel.uiState.value
         assertTrue(downloadingState.downloadStatus is DownloadStatus.Progress)
+    }
 
-        viewModel.dismissUpdateDialog()
-        assertFalse(viewModel.uiState.value.showUpdateDialog)
+    @Test
+    fun testMainViewModel_offlineCheckFailure_allowsAppUsage() = runTest {
+        val fakeRepo = object : AppUpdateRepository {
+            override val latestUpdateInfo: kotlinx.coroutines.flow.StateFlow<AppUpdateInfo?> =
+                kotlinx.coroutines.flow.MutableStateFlow(null)
+            override val downloadStatus: kotlinx.coroutines.flow.StateFlow<DownloadStatus> =
+                kotlinx.coroutines.flow.MutableStateFlow(DownloadStatus.Idle)
+            override suspend fun checkForUpdate(): Result<AppUpdateInfo?> =
+                Result.failure(java.io.IOException("Offline"))
+            override fun downloadApk(downloadUrl: String, apkName: String): Flow<DownloadStatus> =
+                flowOf(DownloadStatus.Idle)
+        }
+
+        val fakeAuthRepo = object : com.soumit.technovision.data.repository.AuthRepository {
+            override val currentUser: com.google.firebase.auth.FirebaseUser? = null
+            override fun authStateStream(): Flow<com.google.firebase.auth.FirebaseUser?> = flowOf(null)
+            override suspend fun getUserRole(userId: String): Result<String> = Result.success("owner")
+            override suspend fun getCurrentUserName(): Result<String> = Result.success("Admin")
+            override suspend fun signIn(email: String, password: String): Result<String> = Result.success("owner")
+            override suspend fun sendPasswordReset(email: String): Result<Unit> = Result.success(Unit)
+            override fun signOut() {}
+        }
+
+        val viewModel = MainViewModel(
+            authRepository = fakeAuthRepo,
+            appUpdateRepository = fakeRepo
+        )
+
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isForceUpdateRequired)
+        assertNull(state.updateInfo)
     }
 }

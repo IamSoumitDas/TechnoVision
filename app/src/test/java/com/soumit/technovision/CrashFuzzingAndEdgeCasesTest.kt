@@ -376,7 +376,7 @@ class CrashFuzzingAndEdgeCasesTest {
 
     @Test
     fun enrollStudentViewModel_validationStopsOnBlankRequiredFields() {
-        val vm = com.soumit.technovision.ui.screens.students.EnrollStudentViewModel(
+        val vm = com.soumit.technovision.ui.screens.students.AddStudentViewModel(
             studentRepository = TestStudentRepo(),
             auditLogRepository = TestAuditLogRepo()
         )
@@ -392,7 +392,7 @@ class CrashFuzzingAndEdgeCasesTest {
 
     @Test
     fun enrollStudentViewModel_validationRequiresAtLeast2BatchDays() {
-        val vm = com.soumit.technovision.ui.screens.students.EnrollStudentViewModel(
+        val vm = com.soumit.technovision.ui.screens.students.AddStudentViewModel(
             studentRepository = TestStudentRepo(),
             auditLogRepository = TestAuditLogRepo()
         )
@@ -419,7 +419,7 @@ class CrashFuzzingAndEdgeCasesTest {
 
     @Test
     fun enrollStudentViewModel_validationRejectsInvalidMonthlyInstallment() {
-        val vm = com.soumit.technovision.ui.screens.students.EnrollStudentViewModel(
+        val vm = com.soumit.technovision.ui.screens.students.AddStudentViewModel(
             studentRepository = TestStudentRepo(),
             auditLogRepository = TestAuditLogRepo()
         )
@@ -514,7 +514,7 @@ class CrashFuzzingAndEdgeCasesTest {
         kotlinx.coroutines.Dispatchers.setMain(testDispatcher)
         try {
             val s1 = StudentModel(id = "s1", fullName = "Student One", admissionDate = "15/01/2024", monthlyInstallment = 500L)
-            val vm = com.soumit.technovision.ui.screens.fees.FeeCollectionViewModel(
+            val vm = com.soumit.technovision.ui.screens.payments.PaymentsViewModel(
                 studentRepository = TestStudentRepo(mutableListOf(s1)),
                 feeRepository = TestFeeRepo(),
                 authRepository = TestAuthRepo(),
@@ -576,7 +576,7 @@ class CrashFuzzingAndEdgeCasesTest {
         kotlinx.coroutines.Dispatchers.setMain(testDispatcher)
         try {
             val repo = TestAttendanceRepo()
-            val vm = com.soumit.technovision.ui.screens.attendance.TeacherAttendanceViewModel(
+            val vm = com.soumit.technovision.ui.screens.attendance.GiveAttendanceViewModel(
                 attendanceRepository = repo,
                 authRepository = TestAuthRepo(),
                 staffRepository = TestStaffRepo(),

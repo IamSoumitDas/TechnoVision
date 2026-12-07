@@ -18,15 +18,15 @@ class SettingsTest {
     }
 
     @Test
-    fun portalRoleSections_includesSettingsBesideActivityLogsForAllRoles() {
+    fun portalRoleSections_includesSettingsBesideActivityHistoryForAllRoles() {
         listOf("owner", "faculty", "receptionist").forEach { role ->
             val sections = PortalRoleSections.getSectionsForRole(role)
             val systemSection = sections.firstOrNull { it.title == "System" }
             assertNotNull("System section missing for $role", systemSection)
             val titles = systemSection!!.actions.map { it.title }
-            val activityIndex = titles.indexOf("Activity Logs")
+            val activityIndex = titles.indexOf("Activity History")
             val settingsIndex = titles.indexOf("Settings")
-            assertEquals("Settings should appear right beside Activity Logs for $role", activityIndex + 1, settingsIndex)
+            assertEquals("Settings should appear right beside Activity History for $role", activityIndex + 1, settingsIndex)
         }
     }
 }

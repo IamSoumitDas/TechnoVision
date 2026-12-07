@@ -23,6 +23,7 @@ import com.soumit.technovision.R
 import com.soumit.technovision.data.model.PortalAction
 import com.soumit.technovision.data.model.PortalRoleSections
 import com.soumit.technovision.data.model.PortalSectionModel
+import com.soumit.technovision.ui.common.TechnoVisionLogo
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 
 @Composable
@@ -63,24 +64,11 @@ fun PortalDashboardContent(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (userName.isNotBlank() && userName != "User") {
-                                    val parts = userName.trim().split("\\s+".toRegex())
-                                    if (parts.size > 1) "${parts.first().take(1)}${parts.last().take(1)}".uppercase()
-                                    else parts.first().take(1).uppercase()
-                                } else "U",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        TechnoVisionLogo(
+                            modifier = Modifier.size(40.dp),
+                            badgeShape = CircleShape,
+                            contentDescription = stringResource(R.string.app_name)
+                        )
 
                         Column(verticalArrangement = Arrangement.Center) {
                             Text(

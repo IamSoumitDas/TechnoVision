@@ -39,11 +39,6 @@ class SettingsPreferences @Inject constructor(
     )
     val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
 
-    private val _autoCheckUpdates = MutableStateFlow(
-        prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true)
-    )
-    val autoCheckUpdates: StateFlow<Boolean> = _autoCheckUpdates.asStateFlow()
-
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit { putString(KEY_THEME_MODE, mode.name) }
         _themeMode.value = mode
@@ -54,15 +49,9 @@ class SettingsPreferences @Inject constructor(
         _dynamicColor.value = enabled
     }
 
-    fun setAutoCheckUpdates(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_AUTO_CHECK_UPDATES, enabled) }
-        _autoCheckUpdates.value = enabled
-    }
-
     companion object {
         private const val PREFS_NAME = "technovision_settings"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
-        private const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
     }
 }
