@@ -23,7 +23,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun CallLogCard(call: CallLogModel) {
+fun CallLogCard(
+    call: CallLogModel,
+    modifier: Modifier = Modifier
+) {
     val formattedTime = remember(call.timestamp) {
         val dt = Instant.ofEpochMilli(call.timestamp).atZone(ZoneId.systemDefault())
         dt.format(DateTimeFormatter.ofPattern("dd MMM, hh:mm a"))
@@ -36,7 +39,7 @@ fun CallLogCard(call: CallLogModel) {
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {

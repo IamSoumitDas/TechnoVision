@@ -1,8 +1,6 @@
 package com.soumit.technovision.ui.screens.students
 
 import android.content.Context
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,13 +23,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.firebase.Timestamp
 import com.soumit.technovision.data.model.FeePaymentModel
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.safeDialPhone
+import com.soumit.technovision.ui.common.safeOpenWhatsApp
+import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
-import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -53,14 +56,7 @@ fun StudentViewerScreen(
         onNavigateToEdit = { uiState.student?.let { onNavigateToEdit(it.id) } },
         onNavigateToFeeCollection = { uiState.student?.let { onNavigateToFeeCollection(it.id) } },
         onDial = { phoneNumber ->
-            try {
-                val intent = Intent(Intent.ACTION_DIAL).apply {
-                    data = "tel:$phoneNumber".toUri()
-                }
-                context.startActivity(intent)
-            } catch (e: Exception) {
-                Toast.makeText(context, "Cannot open dialer: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-            }
+            safeDialPhone(context, phoneNumber)
         },
         onWhatsApp = { phoneNumber, studentName ->
             openWhatsAppChat(context, phoneNumber, studentName)
@@ -69,21 +65,11 @@ fun StudentViewerScreen(
 }
 
 private fun openWhatsAppChat(context: Context, phone: String, studentName: String) {
-    if (phone.isBlank()) {
-        Toast.makeText(context, "No phone number available", Toast.LENGTH_SHORT).show()
-        return
-    }
-    try {
-        val cleanPhone = phone.replace("[^0-9]".toRegex(), "")
-        val formattedPhone = if (cleanPhone.length == 10) "91$cleanPhone" else cleanPhone
-        val message = "Hello, regarding student $studentName at Techno Vision:"
-        val encodedMessage = URLEncoder.encode(message, "UTF-8")
-        val uri = "https://api.whatsapp.com/send?phone=$formattedPhone&text=$encodedMessage".toUri()
-        val intent = Intent(Intent.ACTION_VIEW, uri)
-        context.startActivity(intent)
-    } catch (e: Exception) {
-        Toast.makeText(context, "Cannot open WhatsApp: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-    }
+    safeOpenWhatsApp(
+        context = context,
+        rawPhone = phone,
+        message = "Hello, regarding student $studentName at Techno Vision:"
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -102,6 +88,7 @@ fun StudentViewerContent(
     val totalPaid = uiState.totalPaid
     val calculatedMonthsDue = uiState.calculatedMonthsDue
     val weeklySchedule = uiState.weeklySchedule
+    val uiConfig = LocalDeviceUiConfig.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
@@ -133,7 +120,8 @@ fun StudentViewerContent(
                             onClick = onNavigateToEdit,
                             shape = FloatingActionButtonDefaults.smallShape,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.tvFocusHighlight(shape = FloatingActionButtonDefaults.smallShape)
                         ) {
                             Icon(Icons.Default.Edit, contentDescription = "Edit Student")
                         }
@@ -144,7 +132,8 @@ fun StudentViewerContent(
                             onClick = { onWhatsApp(student.phone, student.fullName) },
                             shape = FloatingActionButtonDefaults.smallShape,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.tvFocusHighlight(shape = FloatingActionButtonDefaults.smallShape)
                         ) {
                             Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "WhatsApp")
                         }
@@ -155,7 +144,8 @@ fun StudentViewerContent(
                             onClick = { onDial(student.altPhone) },
                             shape = FloatingActionButtonDefaults.smallShape,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.tvFocusHighlight(shape = FloatingActionButtonDefaults.smallShape)
                         ) {
                             Icon(Icons.Default.PhoneAndroid, contentDescription = "Call Alt Phone")
                         }
@@ -166,7 +156,8 @@ fun StudentViewerContent(
                             onClick = { onDial(student.phone) },
                             shape = FloatingActionButtonDefaults.shape,
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.tvFocusHighlight(shape = FloatingActionButtonDefaults.shape)
                         ) {
                             Icon(
                                 Icons.Default.Call,
@@ -209,15 +200,7 @@ fun StudentViewerContent(
                 .joinToString("")
                 .uppercase()
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Section 1: Hero Identity Card
+            val identityCard: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -308,8 +291,9 @@ fun StudentViewerContent(
                         }
                     }
                 }
+            }
 
-                // Section 2: Payment Status Card
+            val paymentStatusCard: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -434,7 +418,9 @@ fun StudentViewerContent(
                             Spacer(modifier = Modifier.height(4.dp))
                             Button(
                                 onClick = onNavigateToFeeCollection,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .tvFocusHighlight(),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                             ) {
                                 Icon(Icons.Default.Payment, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -444,11 +430,9 @@ fun StudentViewerContent(
                         }
                     }
                 }
+            }
 
-                // Section 3: Payment History Card
-                StudentPaymentHistoryCard(payments = uiState.paymentHistory)
-
-                // Section 3: Personal & Family Information Card
+            val personalFamilyCard: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -497,8 +481,9 @@ fun StudentViewerContent(
                         }
                     }
                 }
+            }
 
-                // Section 4: Academic & School Details Card
+            val academicDetailsCard: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -533,8 +518,9 @@ fun StudentViewerContent(
                         }
                     }
                 }
+            }
 
-                // Section 5: Weekly Batch Schedule Card
+            val scheduleCard: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -572,8 +558,58 @@ fun StudentViewerContent(
                         }
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(72.dp))
+            if (uiConfig.isExpanded) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(0.5f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        identityCard()
+                        personalFamilyCard()
+                        academicDetailsCard()
+                        scheduleCard()
+                        Spacer(modifier = Modifier.height(72.dp))
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(0.5f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        paymentStatusCard()
+                        StudentPaymentHistoryCard(payments = uiState.paymentHistory)
+                        Spacer(modifier = Modifier.height(72.dp))
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(rememberScrollState())
+                        .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    identityCard()
+                    paymentStatusCard()
+                    StudentPaymentHistoryCard(payments = uiState.paymentHistory)
+                    personalFamilyCard()
+                    academicDetailsCard()
+                    scheduleCard()
+                    Spacer(modifier = Modifier.height(72.dp))
+                }
             }
         }
     }
@@ -741,6 +777,8 @@ private fun StudentPaymentHistoryCard(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
+@TabletAndTvLightPreviews
+@TabletAndTvDarkPreviews
 @Composable
 fun StudentViewerScreenPreview() {
     val sample = com.soumit.technovision.ui.common.PreviewData.sampleStudent

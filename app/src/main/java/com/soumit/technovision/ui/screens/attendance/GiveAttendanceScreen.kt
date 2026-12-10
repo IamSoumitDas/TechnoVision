@@ -7,13 +7,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +28,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.soumit.technovision.data.model.TeacherAttendanceRequestModel
+import com.soumit.technovision.ui.common.AdaptiveTwoPaneLayout
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.text.SimpleDateFormat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,21 +84,151 @@ fun GiveAttendanceContent(
         "7:00 PM - 9:00 PM"
     )
 
-    var timeSlotExpanded by remember { mutableStateOf(false) }
+    var timeSlotExpanded by rememberSaveable { mutableStateOf(false) }
 
     val todayDateStr = remember {
         SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
     }
 
     val calendarInstance = remember { Calendar.getInstance() }
-    var displayedYear by remember { mutableIntStateOf(calendarInstance.get(Calendar.YEAR)) }
-    var displayedMonth by remember { mutableIntStateOf(calendarInstance.get(Calendar.MONTH)) }
+    var displayedYear by rememberSaveable { mutableIntStateOf(calendarInstance.get(Calendar.YEAR)) }
+    var displayedMonth by rememberSaveable { mutableIntStateOf(calendarInstance.get(Calendar.MONTH)) }
 
     val requestsForSelectedDate = remember(uiState.requests, uiState.selectedDateStr) {
         uiState.requests.filter { it.date == uiState.selectedDateStr }
     }
 
+    val uiConfig = LocalDeviceUiConfig.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
+    val submitRequestCard: @Composable () -> Unit = {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Selected Request Date",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                        Text(
+                            text = uiState.selectedDateStr,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Surface(
+                        color = if (uiState.selectedDateStr == todayDateStr) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Text(
+                            text = if (uiState.selectedDateStr == todayDateStr) "Same-Day Active" else "Viewing Past Log",
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            color = if (uiState.selectedDateStr == todayDateStr) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Select Completed Batch Time Slot",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    fontWeight = FontWeight.Bold
+                )
+
+                ExposedDropdownMenuBox(
+                    expanded = timeSlotExpanded,
+                    onExpandedChange = { timeSlotExpanded = !timeSlotExpanded },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = uiState.selectedTimeSlot,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Batch Time Slot") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = timeSlotExpanded) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tvFocusHighlight()
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                    )
+                    ExposedDropdownMenu(
+                        expanded = timeSlotExpanded,
+                        onDismissRequest = { timeSlotExpanded = false }
+                    ) {
+                        timeSlots.forEach { slot ->
+                            DropdownMenuItem(
+                                text = { Text(slot) },
+                                onClick = {
+                                    onTimeSlotSelected(slot)
+                                    timeSlotExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                if (uiState.isSubmitting) {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        LoadingIndicator()
+                    }
+                } else {
+                    Button(
+                        onClick = onSubmitRequest,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tvFocusHighlight()
+                    ) {
+                        if (!uiState.isOnline) {
+                            Icon(Icons.Default.CloudQueue, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                            Text("Submit Request (Offline)")
+                        } else {
+                            Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                            Text("Submit Attendance Request")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val calendarWidget: @Composable () -> Unit = {
+        MonthlyCalendarWidget(
+            displayedYear = displayedYear,
+            displayedMonth = displayedMonth,
+            selectedDateStr = uiState.selectedDateStr,
+            todayDateStr = todayDateStr,
+            allRequests = uiState.requests,
+            onPrevMonth = {
+                val newMonth = if (displayedMonth == 0) 11 else displayedMonth - 1
+                val newYear = if (displayedMonth == 0) displayedYear - 1 else displayedYear
+                displayedMonth = newMonth
+                displayedYear = newYear
+                val cal = Calendar.getInstance().apply { set(newYear, newMonth, 1) }
+                onDateSelected(SimpleDateFormat("dd-MM-yyyy", Locale.US).format(cal.time))
+            },
+            onNextMonth = {
+                val newMonth = if (displayedMonth == 11) 0 else displayedMonth + 1
+                val newYear = if (displayedMonth == 11) displayedYear + 1 else displayedYear
+                displayedMonth = newMonth
+                displayedYear = newYear
+                val cal = Calendar.getInstance().apply { set(newYear, newMonth, 1) }
+                onDateSelected(SimpleDateFormat("dd-MM-yyyy", Locale.US).format(cal.time))
+            },
+            onDateSelected = onDateSelected
+        )
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -111,189 +249,148 @@ fun GiveAttendanceContent(
             )
         }
     ) { padding ->
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp)
         ) {
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+            if (uiConfig.isExpanded) {
+                AdaptiveTwoPaneLayout(
+                    primaryWeight = 0.48f,
+                    secondaryWeight = 0.52f,
+                    primaryPane = {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Column {
+                            submitRequestCard()
+                            calendarWidget()
+                        }
+                    },
+                    secondaryPane = {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            item {
                                 Text(
-                                    text = "Selected Request Date",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.outline
-                                )
-                                Text(
-                                    text = uiState.selectedDateStr,
+                                    text = "Requests for ${uiState.selectedDateStr} (${requestsForSelectedDate.size})",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
-                            Surface(
-                                color = if (uiState.selectedDateStr == todayDateStr) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
-                                shape = MaterialTheme.shapes.small
-                            ) {
-                                Text(
-                                    text = if (uiState.selectedDateStr == todayDateStr) "Same-Day Active" else "Viewing Past Log",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    color = if (uiState.selectedDateStr == todayDateStr) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "Select Completed Batch Time Slot",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        ExposedDropdownMenuBox(
-                            expanded = timeSlotExpanded,
-                            onExpandedChange = { timeSlotExpanded = !timeSlotExpanded },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            OutlinedTextField(
-                                value = uiState.selectedTimeSlot,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Batch Time Slot") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = timeSlotExpanded) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                            )
-                            ExposedDropdownMenu(
-                                expanded = timeSlotExpanded,
-                                onDismissRequest = { timeSlotExpanded = false }
-                            ) {
-                                timeSlots.forEach { slot ->
-                                    DropdownMenuItem(
-                                        text = { Text(slot) },
-                                        onClick = {
-                                            onTimeSlotSelected(slot)
-                                            timeSlotExpanded = false
+                            if (uiState.isLoading) {
+                                item {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(140.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        LoadingIndicator()
+                                    }
+                                }
+                            } else if (requestsForSelectedDate.isEmpty()) {
+                                item {
+                                    Card(
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(24.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "No attendance requests for this date",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.outline
+                                            )
                                         }
+                                    }
+                                }
+                            } else {
+                                items(
+                                    items = requestsForSelectedDate,
+                                    key = { it.id },
+                                    contentType = { "teacher_request" }
+                                ) { req ->
+                                    TeacherRequestCard(
+                                        request = req,
+                                        modifier = Modifier
+                                            .animateItem()
+                                            .tvFocusHighlight()
                                     )
                                 }
                             }
                         }
+                    }
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    item { submitRequestCard() }
+                    item { calendarWidget() }
+                    item {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Requests for ${uiState.selectedDateStr} (${requestsForSelectedDate.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
 
-                        if (uiState.isSubmitting) {
-                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (uiState.isLoading) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(100.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 LoadingIndicator()
                             }
-                        } else {
-                            Button(
-                                onClick = onSubmitRequest,
+                        }
+                    } else if (requestsForSelectedDate.isEmpty()) {
+                        item {
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                if (!uiState.isOnline) {
-                                    Icon(Icons.Default.CloudQueue, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                                    Text("Submit Request (Offline)")
-                                } else {
-                                    Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                                    Text("Submit Attendance Request")
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "No attendance requests for this date",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.outline
+                                    )
                                 }
                             }
                         }
-                    }
-                }
-            }
-
-            item {
-                MonthlyCalendarWidget(
-                    displayedYear = displayedYear,
-                    displayedMonth = displayedMonth,
-                    selectedDateStr = uiState.selectedDateStr,
-                    todayDateStr = todayDateStr,
-                    allRequests = uiState.requests,
-                    onPrevMonth = {
-                        val newMonth = if (displayedMonth == 0) 11 else displayedMonth - 1
-                        val newYear = if (displayedMonth == 0) displayedYear - 1 else displayedYear
-                        displayedMonth = newMonth
-                        displayedYear = newYear
-                        val cal = Calendar.getInstance().apply { set(newYear, newMonth, 1) }
-                        onDateSelected(SimpleDateFormat("dd-MM-yyyy", Locale.US).format(cal.time))
-                    },
-                    onNextMonth = {
-                        val newMonth = if (displayedMonth == 11) 0 else displayedMonth + 1
-                        val newYear = if (displayedMonth == 11) displayedYear + 1 else displayedYear
-                        displayedMonth = newMonth
-                        displayedYear = newYear
-                        val cal = Calendar.getInstance().apply { set(newYear, newMonth, 1) }
-                        onDateSelected(SimpleDateFormat("dd-MM-yyyy", Locale.US).format(cal.time))
-                    },
-                    onDateSelected = onDateSelected
-                )
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Requests for ${uiState.selectedDateStr} (${requestsForSelectedDate.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            if (uiState.isLoading) {
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(100.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LoadingIndicator()
-                    }
-                }
-            } else if (requestsForSelectedDate.isEmpty()) {
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "No attendance requests for this date",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.outline
+                    } else {
+                        items(
+                            items = requestsForSelectedDate,
+                            key = { it.id },
+                            contentType = { "teacher_request" }
+                        ) { req ->
+                            TeacherRequestCard(
+                                request = req,
+                                modifier = Modifier
+                                    .animateItem()
+                                    .tvFocusHighlight()
                             )
                         }
                     }
-                }
-            } else {
-                items(
-                    items = requestsForSelectedDate,
-                    key = { it.id },
-                    contentType = { "teacher_request" }
-                ) { req ->
-                    TeacherRequestCard(
-                        request = req,
-                        modifier = Modifier.animateItem()
-                    )
                 }
             }
         }
@@ -395,6 +492,7 @@ fun MonthlyCalendarWidget(
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
+                                        .tvFocusHighlight(shape = CircleShape)
                                         .clip(CircleShape)
                                         .background(
                                             when {
@@ -550,6 +648,7 @@ fun TeacherRequestCard(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
+@TabletAndTvLightPreviews
 @Composable
 fun GiveAttendanceScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -570,6 +669,7 @@ fun GiveAttendanceScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@TabletAndTvDarkPreviews
 @Composable
 fun GiveAttendanceScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

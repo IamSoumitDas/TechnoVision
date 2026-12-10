@@ -2,9 +2,14 @@ package com.soumit.technovision.ui.screens.payments
 
 import android.content.res.Configuration
 import android.widget.Toast
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
@@ -21,6 +26,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.FeePaymentModel
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
+import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.text.SimpleDateFormat
 import java.util.*
@@ -194,7 +205,7 @@ fun PaymentHistoryContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (!uiState.isOnline) {
@@ -283,7 +294,9 @@ fun PaymentHistoryContent(
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = onSearchQueryChange,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tvTextFieldKeyHandling(moveFocusNextOnEnter = false),
                 placeholder = { Text("Search by student, staff, remarks...") },
                 leadingIcon = {
                     Icon(Icons.Default.Search, contentDescription = "Search")
@@ -301,7 +314,9 @@ fun PaymentHistoryContent(
 
             // Method Filter Chips Row
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -309,7 +324,8 @@ fun PaymentHistoryContent(
                     FilterChip(
                         selected = uiState.selectedMethodFilter == method,
                         onClick = { onMethodFilterChange(method) },
-                        label = { Text(method, style = MaterialTheme.typography.labelSmall) }
+                        label = { Text(method, style = MaterialTheme.typography.labelSmall) },
+                        modifier = Modifier.tvFocusHighlight()
                     )
                 }
             }
@@ -354,14 +370,23 @@ fun PaymentHistoryContent(
                     }
                 }
             } else {
-                LazyColumn(
+                val uiConfig = LocalDeviceUiConfig.current
+                val gridState = rememberLazyGridState()
+                LazyVerticalGrid(
+                    columns = if (uiConfig.isMediumOrWider) {
+                        GridCells.Adaptive(uiConfig.gridMinCellWidth)
+                    } else {
+                        GridCells.Fixed(1)
+                    },
+                    state = gridState,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     groupedHistory.forEach { (dateStr, dailyPayments) ->
                         val dayTotal = dailyPayments.sumOf { it.amountPaid }
 
-                        item {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -425,7 +450,9 @@ fun PaymentHistoryContent(
                                 studentSubtitle = resolvedSubtitle,
                                 canDelete = isOwner && uiState.isOnline,
                                 onDeleteClick = { onSetPaymentToDelete(updatedPayment) },
-                                modifier = Modifier.animateItem()
+                                modifier = Modifier
+                                    .animateItem()
+                                    .tvFocusHighlight()
                             )
                         }
                     }
@@ -436,6 +463,7 @@ fun PaymentHistoryContent(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
+@TabletAndTvLightPreviews
 @Composable
 fun PaymentHistoryScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -456,6 +484,7 @@ fun PaymentHistoryScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@TabletAndTvDarkPreviews
 @Composable
 fun PaymentHistoryScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

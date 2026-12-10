@@ -8,10 +8,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.soumit.technovision.data.model.EnquiryModel
+import com.soumit.technovision.ui.common.tvFocusHighlight
+import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -33,14 +36,14 @@ fun AddEditEnquiryBottomSheet(
         notes: String
     ) -> Unit
 ) {
-    var name by remember { mutableStateOf(editingEnquiry?.name ?: "") }
-    var phone by remember { mutableStateOf(editingEnquiry?.phone ?: "") }
-    var course by remember { mutableStateOf(editingEnquiry?.courseOrClass ?: "") }
-    var status by remember { mutableStateOf(editingEnquiry?.status ?: "New") }
-    var source by remember { mutableStateOf(editingEnquiry?.leadSource ?: "Walk-in") }
-    var followUpDate by remember { mutableStateOf(editingEnquiry?.nextFollowUpDate ?: "") }
-    var notes by remember { mutableStateOf(editingEnquiry?.notes ?: "") }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var name by rememberSaveable(editingEnquiry?.id) { mutableStateOf(editingEnquiry?.name ?: "") }
+    var phone by rememberSaveable(editingEnquiry?.id) { mutableStateOf(editingEnquiry?.phone ?: "") }
+    var course by rememberSaveable(editingEnquiry?.id) { mutableStateOf(editingEnquiry?.courseOrClass ?: "") }
+    var status by rememberSaveable(editingEnquiry?.id) { mutableStateOf(editingEnquiry?.status ?: "New") }
+    var source by rememberSaveable(editingEnquiry?.id) { mutableStateOf(editingEnquiry?.leadSource ?: "Walk-in") }
+    var followUpDate by rememberSaveable(editingEnquiry?.id) { mutableStateOf(editingEnquiry?.nextFollowUpDate ?: "") }
+    var notes by rememberSaveable(editingEnquiry?.id) { mutableStateOf(editingEnquiry?.notes ?: "") }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
 
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = System.currentTimeMillis()
@@ -71,7 +74,9 @@ fun AddEditEnquiryBottomSheet(
                 label = { Text("Student Name") },
                 placeholder = { Text("Optional if unknown") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tvTextFieldKeyHandling()
             )
 
             // Phone
@@ -86,7 +91,9 @@ fun AddEditEnquiryBottomSheet(
                     label = { Text("Mobile Number *") },
                     placeholder = { Text("10-digit number") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tvTextFieldKeyHandling()
                 )
                 if (duplicateWarning != null) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -106,7 +113,9 @@ fun AddEditEnquiryBottomSheet(
                     label = { Text("Class") },
                     placeholder = { Text("e.g. Class 10") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tvTextFieldKeyHandling()
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
@@ -220,7 +229,9 @@ fun AddEditEnquiryBottomSheet(
                         }
                     },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tvTextFieldKeyHandling()
                 )
             }
 
@@ -231,7 +242,9 @@ fun AddEditEnquiryBottomSheet(
                 label = { Text("Remarks") },
                 placeholder = { Text("Any details, timings, or remarks...") },
                 minLines = 3,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
             )
 
             // Save Button
@@ -243,6 +256,7 @@ fun AddEditEnquiryBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
+                    .tvFocusHighlight()
             ) {
                 Text(if (editingEnquiry == null) "Save Enquiry" else "Update Enquiry")
             }

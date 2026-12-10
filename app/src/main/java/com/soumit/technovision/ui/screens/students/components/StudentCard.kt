@@ -1,6 +1,7 @@
 package com.soumit.technovision.ui.screens.students.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
@@ -13,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.remember
 import com.soumit.technovision.R
 import com.soumit.technovision.data.model.StudentModel
+import com.soumit.technovision.ui.common.tvFocusHighlight
 
 @Composable
 fun StudentCard(
@@ -33,7 +35,9 @@ fun StudentCard(
 
     Card(
         onClick = onCardClicked,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .tvFocusHighlight(shape = MaterialTheme.shapes.medium),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
@@ -101,7 +105,12 @@ fun StudentCard(
                 }
 
                 if (userRole.equals("owner", ignoreCase = true) || userRole.equals("admin", ignoreCase = true) || userRole.equals("receptionist", ignoreCase = true)) {
-                    IconButton(onClick = onEditSelected, modifier = Modifier.size(32.dp)) {
+                    IconButton(
+                        onClick = onEditSelected,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .tvFocusHighlight(shape = CircleShape)
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Edit,
                             contentDescription = stringResource(R.string.common_edit),

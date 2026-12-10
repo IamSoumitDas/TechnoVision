@@ -11,6 +11,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -24,7 +26,12 @@ import com.soumit.technovision.R
 import com.soumit.technovision.data.model.PortalAction
 import com.soumit.technovision.data.model.PortalRoleSections
 import com.soumit.technovision.data.model.PortalSectionModel
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.TechnoVisionLogo
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 
 @Composable
@@ -64,6 +71,14 @@ fun PortalDashboardContent(
     }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
+    val uiConfig = LocalDeviceUiConfig.current
+    val firstActionFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(uiConfig.isTv, sections.size) {
+        if (uiConfig.isTv && sections.any { it.actions.isNotEmpty() }) {
+            runCatching { firstActionFocusRequester.requestFocus() }
+        }
+    }
+
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -72,7 +87,9 @@ fun PortalDashboardContent(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = if (uiConfig.isTv) 32.dp else 0.dp)
                     ) {
                         TechnoVisionLogo(
                             modifier = Modifier.size(40.dp),
@@ -113,18 +130,26 @@ fun PortalDashboardContent(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (uiConfig.isMediumOrWider) 20.dp else 16.dp)
         ) {
-            sections.forEach { section ->
-                PortalDashboardSection(section = section)
+            sections.forEachIndexed { sectionIndex, section ->
+                PortalDashboardSection(
+                    section = section,
+                    columns = uiConfig.dashboardColumns,
+                    firstCardFocusRequester = if (sectionIndex == 0) firstActionFocusRequester else null
+                )
             }
         }
     }
 }
 
 @Composable
-fun PortalDashboardSection(section: PortalSectionModel) {
+fun PortalDashboardSection(
+    section: PortalSectionModel,
+    columns: Int = LocalDeviceUiConfig.current.dashboardColumns,
+    firstCardFocusRequester: FocusRequester? = null
+) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = section.title,
@@ -138,17 +163,26 @@ fun PortalDashboardSection(section: PortalSectionModel) {
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        section.actions.chunked(2).forEach { rowActions ->
+        val safeColumns = columns.coerceAtLeast(1)
+        section.actions.chunked(safeColumns).forEachIndexed { rowIndex, rowActions ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                for (action in rowActions) {
+                rowActions.forEachIndexed { colIndex, action ->
+                    val cardModifier = if (firstCardFocusRequester != null && rowIndex == 0 && colIndex == 0) {
+                        Modifier.focusRequester(firstCardFocusRequester)
+                    } else {
+                        Modifier
+                    }
                     Box(modifier = Modifier.weight(1f)) {
-                        PortalActionCard(action = action)
+                        PortalActionCard(
+                            action = action,
+                            modifier = cardModifier
+                        )
                     }
                 }
-                if (rowActions.size == 1) {
+                repeat(safeColumns - rowActions.size) {
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
@@ -158,12 +192,19 @@ fun PortalDashboardSection(section: PortalSectionModel) {
 }
 
 @Composable
-fun PortalActionCard(action: PortalAction) {
+fun PortalActionCard(
+    action: PortalAction,
+    modifier: Modifier = Modifier
+) {
+    val uiConfig = LocalDeviceUiConfig.current
+    val cardHeight = if (uiConfig.isExpanded) 124.dp else 104.dp
+
     Card(
         onClick = action.onClick,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(104.dp),
+            .height(cardHeight)
+            .tvFocusHighlight(shape = MaterialTheme.shapes.large),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -199,11 +240,25 @@ fun PortalActionCard(action: PortalAction) {
                 textAlign = TextAlign.Center,
                 maxLines = 2
             )
+
+            if (uiConfig.isExpanded && action.subtitle.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = action.subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
 
 @Preview(name = "Interactive Role Switcher Preview", showBackground = true)
+@TabletAndTvLightPreviews
+@TabletAndTvDarkPreviews
 @Composable
 fun PortalDashboardInteractivePreview() {
     TechnoVisionTheme {

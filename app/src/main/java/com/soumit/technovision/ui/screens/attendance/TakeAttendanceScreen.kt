@@ -4,8 +4,11 @@ import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -18,19 +21,27 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WifiOff
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.OfflineWarningBanner
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
+import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.StudentModel
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.AttendanceUtils
 
@@ -81,7 +92,9 @@ fun TakeAttendanceContent(
     onSaveAttendance: () -> Unit
 ) {
     val context = LocalContext.current
-    var timeSlotExpanded by remember { mutableStateOf(false) }
+    var timeSlotExpanded by rememberSaveable { mutableStateOf(false) }
+    val uiConfig = LocalDeviceUiConfig.current
+    val gridState = rememberLazyGridState()
 
     val autoTimeSlot = remember { AttendanceUtils.getAutomaticTimeSlot() }
     val totalActiveStudents = uiState.displayedStudents.size
@@ -127,75 +140,84 @@ fun TakeAttendanceContent(
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = if (uiConfig.isExpanded) 860.dp else Dp.Unspecified)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = if (uiConfig.isTv) 48.dp else 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "Present: ${uiState.presentCount}  |  Absent: ${uiState.absentCount}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-
-                        Text(
-                            text = uiState.currentDate,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                    }
-
-                    if (uiState.isAttendanceLocked) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = MaterialTheme.shapes.small,
-                            modifier = Modifier.fillMaxWidth()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
+                            Text(
+                                text = "Present: ${uiState.presentCount}  |  Absent: ${uiState.absentCount}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+
+                            Text(
+                                text = uiState.currentDate,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+
+                        if (uiState.isAttendanceLocked) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.outline,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "Attendance already recorded for this slot",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.outline
+                                    )
+                                }
+                            }
+                        } else if (uiState.isSaving) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                LoadingIndicator()
+                            }
+                        } else {
+                            Button(
+                                onClick = onSaveAttendance,
+                                enabled = uiState.isOnline,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    .tvFocusHighlight()
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Lock,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.outline,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "Attendance already recorded for this slot",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline
-                                )
-                            }
-                        }
-                    } else if (uiState.isSaving) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            LoadingIndicator()
-                        }
-                    } else {
-                        Button(
-                            onClick = onSaveAttendance,
-                            enabled = uiState.isOnline,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            if (!uiState.isOnline) {
-                                Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                                Text("Connect to Internet")
-                            } else {
-                                Text("Submit Attendance")
+                                if (!uiState.isOnline) {
+                                    Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                                    Text("Connect to Internet")
+                                } else {
+                                    Text("Submit Attendance")
+                                }
                             }
                         }
                     }
@@ -207,7 +229,7 @@ fun TakeAttendanceContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp)
         ) {
             if (!uiState.isOnline) {
                 OfflineWarningBanner(
@@ -239,6 +261,7 @@ fun TakeAttendanceContent(
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = timeSlotExpanded) },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .tvFocusHighlight()
                         .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                 )
                 ExposedDropdownMenu(
@@ -356,7 +379,8 @@ fun TakeAttendanceContent(
 
                 if (totalActiveStudents > 0 && !uiState.isAttendanceLocked) {
                     TextButton(
-                        onClick = { onSetAllAttendance(!allActivePresent) }
+                        onClick = { onSetAllAttendance(!allActivePresent) },
+                        modifier = Modifier.tvFocusHighlight(shape = MaterialTheme.shapes.small)
                     ) {
                         Text(if (allActivePresent) "Unmark All" else "Mark All Present")
                     }
@@ -372,13 +396,20 @@ fun TakeAttendanceContent(
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(4.dp))
                 }
-                LazyColumn(
+                LazyVerticalGrid(
+                    columns = if (uiConfig.isMediumOrWider) {
+                        GridCells.Adaptive(uiConfig.gridMinCellWidth)
+                    } else {
+                        GridCells.Fixed(1)
+                    },
+                    state = gridState,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     // Scheduled Students Section
                     if (uiState.scheduledStudents.isNotEmpty()) {
-                        item {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(
                                 text = "Scheduled for this Slot (${uiState.scheduledStudents.size})",
                                 style = MaterialTheme.typography.labelMedium,
@@ -400,11 +431,13 @@ fun TakeAttendanceContent(
                                 isOutOfSchedule = false,
                                 isReadOnly = uiState.isAttendanceLocked,
                                 onToggle = onToggle,
-                                modifier = Modifier.animateItem()
+                                modifier = Modifier
+                                    .animateItem()
+                                    .tvFocusHighlight()
                             )
                         }
                     } else {
-                        item {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                                 shape = MaterialTheme.shapes.medium,
@@ -436,7 +469,7 @@ fun TakeAttendanceContent(
 
                     // Out of schedule students
                     if (uiState.additionalStudents.isNotEmpty()) {
-                        item {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(
                                 text = "Attending Out of Schedule (${uiState.additionalStudents.size})",
                                 style = MaterialTheme.typography.labelMedium,
@@ -470,21 +503,24 @@ fun TakeAttendanceContent(
                                 isReadOnly = uiState.isAttendanceLocked,
                                 onToggle = onToggle,
                                 onRemove = onRemove,
-                                modifier = Modifier.animateItem()
+                                modifier = Modifier
+                                    .animateItem()
+                                    .tvFocusHighlight()
                             )
                         }
                     }
 
                     // Add Student Out of Schedule Button / Search Form
                     if (!uiState.isAttendanceLocked) {
-                        item {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             Spacer(modifier = Modifier.height(6.dp))
                             if (!uiState.isSearchExpanded) {
                                 OutlinedButton(
                                     onClick = { onSetSearchExpanded(true) },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 4.dp),
+                                        .padding(vertical = 4.dp)
+                                        .tvFocusHighlight(),
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -554,7 +590,9 @@ fun TakeAttendanceContent(
                                                 }
                                             },
                                             singleLine = true,
-                                            modifier = Modifier.fillMaxWidth()
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
                                         )
 
                                         if (searchCandidates.isEmpty()) {
@@ -603,7 +641,7 @@ fun TakeAttendanceContent(
                         }
                     }
 
-                    item {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         Spacer(modifier = Modifier.height(16.dp))
                     }
                 }
@@ -624,7 +662,9 @@ fun SearchStudentResultItem(
         onClick = { onAddStudent(true) },
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .tvFocusHighlight(shape = RoundedCornerShape(8.dp)),
         tonalElevation = 1.dp
     ) {
         Row(
@@ -773,6 +813,7 @@ fun AttendanceStudentCard(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
+@TabletAndTvLightPreviews
 @Composable
 fun TakeAttendanceScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -799,6 +840,7 @@ fun TakeAttendanceScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@TabletAndTvDarkPreviews
 @Composable
 fun TakeAttendanceScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

@@ -2,16 +2,20 @@ package com.soumit.technovision.ui.screens.students
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,6 +25,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.soumit.technovision.R
 import com.soumit.technovision.data.model.StudentModel
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
+import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.screens.students.components.StudentCard
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 
@@ -123,7 +133,9 @@ fun AllStudentsContent(
     onNavigateToViewer: (String) -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    var sortMenuExpanded by remember { mutableStateOf(false) }
+    val uiConfig = LocalDeviceUiConfig.current
+    val gridState = rememberLazyGridState()
+    var sortMenuExpanded by rememberSaveable { mutableStateOf(false) }
     val classOptions = remember {
         listOf("All", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
     }
@@ -136,6 +148,16 @@ fun AllStudentsContent(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
+                    }
+                },
+                actions = {
+                    if (uiConfig.isTv) {
+                        IconButton(
+                            onClick = onRefresh,
+                            modifier = Modifier.tvFocusHighlight(shape = CircleShape)
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                        }
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -157,7 +179,7 @@ fun AllStudentsContent(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
@@ -173,7 +195,9 @@ fun AllStudentsContent(
                         }
                     },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
                 )
 
                 // Quick Filter Chips Bar
@@ -188,6 +212,7 @@ fun AllStudentsContent(
                     FilterChip(
                         selected = uiState.duesOnlyFilter,
                         onClick = { onDuesOnlyToggled(!uiState.duesOnlyFilter) },
+                        modifier = Modifier.tvFocusHighlight(),
                         label = { Text("⚠️ Dues Pending") },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
@@ -200,6 +225,7 @@ fun AllStudentsContent(
                         FilterChip(
                             selected = uiState.sortOption != StudentSortOption.NAME_ASC,
                             onClick = { sortMenuExpanded = true },
+                            modifier = Modifier.tvFocusHighlight(),
                             label = { Text("Sort: ${uiState.sortOption.displayName}") },
                             trailingIcon = {
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -227,6 +253,7 @@ fun AllStudentsContent(
                         FilterChip(
                             selected = isSelected,
                             onClick = { onClassFilterSelected(className) },
+                            modifier = Modifier.tvFocusHighlight(),
                             label = { Text(if (className == "All") "All Classes" else "Class $className") }
                         )
                     }
@@ -305,8 +332,15 @@ fun AllStudentsContent(
                         )
                     }
                 } else {
-                    LazyColumn(
+                    LazyVerticalGrid(
+                        columns = if (uiConfig.isMediumOrWider) {
+                            GridCells.Adaptive(uiConfig.gridMinCellWidth)
+                        } else {
+                            GridCells.Fixed(1)
+                        },
+                        state = gridState,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
                         items(uiState.filteredStudents, key = { it.id }, contentType = { "student_item" }) { student ->
@@ -328,6 +362,7 @@ fun AllStudentsContent(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
+@TabletAndTvLightPreviews
 @Composable
 fun AllStudentsScreenPreviewLight() {
     val previewState = AllStudentsUiState(
@@ -348,6 +383,7 @@ fun AllStudentsScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@TabletAndTvDarkPreviews
 @Composable
 fun AllStudentsScreenPreviewDark() {
     val previewState = AllStudentsUiState(

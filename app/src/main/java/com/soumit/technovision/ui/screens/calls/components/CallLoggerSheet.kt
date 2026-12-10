@@ -8,11 +8,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.soumit.technovision.data.model.CallLogModel
 import com.soumit.technovision.data.model.EnquiryModel
+import com.soumit.technovision.ui.common.tvFocusHighlight
+import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -34,19 +37,19 @@ fun CallLoggerBottomSheet(
         updatedClass: String?
     ) -> Unit
 ) {
-    var selectedLead by remember { mutableStateOf(targetLead) }
-    var callType by remember { mutableStateOf("Outgoing") }
-    var outcome by remember { mutableStateOf("Answered") }
-    var notes by remember { mutableStateOf("") }
-    var updatedStatus by remember { mutableStateOf(targetLead?.status) }
-    var nextFollowUpDate by remember { mutableStateOf(targetLead?.nextFollowUpDate ?: "") }
-    var showDatePicker by remember { mutableStateOf(false) }
-    var isLeadDropdownExpanded by remember { mutableStateOf(false) }
+    var selectedLead by remember(targetLead?.id) { mutableStateOf(targetLead) }
+    var callType by rememberSaveable { mutableStateOf("Outgoing") }
+    var outcome by rememberSaveable { mutableStateOf("Answered") }
+    var notes by rememberSaveable { mutableStateOf("") }
+    var updatedStatus by rememberSaveable(targetLead?.id) { mutableStateOf(targetLead?.status) }
+    var nextFollowUpDate by rememberSaveable(targetLead?.id) { mutableStateOf(targetLead?.nextFollowUpDate ?: "") }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var isLeadDropdownExpanded by rememberSaveable { mutableStateOf(false) }
 
-    var studentName by remember(selectedLead) {
+    var studentName by rememberSaveable(selectedLead?.id) {
         mutableStateOf(if (selectedLead?.isNamePending == true) "" else selectedLead?.name ?: "")
     }
-    var studentClass by remember(selectedLead) {
+    var studentClass by rememberSaveable(selectedLead?.id) {
         mutableStateOf(selectedLead?.courseOrClass ?: "")
     }
 
@@ -87,6 +90,7 @@ fun CallLoggerBottomSheet(
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isLeadDropdownExpanded) },
                         modifier = Modifier
+                            .tvFocusHighlight()
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                             .fillMaxWidth()
                     )
@@ -137,7 +141,9 @@ fun CallLoggerBottomSheet(
                         label = { Text("Student Name") },
                         placeholder = { Text("e.g. Rahul Sharma") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tvTextFieldKeyHandling()
                     )
 
                     Column {
@@ -147,7 +153,9 @@ fun CallLoggerBottomSheet(
                             label = { Text("Class") },
                             placeholder = { Text("e.g. Class 10") },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tvTextFieldKeyHandling()
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(
@@ -273,7 +281,9 @@ fun CallLoggerBottomSheet(
                             }
                         },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tvTextFieldKeyHandling()
                     )
                 }
             }
@@ -285,7 +295,9 @@ fun CallLoggerBottomSheet(
                 label = { Text("Remarks") },
                 placeholder = { Text("Notes on call, callback request, queries...") },
                 minLines = 3,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
             )
 
             // Submit Button
@@ -296,6 +308,7 @@ fun CallLoggerBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
+                    .tvFocusHighlight()
             ) {
                 Text("Save Call")
             }

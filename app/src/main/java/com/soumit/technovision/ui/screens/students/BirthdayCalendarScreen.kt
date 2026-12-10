@@ -1,14 +1,17 @@
 package com.soumit.technovision.ui.screens.students
 
 import android.content.Context
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -28,11 +31,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.soumit.technovision.ui.common.AdaptiveTwoPaneLayout
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.safeDialPhone
+import com.soumit.technovision.ui.common.safeOpenWhatsApp
+import com.soumit.technovision.ui.common.tvFocusHighlight
+import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
-import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -81,6 +91,8 @@ fun BirthdayCalendarContent(
     onWhatsAppWish: (String, String) -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val uiConfig = LocalDeviceUiConfig.current
+    val innerHorizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -105,18 +117,21 @@ fun BirthdayCalendarContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .adaptiveScreenPadding(compactHorizontal = 0.dp, compactVertical = 0.dp)
         ) {
             // 1. Search Bar & Class Filter Chips
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = innerHorizontal, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedTextField(
                     value = uiState.searchQuery,
                     onValueChange = onSearchQueryChange,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tvTextFieldKeyHandling(moveFocusNextOnEnter = false),
                     shape = MaterialTheme.shapes.medium,
                     placeholder = { Text("Search by name, class, school, phone...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
@@ -142,6 +157,7 @@ fun BirthdayCalendarContent(
                             FilterChip(
                                 selected = isSelected,
                                 onClick = { onClassFilterSelected(className) },
+                                modifier = Modifier.tvFocusHighlight(),
                                 label = { Text(if (className == "All") "All Classes" else "Class $className") },
                                 leadingIcon = if (isSelected) {
                                     { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
@@ -158,7 +174,8 @@ fun BirthdayCalendarContent(
                 nextCelebration = uiState.nextUpcomingCelebration,
                 onStudentClick = onStudentClick,
                 onCallStudent = onCallStudent,
-                onWhatsAppWish = onWhatsAppWish
+                onWhatsAppWish = onWhatsAppWish,
+                horizontalPadding = innerHorizontal
             )
 
             // 3. Primary Tab Row (only when Month View is enabled in Settings)
@@ -170,6 +187,7 @@ fun BirthdayCalendarContent(
                     Tab(
                         selected = uiState.selectedTab == 0,
                         onClick = { onTabSelected(0) },
+                        modifier = Modifier.tvFocusHighlight(),
                         text = {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -183,6 +201,7 @@ fun BirthdayCalendarContent(
                     Tab(
                         selected = uiState.selectedTab == 1,
                         onClick = { onTabSelected(1) },
+                        modifier = Modifier.tvFocusHighlight(),
                         text = {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -238,13 +257,14 @@ fun TodaysCelebrationsBanner(
     nextCelebration: StudentBirthdayItem?,
     onStudentClick: (String) -> Unit,
     onCallStudent: (String) -> Unit,
-    onWhatsAppWish: (String, String) -> Unit
+    onWhatsAppWish: (String, String) -> Unit,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp
 ) {
     if (todaysBirthdays.isNotEmpty()) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = horizontalPadding, vertical = 6.dp),
             shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
@@ -281,6 +301,7 @@ fun TodaysCelebrationsBanner(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .tvFocusHighlight()
                             .clickable { onStudentClick(item.student.id) },
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surface,
@@ -312,7 +333,9 @@ fun TodaysCelebrationsBanner(
                                 val phone = item.student.phone.ifBlank { item.student.altPhone }
                                 FilledTonalIconButton(
                                     onClick = { onWhatsAppWish(phone, item.student.fullName) },
-                                    modifier = Modifier.size(36.dp),
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .tvFocusHighlight(shape = CircleShape),
                                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -326,7 +349,9 @@ fun TodaysCelebrationsBanner(
                                 }
                                 FilledTonalIconButton(
                                     onClick = { onCallStudent(phone) },
-                                    modifier = Modifier.size(36.dp),
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .tvFocusHighlight(shape = CircleShape),
                                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -348,7 +373,7 @@ fun TodaysCelebrationsBanner(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = horizontalPadding, vertical = 4.dp),
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
@@ -388,117 +413,108 @@ fun MonthCalendarTabView(
     onCallStudent: (String) -> Unit,
     onWhatsAppWish: (String, String) -> Unit
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Month Grid Card
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val uiConfig = LocalDeviceUiConfig.current
+
+    val calendarGridCard: @Composable () -> Unit = {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Month Navigation Header
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = onPreviousMonth) {
-                            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous Month")
-                        }
+                    IconButton(onClick = onPreviousMonth) {
+                        Icon(Icons.Default.ChevronLeft, contentDescription = "Previous Month")
+                    }
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val monthTitle = uiState.currentYearMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US))
+                        Text(
+                            text = monthTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        TextButton(
+                            onClick = onJumpToToday,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                         ) {
-                            val monthTitle = uiState.currentYearMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US))
-                            Text(
-                                text = monthTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-
-                            TextButton(
-                                onClick = onJumpToToday,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                            ) {
-                                Text("Today", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-
-                        IconButton(onClick = onNextMonth) {
-                            Icon(Icons.Default.ChevronRight, contentDescription = "Next Month")
+                            Text("Today", style = MaterialTheme.typography.labelMedium)
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Days of week header
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceAround
-                    ) {
-                        listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat").forEach { dayLabel ->
-                            Text(
-                                text = dayLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                                modifier = Modifier.width(38.dp),
-                                textAlign = TextAlign.Center
-                            )
-                        }
+                    IconButton(onClick = onNextMonth) {
+                        Icon(Icons.Default.ChevronRight, contentDescription = "Next Month")
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                    // Calendar Day Grid
-                    val currentYm = uiState.currentYearMonth
-                    val daysInMonth = currentYm.lengthOfMonth()
-                    val firstDayOfWeek = currentYm.atDay(1).dayOfWeek
-                    val emptyDaysAtStart = firstDayOfWeek.value % 7
-                    val totalCells = emptyDaysAtStart + daysInMonth
-                    val rows = (totalCells + 6) / 7
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceAround
+                ) {
+                    listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat").forEach { dayLabel ->
+                        Text(
+                            text = dayLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            modifier = Modifier.width(38.dp),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
 
-                    val today = LocalDate.now()
+                Spacer(modifier = Modifier.height(6.dp))
 
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (r in 0 until rows) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceAround
-                            ) {
-                                for (c in 0 until 7) {
-                                    val cellIndex = r * 7 + c
-                                    val dayNum = cellIndex - emptyDaysAtStart + 1
-                                    if (dayNum in 1..daysInMonth) {
-                                        val date = currentYm.atDay(dayNum)
-                                        val isToday = date == today
-                                        val isSelected = date == uiState.selectedDate
-                                        val birthdaysOnDay = uiState.birthdaysByDayInCurrentMonth[dayNum] ?: emptyList()
-                                        val hasBirthday = birthdaysOnDay.isNotEmpty()
+                val currentYm = uiState.currentYearMonth
+                val daysInMonth = currentYm.lengthOfMonth()
+                val firstDayOfWeek = currentYm.atDay(1).dayOfWeek
+                val emptyDaysAtStart = firstDayOfWeek.value % 7
+                val totalCells = emptyDaysAtStart + daysInMonth
+                val rows = (totalCells + 6) / 7
+                val today = LocalDate.now()
 
-                                        CalendarDayCell(
-                                            dayNumber = dayNum,
-                                            isToday = isToday,
-                                            isSelected = isSelected,
-                                            hasBirthday = hasBirthday,
-                                            birthdayCount = birthdaysOnDay.size,
-                                            onClick = { onDateSelected(date) }
-                                        )
-                                    } else {
-                                        Spacer(modifier = Modifier.size(38.dp))
-                                    }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (r in 0 until rows) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceAround
+                        ) {
+                            for (c in 0 until 7) {
+                                val cellIndex = r * 7 + c
+                                val dayNum = cellIndex - emptyDaysAtStart + 1
+                                if (dayNum in 1..daysInMonth) {
+                                    val date = currentYm.atDay(dayNum)
+                                    val isToday = date == today
+                                    val isSelected = date == uiState.selectedDate
+                                    val birthdaysOnDay = uiState.birthdaysByDayInCurrentMonth[dayNum] ?: emptyList()
+                                    val hasBirthday = birthdaysOnDay.isNotEmpty()
+
+                                    CalendarDayCell(
+                                        dayNumber = dayNum,
+                                        isToday = isToday,
+                                        isSelected = isSelected,
+                                        hasBirthday = hasBirthday,
+                                        birthdayCount = birthdaysOnDay.size,
+                                        onClick = { onDateSelected(date) }
+                                    )
+                                } else {
+                                    Spacer(modifier = Modifier.size(38.dp))
                                 }
                             }
                         }
@@ -506,92 +522,168 @@ fun MonthCalendarTabView(
                 }
             }
         }
+    }
 
-        // Selected Day / Month Birthdays Header
-        item {
-            val selectedDate = uiState.selectedDate
-            val isCurrentMonthSelected = selectedDate != null &&
-                    selectedDate.year == uiState.currentYearMonth.year &&
-                    selectedDate.monthValue == uiState.currentYearMonth.monthValue
+    val selectedDate = uiState.selectedDate
+    val isCurrentMonthSelected = selectedDate != null &&
+            selectedDate.year == uiState.currentYearMonth.year &&
+            selectedDate.monthValue == uiState.currentYearMonth.monthValue
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (selectedDate != null && isCurrentMonthSelected) {
-                    val formattedSelected = selectedDate.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.US))
-                    Text(
-                        text = "Birthdays on $formattedSelected (${uiState.birthdaysOnSelectedDate.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                } else {
-                    val monthName = uiState.currentYearMonth.month.getDisplayName(TextStyle.FULL, Locale.US)
-                    Text(
-                        text = "Birthdays in $monthName (${uiState.birthdaysInCurrentMonth.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
+    val selectedHeader: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (selectedDate != null && isCurrentMonthSelected) {
+                val formattedSelected = selectedDate.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.US))
+                Text(
+                    text = "Birthdays on $formattedSelected (${uiState.birthdaysOnSelectedDate.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            } else {
+                val monthName = uiState.currentYearMonth.month.getDisplayName(TextStyle.FULL, Locale.US)
+                Text(
+                    text = "Birthdays in $monthName (${uiState.birthdaysInCurrentMonth.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
+    }
 
-        // Birthday items list
-        val displayItems = if (uiState.selectedDate != null &&
-            uiState.selectedDate.year == uiState.currentYearMonth.year &&
-            uiState.selectedDate.monthValue == uiState.currentYearMonth.monthValue
-        ) {
-            uiState.birthdaysOnSelectedDate
-        } else {
-            uiState.birthdaysInCurrentMonth
-        }
+    val displayItems = if (isCurrentMonthSelected) {
+        uiState.birthdaysOnSelectedDate
+    } else {
+        uiState.birthdaysInCurrentMonth
+    }
 
-        if (displayItems.isEmpty()) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    if (uiConfig.isExpanded) {
+        AdaptiveTwoPaneLayout(
+            modifier = Modifier.padding(top = 12.dp),
+            primaryWeight = 0.45f,
+            secondaryWeight = 0.55f,
+            primaryPane = {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    calendarGridCard()
+                }
+            },
+            secondaryPane = {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.EventBusy,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.outline,
-                            modifier = Modifier.size(32.dp)
-                        )
-                        Text(
-                            text = if (uiState.selectedDate != null) "No birthdays on this day" else "No birthdays this month",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (uiState.selectedDate != null) {
-                            TextButton(onClick = { onDateSelected(uiState.selectedDate) }) {
-                                Text("View all in this month")
+                    item { selectedHeader() }
+                    if (displayItems.isEmpty()) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.medium,
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.EventBusy,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.outline,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                    Text(
+                                        text = if (uiState.selectedDate != null) "No birthdays on this day" else "No birthdays this month",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (uiState.selectedDate != null) {
+                                        TextButton(onClick = { onDateSelected(uiState.selectedDate) }) {
+                                            Text("View all in this month")
+                                        }
+                                    }
+                                }
                             }
+                        }
+                    } else {
+                        items(displayItems, key = { it.student.id }, contentType = { "birthday_card" }) { item ->
+                            BirthdayStudentCard(
+                                item = item,
+                                onClick = { onStudentClick(item.student.id) },
+                                onCall = { onCallStudent(item.student.phone.ifBlank { item.student.altPhone }) },
+                                onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
+                                modifier = Modifier
+                                    .animateItem()
+                                    .tvFocusHighlight()
+                            )
                         }
                     }
                 }
             }
-        } else {
-            items(displayItems, key = { it.student.id }, contentType = { "birthday_card" }) { item ->
-                BirthdayStudentCard(
-                    item = item,
-                    onClick = { onStudentClick(item.student.id) },
-                    onCall = { onCallStudent(item.student.phone.ifBlank { item.student.altPhone }) },
-                    onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
-                    modifier = Modifier.animateItem()
-                )
+        )
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                horizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp,
+                vertical = 12.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item { calendarGridCard() }
+            item { selectedHeader() }
+            if (displayItems.isEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.EventBusy,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Text(
+                                text = if (uiState.selectedDate != null) "No birthdays on this day" else "No birthdays this month",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (uiState.selectedDate != null) {
+                                TextButton(onClick = { onDateSelected(uiState.selectedDate) }) {
+                                    Text("View all in this month")
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                items(displayItems, key = { it.student.id }, contentType = { "birthday_card" }) { item ->
+                    BirthdayStudentCard(
+                        item = item,
+                        onClick = { onStudentClick(item.student.id) },
+                        onCall = { onCallStudent(item.student.phone.ifBlank { item.student.altPhone }) },
+                        onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
+                        modifier = Modifier
+                            .animateItem()
+                            .tvFocusHighlight()
+                    )
+                }
             }
         }
     }
@@ -623,6 +715,7 @@ fun CalendarDayCell(
     Box(
         modifier = Modifier
             .size(38.dp)
+            .tvFocusHighlight(shape = MaterialTheme.shapes.small)
             .clip(MaterialTheme.shapes.small)
             .background(backgroundColor)
             .then(
@@ -693,13 +786,26 @@ fun UpcomingTimelineTabView(
         listOf(today, tomorrow, thisWeek, thisMonth, later)
     }
 
-    LazyColumn(
+    val uiConfig = LocalDeviceUiConfig.current
+    val gridState = rememberLazyGridState()
+
+    LazyVerticalGrid(
+        columns = if (uiConfig.isMediumOrWider) {
+            GridCells.Adaptive(uiConfig.gridMinCellWidth)
+        } else {
+            GridCells.Fixed(1)
+        },
+        state = gridState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(
+            horizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp,
+            vertical = 12.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (todayItems.isNotEmpty()) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 TimelineSectionHeader(title = "Today", count = todayItems.size)
             }
             items(todayItems, key = { it.student.id }, contentType = { "birthday_card" }) { item ->
@@ -708,13 +814,15 @@ fun UpcomingTimelineTabView(
                     onClick = { onStudentClick(item.student.id) },
                     onCall = { onCallStudent(item.student.phone.ifBlank { item.student.altPhone }) },
                     onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
-                    modifier = Modifier.animateItem()
+                    modifier = Modifier
+                        .animateItem()
+                        .tvFocusHighlight()
                 )
             }
         }
 
         if (tomorrowItems.isNotEmpty()) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 TimelineSectionHeader(title = "Tomorrow", count = tomorrowItems.size)
             }
             items(tomorrowItems, key = { it.student.id }, contentType = { "birthday_card" }) { item ->
@@ -723,13 +831,15 @@ fun UpcomingTimelineTabView(
                     onClick = { onStudentClick(item.student.id) },
                     onCall = { onCallStudent(item.student.phone.ifBlank { item.student.altPhone }) },
                     onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
-                    modifier = Modifier.animateItem()
+                    modifier = Modifier
+                        .animateItem()
+                        .tvFocusHighlight()
                 )
             }
         }
 
         if (thisWeekItems.isNotEmpty()) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 TimelineSectionHeader(title = "This Week (Next 7 Days)", count = thisWeekItems.size)
             }
             items(thisWeekItems, key = { it.student.id }, contentType = { "birthday_card" }) { item ->
@@ -738,13 +848,15 @@ fun UpcomingTimelineTabView(
                     onClick = { onStudentClick(item.student.id) },
                     onCall = { onCallStudent(item.student.phone.ifBlank { item.student.altPhone }) },
                     onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
-                    modifier = Modifier.animateItem()
+                    modifier = Modifier
+                        .animateItem()
+                        .tvFocusHighlight()
                 )
             }
         }
 
         if (thisMonthItems.isNotEmpty()) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 TimelineSectionHeader(title = "Upcoming This Month", count = thisMonthItems.size)
             }
             items(thisMonthItems, key = { it.student.id }, contentType = { "birthday_card" }) { item ->
@@ -753,13 +865,15 @@ fun UpcomingTimelineTabView(
                     onClick = { onStudentClick(item.student.id) },
                     onCall = { onCallStudent(item.student.phone.ifBlank { item.student.altPhone }) },
                     onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
-                    modifier = Modifier.animateItem()
+                    modifier = Modifier
+                        .animateItem()
+                        .tvFocusHighlight()
                 )
             }
         }
 
         if (laterItems.isNotEmpty()) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 TimelineSectionHeader(title = "Later This Year", count = laterItems.size)
             }
             items(laterItems, key = { it.student.id }, contentType = { "birthday_card" }) { item ->
@@ -768,7 +882,9 @@ fun UpcomingTimelineTabView(
                     onClick = { onStudentClick(item.student.id) },
                     onCall = { onCallStudent(item.student.phone.ifBlank { item.student.altPhone }) },
                     onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
-                    modifier = Modifier.animateItem()
+                    modifier = Modifier
+                        .animateItem()
+                        .tvFocusHighlight()
                 )
             }
         }
@@ -929,7 +1045,9 @@ fun BirthdayStudentCard(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilledTonalIconButton(
                     onClick = onWhatsApp,
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier
+                        .size(36.dp)
+                        .tvFocusHighlight(shape = CircleShape),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -944,7 +1062,9 @@ fun BirthdayStudentCard(
 
                 FilledTonalIconButton(
                     onClick = onCall,
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier
+                        .size(36.dp)
+                        .tvFocusHighlight(shape = CircleShape),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -962,36 +1082,12 @@ fun BirthdayStudentCard(
 }
 
 private fun dialStudent(context: Context, phone: String) {
-    if (phone.isBlank()) {
-        Toast.makeText(context, "No phone number available", Toast.LENGTH_SHORT).show()
-        return
-    }
-    try {
-        val intent = Intent(Intent.ACTION_DIAL).apply {
-            data = "tel:$phone".toUri()
-        }
-        context.startActivity(intent)
-    } catch (e: Exception) {
-        Toast.makeText(context, "Cannot open dialer: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-    }
+    safeDialPhone(context, phone)
 }
 
 private fun sendWhatsAppWish(context: Context, phone: String, studentName: String) {
-    if (phone.isBlank()) {
-        Toast.makeText(context, "No phone number available", Toast.LENGTH_SHORT).show()
-        return
-    }
-    try {
-        val cleanPhone = phone.replace("[^0-9]".toRegex(), "")
-        val formattedPhone = if (cleanPhone.length == 10) "91$cleanPhone" else cleanPhone
-        val message = "Dear $studentName, Happy Birthday! Wishing you a wonderful year ahead filled with happiness, health, and academic excellence! Warm wishes from Techno Vision."
-        val encodedMessage = URLEncoder.encode(message, "UTF-8")
-        val uri = "https://api.whatsapp.com/send?phone=$formattedPhone&text=$encodedMessage".toUri()
-        val intent = Intent(Intent.ACTION_VIEW, uri)
-        context.startActivity(intent)
-    } catch (e: Exception) {
-        Toast.makeText(context, "Cannot open WhatsApp: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-    }
+    val message = "Dear $studentName, Happy Birthday! Wishing you a wonderful year ahead filled with happiness, health, and academic excellence! Warm wishes from Techno Vision."
+    safeOpenWhatsApp(context = context, rawPhone = phone, message = message)
 }
 
 private fun buildPreviewBirthdayUiState(
@@ -1051,6 +1147,8 @@ private fun buildPreviewBirthdayUiState(
 }
 
 @Preview(name = "Birthday Calendar Preview", showBackground = true)
+@TabletAndTvLightPreviews
+@TabletAndTvDarkPreviews
 @Composable
 fun BirthdayCalendarPreview() {
     TechnoVisionTheme {
@@ -1072,6 +1170,8 @@ fun BirthdayCalendarPreview() {
 }
 
 @Preview(name = "Birthday Calendar Month View Preview", showBackground = true)
+@TabletAndTvLightPreviews
+@TabletAndTvDarkPreviews
 @Composable
 fun BirthdayCalendarMonthViewPreview() {
     TechnoVisionTheme {

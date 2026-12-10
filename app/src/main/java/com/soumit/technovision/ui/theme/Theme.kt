@@ -14,6 +14,7 @@ import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.soumit.technovision.ui.common.ProvideDeviceUiConfig
 
 private val DarkColorScheme = darkColorScheme()
 private val LightColorScheme = expressiveLightColorScheme()
@@ -84,11 +85,13 @@ fun TechnoVisionTheme(
         baseScheme
     }
 
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        motionScheme = MotionScheme.expressive(),
-        typography = Typography,
-        shapes = ExpressiveShapes,
-        content = content
-    )
+    ProvideDeviceUiConfig {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            motionScheme = MotionScheme.expressive(),
+            typography = Typography,
+            shapes = ExpressiveShapes,
+            content = content
+        )
+    }
 }

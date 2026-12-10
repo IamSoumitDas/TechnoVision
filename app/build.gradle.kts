@@ -144,4 +144,9 @@ dependencies {
 
     // ProfileInstaller for Ahead-Of-Time Baseline Profiles
     implementation(libs.androidx.profileinstaller)
+
+    // Adaptive (Tablets & Large Screens) + Compose for TV
+    implementation(libs.androidx.compose.material3.adaptive)
+    implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
+    implementation(libs.androidx.tv.material)
 }

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -39,10 +40,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.R
 import com.soumit.technovision.data.local.ThemeMode
+import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
 import com.soumit.technovision.ui.common.ConnectedButtonOption
 import com.soumit.technovision.ui.common.ExpressiveConnectedButtonGroup
 import com.soumit.technovision.ui.common.OfflineWarningBanner
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.TechnoVisionLogo
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -97,7 +103,7 @@ fun SettingsContent(
     onOpenNetworkMode: () -> Unit = {},
     onSignOut: () -> Unit
 ) {
-    var showSignOutDialog by remember { mutableStateOf(false) }
+    var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -123,14 +129,19 @@ fun SettingsContent(
             )
         }
     ) { innerPadding ->
-        Column(
+        AdaptiveCenteredContainer(
+            maxWidth = 840.dp,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             if (!uiState.isOnline) {
                 OfflineWarningBanner(
                     message = "You're in read-only mode. Syncing requires an internet connection."
@@ -444,6 +455,7 @@ fun SettingsContent(
 
             Spacer(modifier = Modifier.height(8.dp))
         }
+        }
     }
 
     if (showSignOutDialog) {
@@ -538,6 +550,7 @@ private fun SettingsActionRow(
     val rowModifier = if (onClick != null) {
         Modifier
             .fillMaxWidth()
+            .tvFocusHighlight()
             .clickable(enabled = enabled, onClick = onClick)
             .padding(16.dp)
     } else {
@@ -591,6 +604,7 @@ private fun SettingsSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .tvFocusHighlight()
             .toggleable(
                 value = checked,
                 role = Role.Switch,
@@ -682,6 +696,7 @@ private fun openNetworkModeSettings(context: Context) {
 }
 
 @Preview(name = "Settings Light", showBackground = true)
+@TabletAndTvLightPreviews
 @Composable
 private fun SettingsScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false, dynamicColor = false) {
@@ -708,6 +723,7 @@ private fun SettingsScreenPreviewLight() {
 }
 
 @Preview(name = "Settings Dark (Offline)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@TabletAndTvDarkPreviews
 @Composable
 private fun SettingsScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true, dynamicColor = false, isOnline = false) {

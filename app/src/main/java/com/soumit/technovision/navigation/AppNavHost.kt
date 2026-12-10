@@ -11,15 +11,27 @@ import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.filled.PhoneCallback
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.toRoute
 import com.soumit.technovision.data.model.PortalAction
 import com.soumit.technovision.data.model.PortalSectionModel
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.screens.activityhistory.ActivityHistoryScreen
 import com.soumit.technovision.ui.screens.attendance.AttendanceHistoryScreen
 import com.soumit.technovision.ui.screens.attendance.AttendanceRecordScreen
@@ -41,69 +53,226 @@ import com.soumit.technovision.ui.screens.students.StudentViewerScreen
 import com.soumit.technovision.ui.screens.students.UpdateDeleteStudentScreen
 import com.soumit.technovision.ui.screens.update.UpdateScreen
 
+private data class AdaptiveNavItem(
+    val label: String,
+    val icon: ImageVector,
+    val destination: Any,
+    val isSelected: (androidx.navigation.NavDestination?) -> Boolean
+)
+
 @Composable
 fun AppNavHost(
     navController: NavHostController,
     modifier: Modifier = Modifier,
     startDestination: Any = Screen.Auth
 ) {
-    NavHost(
-        navController = navController,
-        startDestination = startDestination,
-        modifier = modifier,
-        enterTransition = {
-            slideInHorizontally(
-                initialOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
-            ) + fadeIn(animationSpec = tween(durationMillis = 300))
-        },
-        exitTransition = {
-            slideOutHorizontally(
-                targetOffsetX = { fullWidth -> -fullWidth },
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
-            ) + fadeOut(animationSpec = tween(durationMillis = 300))
-        },
-        popEnterTransition = {
-            slideInHorizontally(
-                initialOffsetX = { fullWidth -> -fullWidth },
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
-            ) + fadeIn(animationSpec = tween(durationMillis = 300))
-        },
-        popExitTransition = {
-            slideOutHorizontally(
-                targetOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
-            ) + fadeOut(animationSpec = tween(durationMillis = 300))
-        },
-        predictivePopEnterTransition = { _ ->
-            slideInHorizontally(
-                initialOffsetX = { fullWidth -> -fullWidth },
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
-            ) + fadeIn(animationSpec = tween(durationMillis = 300))
-        },
-        predictivePopExitTransition = { _ ->
-            slideOutHorizontally(
-                targetOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
-            ) + fadeOut(animationSpec = tween(durationMillis = 300))
+    val uiConfig = LocalDeviceUiConfig.current
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+
+    var activeRole by rememberSaveable(startDestination) {
+        mutableStateOf(
+            when (startDestination) {
+                is Screen.OwnerHome -> "owner"
+                is Screen.FacultyHome -> "faculty"
+                is Screen.ReceptionistHome -> "receptionist"
+                else -> "owner"
+            }
+        )
+    }
+
+    LaunchedEffect(currentDestination) {
+        when {
+            currentDestination?.hasRoute<Screen.OwnerHome>() == true -> activeRole = "owner"
+            currentDestination?.hasRoute<Screen.FacultyHome>() == true -> activeRole = "faculty"
+            currentDestination?.hasRoute<Screen.ReceptionistHome>() == true -> activeRole = "receptionist"
         }
-    ) {
-        // Auth Screen
-        composable<Screen.Auth> {
-            AuthScreen(
-                onLoginSuccess = { userRole ->
-                    val destination: Any = when (userRole.lowercase()) {
-                        "owner" -> Screen.OwnerHome
-                        "faculty" -> Screen.FacultyHome
-                        "receptionist" -> Screen.ReceptionistHome
-                        else -> Screen.Auth
-                    }
-                    navController.navigate(destination) {
-                        popUpTo<Screen.Auth> { inclusive = true }
-                    }
+    }
+
+    val isAuthScreen = currentDestination?.hasRoute<Screen.Auth>() == true ||
+        (currentDestination == null && startDestination is Screen.Auth)
+
+    val homeRoute: Any = when (activeRole) {
+        "faculty" -> Screen.FacultyHome
+        "receptionist" -> Screen.ReceptionistHome
+        else -> Screen.OwnerHome
+    }
+
+    val adaptiveNavItems = buildList {
+        add(
+            AdaptiveNavItem(
+                label = "Home",
+                icon = Icons.Default.Dashboard,
+                destination = homeRoute,
+                isSelected = { dest ->
+                    dest?.hasRoute<Screen.OwnerHome>() == true ||
+                        dest?.hasRoute<Screen.FacultyHome>() == true ||
+                        dest?.hasRoute<Screen.ReceptionistHome>() == true
                 }
             )
+        )
+        if (activeRole != "faculty") {
+            add(
+                AdaptiveNavItem(
+                    label = "Calls",
+                    icon = Icons.AutoMirrored.Filled.PhoneCallback,
+                    destination = Screen.Calls,
+                    isSelected = { it?.hasRoute<Screen.Calls>() == true }
+                )
+            )
         }
+        add(
+            AdaptiveNavItem(
+                label = "Students",
+                icon = Icons.Default.People,
+                destination = Screen.AllStudents,
+                isSelected = {
+                    it?.hasRoute<Screen.AllStudents>() == true ||
+                        it?.hasRoute<Screen.StudentViewer>() == true ||
+                        it?.hasRoute<Screen.AddStudent>() == true ||
+                        it?.hasRoute<Screen.UpdateDeleteStudent>() == true
+                }
+            )
+        )
+        add(
+            AdaptiveNavItem(
+                label = "Attendance",
+                icon = if (activeRole == "receptionist") Icons.AutoMirrored.Filled.FactCheck else Icons.Default.CheckCircle,
+                destination = if (activeRole == "receptionist") Screen.VerifyAttendance else Screen.TakeAttendance,
+                isSelected = {
+                    it?.hasRoute<Screen.TakeAttendance>() == true ||
+                        it?.hasRoute<Screen.AttendanceHistory>() == true ||
+                        it?.hasRoute<Screen.GiveAttendance>() == true ||
+                        it?.hasRoute<Screen.VerifyAttendance>() == true ||
+                        it?.hasRoute<Screen.AttendanceRecord>() == true
+                }
+            )
+        )
+        if (activeRole != "faculty") {
+            add(
+                AdaptiveNavItem(
+                    label = "Payments",
+                    icon = Icons.Default.Payment,
+                    destination = Screen.Payments,
+                    isSelected = {
+                        it?.hasRoute<Screen.Payments>() == true ||
+                            it?.hasRoute<Screen.PaymentHistory>() == true
+                    }
+                )
+            )
+        }
+        add(
+            AdaptiveNavItem(
+                label = "Timings",
+                icon = Icons.Default.School,
+                destination = Screen.ClassTimings,
+                isSelected = { it?.hasRoute<Screen.ClassTimings>() == true }
+            )
+        )
+        add(
+            AdaptiveNavItem(
+                label = "Settings",
+                icon = Icons.Default.Settings,
+                destination = Screen.Settings,
+                isSelected = { it?.hasRoute<Screen.Settings>() == true }
+            )
+        )
+    }
+
+    val navSuiteType = when {
+        isAuthScreen || !uiConfig.isMediumOrWider -> NavigationSuiteType.None
+        uiConfig.isTv -> NavigationSuiteType.WideNavigationRailExpanded
+        else -> NavigationSuiteType.WideNavigationRailCollapsed
+    }
+
+    NavigationSuiteScaffold(
+        layoutType = navSuiteType,
+        navigationSuiteItems = {
+            adaptiveNavItems.forEach { navItem ->
+                item(
+                    icon = { Icon(navItem.icon, contentDescription = navItem.label) },
+                    label = { Text(navItem.label) },
+                    selected = navItem.isSelected(currentDestination),
+                    onClick = {
+                        if (navItem.destination == homeRoute) {
+                            val popped = navController.popBackStack(homeRoute, inclusive = false)
+                            if (!popped && currentDestination?.hasRoute(homeRoute::class) != true) {
+                                navController.navigate(homeRoute) {
+                                    popUpTo(navController.graph.id) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        } else {
+                            navController.navigate(navItem.destination) {
+                                popUpTo(homeRoute) {
+                                    inclusive = false
+                                }
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+                )
+            }
+        }
+    ) {
+        NavHost(
+            navController = navController,
+            startDestination = startDestination,
+            modifier = modifier,
+            enterTransition = {
+                slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth },
+                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(durationMillis = 300))
+            },
+            exitTransition = {
+                slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth },
+                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+                ) + fadeOut(animationSpec = tween(durationMillis = 300))
+            },
+            popEnterTransition = {
+                slideInHorizontally(
+                    initialOffsetX = { fullWidth -> -fullWidth },
+                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(durationMillis = 300))
+            },
+            popExitTransition = {
+                slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> fullWidth },
+                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+                ) + fadeOut(animationSpec = tween(durationMillis = 300))
+            },
+            predictivePopEnterTransition = { _ ->
+                slideInHorizontally(
+                    initialOffsetX = { fullWidth -> -fullWidth },
+                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(durationMillis = 300))
+            },
+            predictivePopExitTransition = { _ ->
+                slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> fullWidth },
+                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+                ) + fadeOut(animationSpec = tween(durationMillis = 300))
+            }
+        ) {
+            // Auth Screen
+            composable<Screen.Auth> {
+                AuthScreen(
+                    onLoginSuccess = { userRole ->
+                        activeRole = userRole.lowercase()
+                        val destination: Any = when (activeRole) {
+                            "owner" -> Screen.OwnerHome
+                            "faculty" -> Screen.FacultyHome
+                            "receptionist" -> Screen.ReceptionistHome
+                            else -> Screen.Auth
+                        }
+                        navController.navigate(destination) {
+                            popUpTo<Screen.Auth> { inclusive = true }
+                        }
+                    }
+                )
+            }
 
         // 1. Owner Portal Route
         composable<Screen.OwnerHome> {
@@ -387,5 +556,6 @@ fun AppNavHost(
                 }
             )
         }
+    }
     }
 }

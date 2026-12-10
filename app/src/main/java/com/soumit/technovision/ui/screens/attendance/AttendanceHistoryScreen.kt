@@ -5,8 +5,11 @@ package com.soumit.technovision.ui.screens.attendance
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +20,7 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -31,6 +35,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.AttendanceRecordModel
+import com.soumit.technovision.ui.common.AdaptiveTwoPaneLayout
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
+import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.AttendanceUtils
 import java.time.LocalDate
@@ -81,7 +92,8 @@ fun AttendanceHistoryContent(
     val totalFilteredCount = remember(groupedRecordsByDate) {
         groupedRecordsByDate.sumOf { it.second.size }
     }
-
+    val uiConfig = LocalDeviceUiConfig.current
+    val gridState = rememberLazyGridState()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
@@ -107,7 +119,7 @@ fun AttendanceHistoryContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
+                .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp)
         ) {
             OutlinedTextField(
                 value = uiState.searchQuery,
@@ -125,6 +137,7 @@ fun AttendanceHistoryContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
+                    .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
             )
 
             Row(
@@ -162,47 +175,78 @@ fun AttendanceHistoryContent(
                     )
                 }
             } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(groupedRecordsByDate, key = { (date, _) -> date }, contentType = { "attendance_group" }) { (dateStr, dateRecords) ->
-                        DateAttendanceGroupCard(
-                            dateStr = dateStr,
-                            records = dateRecords,
-                            userMap = uiState.userMap,
-                            teacherAttendanceMap = uiState.teacherAttendanceMap,
-                            fallbackTeacherMap = uiState.fallbackTeacherMap,
-                            onRecordClick = onOpenDetail,
-                            modifier = Modifier.animateItem()
-                        )
-                    }
+                val activePaneRecord = uiState.selectedRecord
+                    ?: groupedRecordsByDate.firstOrNull()?.second?.firstOrNull()
 
-                    item {
-                        Spacer(modifier = Modifier.height(16.dp))
+                AdaptiveTwoPaneLayout(
+                    primaryWeight = 0.52f,
+                    secondaryWeight = 0.48f,
+                    primaryPane = {
+                        LazyVerticalGrid(
+                            columns = if (uiConfig.isMediumOrWider && !uiConfig.isExpanded) {
+                                GridCells.Adaptive(uiConfig.gridMinCellWidth)
+                            } else {
+                                GridCells.Fixed(1)
+                            },
+                            state = gridState,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(
+                                groupedRecordsByDate,
+                                key = { (date, _) -> date },
+                                contentType = { "attendance_group" }
+                            ) { (dateStr, dateRecords) ->
+                                DateAttendanceGroupCard(
+                                    dateStr = dateStr,
+                                    records = dateRecords,
+                                    userMap = uiState.userMap,
+                                    teacherAttendanceMap = uiState.teacherAttendanceMap,
+                                    fallbackTeacherMap = uiState.fallbackTeacherMap,
+                                    onRecordClick = onOpenDetail,
+                                    modifier = Modifier.animateItem()
+                                )
+                            }
+
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                            }
+                        }
+                    },
+                    secondaryPane = {
+                        if (activePaneRecord != null) {
+                            AttendanceDetailInlineCard(
+                                record = activePaneRecord,
+                                uiState = uiState,
+                                onClearSelection = if (uiState.selectedRecord != null) onCloseDetail else null
+                            )
+                        } else {
+                            Card(
+                                modifier = Modifier.fillMaxSize(),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "Select a session to view attendance details.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.outline
+                                    )
+                                }
+                            }
+                        }
                     }
-                }
+                )
             }
         }
     }
 
-    // Detail Dialog
-    if (uiState.selectedRecord != null) {
+    // Detail Dialog on Compact/Medium screens
+    if (!uiConfig.isExpanded && uiState.selectedRecord != null) {
         val record = uiState.selectedRecord
         val formattedDate = remember(record.date) { formatDateHeading(record.date) }
         val detailTeacherName = remember(record, uiState.userMap, uiState.teacherAttendanceMap, uiState.fallbackTeacherMap) {
             resolveTeacherName(record, uiState.userMap, uiState.teacherAttendanceMap, uiState.fallbackTeacherMap)
-        }
-
-        val presentNames = remember(record, uiState.studentsMap) {
-            record.presentStudentIds.map { id ->
-                uiState.studentsMap[id]?.fullName ?: id
-            }
-        }
-        val absentNames = remember(record.absentStudentIds, uiState.studentsMap) {
-            record.absentStudentIds.map { id ->
-                uiState.studentsMap[id]?.fullName ?: id
-            }
         }
 
         AlertDialog(
@@ -219,134 +263,14 @@ fun AttendanceHistoryContent(
                 }
             },
             text = {
-                Column(
+                AttendanceDetailBody(
+                    record = record,
+                    uiState = uiState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 400.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    // Summary Pill
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "Students Present",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            Text(
-                                text = "${record.totalPresent} Attended",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                    // Present Students List
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Present Students (${presentNames.size})",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-
-                        if (presentNames.isEmpty()) {
-                            Text(
-                                text = "No students recorded as present.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                        } else {
-                            presentNames.forEach { name ->
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.CheckCircle,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Absent Students
-                    if (absentNames.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Scheduled but Absent (${absentNames.size})",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.error
-                            )
-
-                            absentNames.forEach { name ->
-                                Surface(
-                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Cancel,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = name,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                        .verticalScroll(rememberScrollState())
+                )
             },
             confirmButton = {
                 TextButton(onClick = onCloseDetail) {
@@ -354,6 +278,205 @@ fun AttendanceHistoryContent(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun AttendanceDetailInlineCard(
+    record: AttendanceRecordModel,
+    uiState: AttendanceHistoryUiState,
+    onClearSelection: (() -> Unit)?
+) {
+    val formattedDate = remember(record.date) { formatDateHeading(record.date) }
+    val detailTeacherName = remember(record, uiState.userMap, uiState.teacherAttendanceMap, uiState.fallbackTeacherMap) {
+        resolveTeacherName(record, uiState.userMap, uiState.teacherAttendanceMap, uiState.fallbackTeacherMap)
+    }
+
+    Card(
+        modifier = Modifier.fillMaxSize(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(20.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Session Attendance Details",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "$formattedDate • ${record.timeSlot} • By: $detailTeacherName",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+                if (onClearSelection != null) {
+                    IconButton(onClick = onClearSelection) {
+                        Icon(Icons.Default.Close, contentDescription = "Reset selection")
+                    }
+                }
+            }
+
+            AttendanceDetailBody(
+                record = record,
+                uiState = uiState,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun AttendanceDetailBody(
+    record: AttendanceRecordModel,
+    uiState: AttendanceHistoryUiState,
+    modifier: Modifier = Modifier
+) {
+    val presentNames = remember(record, uiState.studentsMap) {
+        record.presentStudentIds.map { id ->
+            uiState.studentsMap[id]?.fullName ?: id
+        }
+    }
+    val absentNames = remember(record.absentStudentIds, uiState.studentsMap) {
+        record.absentStudentIds.map { id ->
+            uiState.studentsMap[id]?.fullName ?: id
+        }
+    }
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+            shape = RoundedCornerShape(10.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Students Present",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Text(
+                    text = "${record.totalPresent} Attended",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Present Students (${presentNames.size})",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            if (presentNames.isEmpty()) {
+                Text(
+                    text = "No students recorded as present.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+            } else {
+                presentNames.forEach { name ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (absentNames.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Scheduled but Absent (${absentNames.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.error
+                )
+
+                absentNames.forEach { name ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Cancel,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -468,7 +591,9 @@ fun BatchAttendanceItemCard(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .tvFocusHighlight(shape = RoundedCornerShape(10.dp)),
         tonalElevation = 1.dp
     ) {
         Row(
@@ -551,6 +676,7 @@ fun BatchAttendanceItemCard(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
+@TabletAndTvLightPreviews
 @Composable
 fun AttendanceHistoryScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -569,6 +695,7 @@ fun AttendanceHistoryScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@TabletAndTvDarkPreviews
 @Composable
 fun AttendanceHistoryScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

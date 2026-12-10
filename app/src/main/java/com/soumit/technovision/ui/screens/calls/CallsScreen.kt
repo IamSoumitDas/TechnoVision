@@ -1,20 +1,15 @@
 package com.soumit.technovision.ui.screens.calls
 
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.PhoneCallback
 import androidx.compose.material.icons.automirrored.filled.PhoneMissed
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.*
@@ -22,11 +17,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -39,6 +31,14 @@ import com.soumit.technovision.data.model.CallLogModel
 import com.soumit.technovision.data.model.EnquiryModel
 import com.soumit.technovision.ui.common.ConnectedButtonOption
 import com.soumit.technovision.ui.common.ExpressiveConnectedButtonGroup
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.safeDialPhone
+import com.soumit.technovision.ui.common.safeOpenWhatsApp
+import com.soumit.technovision.ui.common.tvFocusHighlight
+import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.screens.calls.components.AddEditEnquiryBottomSheet
 import com.soumit.technovision.ui.screens.calls.components.BulkImportBottomSheet
 import com.soumit.technovision.ui.screens.calls.components.CallLogCard
@@ -46,10 +46,7 @@ import com.soumit.technovision.ui.screens.calls.components.CallLoggerBottomSheet
 import com.soumit.technovision.ui.screens.calls.components.EnquiryCard
 import com.soumit.technovision.ui.screens.calls.components.PostCallPromptBottomSheet
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,6 +83,8 @@ fun CallsScreen(
         }
     }
 
+    val uiConfig = LocalDeviceUiConfig.current
+
     CallsContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
@@ -106,26 +105,13 @@ fun CallsScreen(
         onCloseBulkImport = viewModel::closeBulkImport,
         onImportBulkNumbers = viewModel::importBulkPhoneNumbers,
         onDialLead = { enquiry ->
-            viewModel.onInitiatedCall(enquiry)
-            try {
-                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${enquiry.phone}"))
-                context.startActivity(intent)
-            } catch (e: Exception) {
-                android.util.Log.e("EnquiryManager", "Error launching phone dialer", e)
-                viewModel.reportError("Could not launch phone dialer")
-                viewModel.dismissPostCallPrompt()
+            if (uiConfig.hasTelephony) {
+                viewModel.onInitiatedCall(enquiry)
             }
+            safeDialPhone(context, enquiry.phone)
         },
         onWhatsAppPhone = { phone ->
-            try {
-                val digits = phone.filter { it.isDigit() }
-                val formatted = if (digits.length == 10) "91$digits" else digits
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$formatted"))
-                context.startActivity(intent)
-            } catch (e: Exception) {
-                android.util.Log.e("EnquiryManager", "Error launching WhatsApp intent", e)
-                viewModel.reportError("WhatsApp or browser is not available on this device")
-            }
+            safeOpenWhatsApp(context, phone)
         },
         onDismissPostCallPrompt = viewModel::dismissPostCallPrompt,
         onQuickLogCall = viewModel::quickLogCall,
@@ -178,7 +164,10 @@ fun CallsContent(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onOpenBulkImport) {
+                    IconButton(
+                        onClick = onOpenBulkImport,
+                        modifier = Modifier.tvFocusHighlight(shape = CircleShape)
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
                             contentDescription = "Import Numbers"
@@ -198,7 +187,8 @@ fun CallsContent(
                 FloatingActionButton(
                     onClick = onOpenNewEnquiry,
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.tvFocusHighlight()
                 ) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = "Add Enquiry")
                 }
@@ -206,7 +196,8 @@ fun CallsContent(
                 FloatingActionButton(
                     onClick = { onOpenCallLogger(null) },
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.tvFocusHighlight()
                 ) {
                     Icon(imageVector = Icons.Default.AddIcCall, contentDescription = "Log Call")
                 }
@@ -214,10 +205,14 @@ fun CallsContent(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
+        val uiConfig = LocalDeviceUiConfig.current
+        val innerHorizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .adaptiveScreenPadding(compactHorizontal = 0.dp, compactVertical = 0.dp)
         ) {
             val allCount = uiState.enquiries.count { !it.isDeleted }
             val followUpsLabel = if (uiState.dueTodayOrOverdueCount > 0) {
@@ -239,7 +234,7 @@ fun CallsContent(
                 ),
                 selectedIndex = uiState.selectedTab,
                 onSelectedIndexChange = onSelectTab,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = innerHorizontal, vertical = 8.dp),
             )
 
             // Tab Content
@@ -336,8 +331,11 @@ private fun EnquiriesTabContent(
     onDeleteClick: (EnquiryModel) -> Unit,
     onEnrollClick: (EnquiryModel) -> Unit
 ) {
+    val uiConfig = LocalDeviceUiConfig.current
+    val gridState = rememberLazyGridState()
+    val innerHorizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp
+
     Column(modifier = Modifier.fillMaxSize()) {
-        // Search bar
         OutlinedTextField(
             value = uiState.searchQuery,
             onValueChange = onSearchChange,
@@ -353,15 +351,15 @@ private fun EnquiriesTabContent(
             singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = innerHorizontal, vertical = 8.dp)
+                .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
         )
 
-        // Status Filter Chips
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = innerHorizontal, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val filters = listOf("All") + EnquiryModel.STATUS_OPTIONS
@@ -369,7 +367,8 @@ private fun EnquiriesTabContent(
                 FilterChip(
                     selected = uiState.selectedStatusFilter == status,
                     onClick = { onStatusFilterSelect(status) },
-                    label = { Text(status) }
+                    label = { Text(status) },
+                    modifier = Modifier.tvFocusHighlight()
                 )
             }
         }
@@ -398,10 +397,17 @@ private fun EnquiriesTabContent(
                 }
             }
         } else {
-            LazyColumn(
+            LazyVerticalGrid(
+                columns = if (uiConfig.isMediumOrWider) {
+                    GridCells.Adaptive(uiConfig.gridMinCellWidth)
+                } else {
+                    GridCells.Fixed(1)
+                },
+                state = gridState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 80.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(start = innerHorizontal, end = innerHorizontal, top = 8.dp, bottom = 80.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(enquiries, key = { it.id }) { enquiry ->
                     EnquiryCard(
@@ -412,7 +418,10 @@ private fun EnquiriesTabContent(
                         onLogCallClick = { onLogCallClick(enquiry) },
                         onEditClick = { onEditClick(enquiry) },
                         onDeleteClick = { onDeleteClick(enquiry) },
-                        onEnrollClick = { onEnrollClick(enquiry) }
+                        onEnrollClick = { onEnrollClick(enquiry) },
+                        modifier = Modifier
+                            .animateItem()
+                            .tvFocusHighlight()
                     )
                 }
             }
@@ -430,6 +439,8 @@ private fun FollowUpsTabContent(
     onDeleteClick: (EnquiryModel) -> Unit,
     onEnrollClick: (EnquiryModel) -> Unit
 ) {
+    val uiConfig = LocalDeviceUiConfig.current
+    val gridState = rememberLazyGridState()
     val followUps = uiState.followUpsDueList
     if (followUps.isEmpty()) {
         Box(
@@ -454,10 +465,23 @@ private fun FollowUpsTabContent(
             }
         }
     } else {
-        LazyColumn(
+        val innerHorizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp
+        LazyVerticalGrid(
+            columns = if (uiConfig.isMediumOrWider) {
+                GridCells.Adaptive(uiConfig.gridMinCellWidth)
+            } else {
+                GridCells.Fixed(1)
+            },
+            state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 80.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(
+                start = innerHorizontal,
+                end = innerHorizontal,
+                top = 12.dp,
+                bottom = 80.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(followUps, key = { it.id }) { enquiry ->
                 EnquiryCard(
@@ -468,7 +492,10 @@ private fun FollowUpsTabContent(
                     onLogCallClick = { onLogCallClick(enquiry) },
                     onEditClick = { onEditClick(enquiry) },
                     onDeleteClick = { onDeleteClick(enquiry) },
-                    onEnrollClick = { onEnrollClick(enquiry) }
+                    onEnrollClick = { onEnrollClick(enquiry) },
+                    modifier = Modifier
+                        .animateItem()
+                        .tvFocusHighlight()
                 )
             }
         }
@@ -480,6 +507,8 @@ private fun CallLogsTabContent(
     callLogs: List<CallLogModel>,
     onLogNewCallClick: () -> Unit
 ) {
+    val uiConfig = LocalDeviceUiConfig.current
+    val gridState = rememberLazyGridState()
     if (callLogs.isEmpty()) {
         Box(
             modifier = Modifier
@@ -501,19 +530,40 @@ private fun CallLogsTabContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                Button(onClick = onLogNewCallClick) {
+                Button(
+                    onClick = onLogNewCallClick,
+                    modifier = Modifier.tvFocusHighlight()
+                ) {
                     Text("Log a Call")
                 }
             }
         }
     } else {
-        LazyColumn(
+        val innerHorizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp
+        LazyVerticalGrid(
+            columns = if (uiConfig.isMediumOrWider) {
+                GridCells.Adaptive(uiConfig.gridMinCellWidth)
+            } else {
+                GridCells.Fixed(1)
+            },
+            state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 80.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(
+                start = innerHorizontal,
+                end = innerHorizontal,
+                top = 12.dp,
+                bottom = 80.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(callLogs, key = { it.id }) { call ->
-                CallLogCard(call = call)
+                CallLogCard(
+                    call = call,
+                    modifier = Modifier
+                        .animateItem()
+                        .tvFocusHighlight()
+                )
             }
         }
     }
@@ -593,6 +643,7 @@ private val sampleCallLogs = listOf(
 )
 
 @Preview(name = "Calls - Light Mode", showBackground = true)
+@TabletAndTvLightPreviews
 @Composable
 fun CallsScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -630,6 +681,7 @@ fun CallsScreenPreviewLight() {
 }
 
 @Preview(name = "Calls - Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@TabletAndTvDarkPreviews
 @Composable
 fun CallsScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

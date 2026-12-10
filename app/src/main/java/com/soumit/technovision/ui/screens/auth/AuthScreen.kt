@@ -12,10 +12,13 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -29,7 +32,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.R
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.TechnoVisionLogo
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
+import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 
 @Composable
@@ -67,6 +76,14 @@ fun AuthContent(
     onForgotPassword: () -> Unit
 ) {
     val scrollState = rememberScrollState()
+    val uiConfig = LocalDeviceUiConfig.current
+    val emailFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(uiConfig.isTv) {
+        if (uiConfig.isTv) {
+            runCatching { emailFocusRequester.requestFocus() }
+        }
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -76,12 +93,12 @@ fun AuthContent(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(24.dp),
+                .adaptiveScreenPadding(compactHorizontal = 24.dp, compactVertical = 24.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 420.dp)
+                    .widthIn(max = if (uiConfig.isExpanded) 480.dp else 420.dp)
                     .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -117,7 +134,10 @@ fun AuthContent(
                         keyboardType = KeyboardType.Email,
                         imeAction = ImeAction.Next
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(emailFocusRequester)
+                        .tvTextFieldKeyHandling(moveFocusNextOnEnter = true)
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -144,7 +164,9 @@ fun AuthContent(
                             Icon(imageVector = image, contentDescription = description)
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tvTextFieldKeyHandling(onEnterSubmit = onLogin)
                 )
 
                 // Forgot Password Button Aligned to the Right
@@ -154,7 +176,10 @@ fun AuthContent(
                         .padding(top = 4.dp),
                     contentAlignment = Alignment.CenterEnd
                 ) {
-                    TextButton(onClick = onForgotPassword) {
+                    TextButton(
+                        onClick = onForgotPassword,
+                        modifier = Modifier.tvFocusHighlight(shape = MaterialTheme.shapes.small)
+                    ) {
                         Text(
                             text = stringResource(R.string.auth_forgot_password),
                             style = MaterialTheme.typography.bodyMedium,
@@ -182,6 +207,7 @@ fun AuthContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
+                            .tvFocusHighlight(shape = MaterialTheme.shapes.medium)
                     ) {
                         Text(
                             text = stringResource(R.string.auth_login_button),
@@ -214,6 +240,7 @@ fun AuthContent(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
+@TabletAndTvLightPreviews
 @Composable
 fun AuthScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -229,6 +256,7 @@ fun AuthScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@TabletAndTvDarkPreviews
 @Composable
 fun AuthScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

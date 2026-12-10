@@ -1,6 +1,5 @@
 package com.soumit.technovision.ui.screens.students
 
-import android.app.DatePickerDialog
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,19 +11,28 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
+import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
+import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun AddStudentScreen(
@@ -82,12 +90,12 @@ fun AddStudentContent(
     onDayScheduleChanged: (String, String) -> Unit,
     onEnrollClicked: () -> Unit
 ) {
-    val context = LocalContext.current
+    val uiConfig = LocalDeviceUiConfig.current
 
-    var classExpanded by remember { mutableStateOf(false) }
+    var classExpanded by rememberSaveable { mutableStateOf(false) }
     val classOptions = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
 
-    var schoolExpanded by remember { mutableStateOf(false) }
+    var schoolExpanded by rememberSaveable { mutableStateOf(false) }
     val schoolOptions = listOf(
         "Mc William High School (HS)",
         "Balika Siksha Mandir (HS)",
@@ -103,27 +111,64 @@ fun AddStudentContent(
         "Sukanta High School"
     )
 
-    var genderExpanded by remember { mutableStateOf(false) }
+    var genderExpanded by rememberSaveable { mutableStateOf(false) }
     val genderOptions = listOf("Male", "Female", "Other")
 
     val daysOfWeek = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
     val timeSlotOptions = listOf("Off", "9:00 AM - 11:00 AM", "11:00 AM - 1:00 PM", "1:00 PM - 3:00 PM", "3:00 PM - 5:00 PM", "5:00 PM - 7:00 PM", "7:00 PM - 9:00 PM")
 
-    var expandedDayMenu by remember { mutableStateOf<String?>(null) }
-    var isScheduleExpanded by remember { mutableStateOf(false) }
+    var expandedDayMenu by rememberSaveable { mutableStateOf<String?>(null) }
+    var isScheduleExpanded by rememberSaveable { mutableStateOf(false) }
+    var activeDatePickerField by rememberSaveable { mutableStateOf<String?>(null) }
 
-    fun showDatePicker(onDateSelected: (String) -> Unit) {
-        val calendar = Calendar.getInstance()
+    if (activeDatePickerField != null) {
+        val currentText = if (activeDatePickerField == "dob") uiState.dob else uiState.admissionDate
+        val initialMillis = remember(activeDatePickerField) {
+            runCatching {
+                if (currentText.isNotBlank()) {
+                    SimpleDateFormat("dd/MM/yyyy", Locale.US).apply {
+                        timeZone = TimeZone.getTimeZone("UTC")
+                    }.parse(currentText)?.time
+                } else null
+            }.getOrNull() ?: System.currentTimeMillis()
+        }
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
         DatePickerDialog(
-            context,
-            { _, year, month, day ->
-                val formattedDate = String.format(Locale.US, "%02d/%02d/%04d", day, month + 1, year)
-                onDateSelected(formattedDate)
+            onDismissRequest = { activeDatePickerField = null },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                                timeInMillis = millis
+                            }
+                            val formattedDate = String.format(
+                                Locale.US,
+                                "%02d/%02d/%04d",
+                                cal.get(Calendar.DAY_OF_MONTH),
+                                cal.get(Calendar.MONTH) + 1,
+                                cal.get(Calendar.YEAR)
+                            )
+                            if (activeDatePickerField == "dob") {
+                                onDobChanged(formattedDate)
+                            } else {
+                                onAdmissionDateChanged(formattedDate)
+                            }
+                        }
+                        activeDatePickerField = null
+                    }
+                ) {
+                    Text("Select")
+                }
             },
-            calendar.get(Calendar.YEAR),
-            calendar.get(Calendar.MONTH),
-            calendar.get(Calendar.DAY_OF_MONTH)
-        ).show()
+            dismissButton = {
+                TextButton(onClick = { activeDatePickerField = null }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
     }
 
     fun isFieldInvalid(value: String): Boolean {
@@ -159,309 +204,313 @@ fun AddStudentContent(
             )
         }
     ) { padding ->
-        Column(
+        AdaptiveCenteredContainer(
+            maxWidth = 940.dp,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .imePadding()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            if (!uiState.isOnline) {
-                com.soumit.technovision.ui.common.OfflineWarningBanner(
-                    message = "Connect to the internet to enroll students."
-                )
-            }
-
-            // Section 1: Personal & Family Information Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+            val personalFamilySection: @Composable () -> Unit = {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
-                    Text(
-                        text = "Personal & Family Information",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-
-                    OutlinedTextField(
-                        value = uiState.fullName,
-                        onValueChange = onFullNameChanged,
-                        label = { Text("Student Full Name *") },
-                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-                        singleLine = true,
-                        isError = isFieldInvalid(uiState.fullName),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    ExposedDropdownMenuBox(
-                        expanded = genderExpanded,
-                        onExpandedChange = { genderExpanded = !genderExpanded },
-                        modifier = Modifier.fillMaxWidth()
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        OutlinedTextField(
-                            value = uiState.selectedGender,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Gender *") },
-                            leadingIcon = { Icon(Icons.Default.Wc, contentDescription = null) },
-                            isError = isFieldInvalid(uiState.selectedGender),
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = genderExpanded) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                        Text(
+                            text = "Personal & Family Information",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
                         )
-                        ExposedDropdownMenu(expanded = genderExpanded, onDismissRequest = { genderExpanded = false }) {
-                            genderOptions.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option) },
-                                    onClick = {
-                                        onGenderChanged(option)
-                                        genderExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
 
-                    OutlinedTextField(
-                        value = uiState.fatherName,
-                        onValueChange = onFatherNameChanged,
-                        label = { Text("Father's Name *") },
-                        leadingIcon = { Icon(Icons.Default.Man, contentDescription = null) },
-                        singleLine = true,
-                        isError = isFieldInvalid(uiState.fatherName),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = uiState.motherName,
-                        onValueChange = onMotherNameChanged,
-                        label = { Text("Mother's Name *") },
-                        leadingIcon = { Icon(Icons.Default.Woman, contentDescription = null) },
-                        singleLine = true,
-                        isError = isFieldInvalid(uiState.motherName),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            // Section 2: Academic & School Details Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Academic & School Details",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-
-                    ExposedDropdownMenuBox(
-                        expanded = schoolExpanded,
-                        onExpandedChange = { schoolExpanded = !schoolExpanded },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
                         OutlinedTextField(
-                            value = uiState.selectedSchool,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("School Name *") },
-                            leadingIcon = { Icon(Icons.Default.School, contentDescription = null) },
-                            isError = isFieldInvalid(uiState.selectedSchool),
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = schoolExpanded) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                        )
-                        ExposedDropdownMenu(expanded = schoolExpanded, onDismissRequest = { schoolExpanded = false }) {
-                            schoolOptions.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option) },
-                                    onClick = {
-                                        onSchoolChanged(option)
-                                        schoolExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    ExposedDropdownMenuBox(
-                        expanded = classExpanded,
-                        onExpandedChange = { classExpanded = !classExpanded },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        OutlinedTextField(
-                            value = uiState.selectedClass,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Class *") },
-                            leadingIcon = { Icon(Icons.Default.Class, contentDescription = null) },
-                            isError = isFieldInvalid(uiState.selectedClass),
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = classExpanded) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                        )
-                        ExposedDropdownMenu(expanded = classExpanded, onDismissRequest = { classExpanded = false }) {
-                            classOptions.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option) },
-                                    onClick = {
-                                        onClassChanged(option)
-                                        classExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showDatePicker(onDobChanged) }
-                    ) {
-                        OutlinedTextField(
-                            value = uiState.dob,
-                            onValueChange = {},
-                            readOnly = true,
+                            value = uiState.fullName,
+                            onValueChange = onFullNameChanged,
+                            label = { Text("Student Full Name *") },
+                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                             singleLine = true,
-                            label = { Text("Date of Birth *") },
-                            isError = isFieldInvalid(uiState.dob),
-                            leadingIcon = { Icon(Icons.Default.Cake, contentDescription = null) },
-                            trailingIcon = {
-                                Icon(Icons.Default.DateRange, contentDescription = "Select DOB")
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Box(
+                            isError = isFieldInvalid(uiState.fullName),
                             modifier = Modifier
-                                .matchParentSize()
-                                .clickable { showDatePicker(onDobChanged) }
+                                .fillMaxWidth()
+                                .tvTextFieldKeyHandling()
                         )
-                    }
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showDatePicker(onAdmissionDateChanged) }
-                    ) {
-                        OutlinedTextField(
-                            value = uiState.admissionDate,
-                            onValueChange = {},
-                            readOnly = true,
-                            singleLine = true,
-                            label = { Text("Admission Date *") },
-                            isError = isFieldInvalid(uiState.admissionDate),
-                            leadingIcon = { Icon(Icons.Default.EventAvailable, contentDescription = null) },
-                            trailingIcon = {
-                                Icon(Icons.Default.DateRange, contentDescription = "Select Admission Date")
-                            },
+                        ExposedDropdownMenuBox(
+                            expanded = genderExpanded,
+                            onExpandedChange = { genderExpanded = !genderExpanded },
                             modifier = Modifier.fillMaxWidth()
-                        )
-                        Box(
+                        ) {
+                            OutlinedTextField(
+                                value = uiState.selectedGender,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Gender *") },
+                                leadingIcon = { Icon(Icons.Default.Wc, contentDescription = null) },
+                                isError = isFieldInvalid(uiState.selectedGender),
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = genderExpanded) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .tvFocusHighlight()
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                            )
+                            ExposedDropdownMenu(expanded = genderExpanded, onDismissRequest = { genderExpanded = false }) {
+                                genderOptions.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option) },
+                                        onClick = {
+                                            onGenderChanged(option)
+                                            genderExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = uiState.fatherName,
+                            onValueChange = onFatherNameChanged,
+                            label = { Text("Father's Name *") },
+                            leadingIcon = { Icon(Icons.Default.Man, contentDescription = null) },
+                            singleLine = true,
+                            isError = isFieldInvalid(uiState.fatherName),
                             modifier = Modifier
-                                .matchParentSize()
-                                .clickable { showDatePicker(onAdmissionDateChanged) }
+                                .fillMaxWidth()
+                                .tvTextFieldKeyHandling()
+                        )
+
+                        OutlinedTextField(
+                            value = uiState.motherName,
+                            onValueChange = onMotherNameChanged,
+                            label = { Text("Mother's Name *") },
+                            leadingIcon = { Icon(Icons.Default.Woman, contentDescription = null) },
+                            singleLine = true,
+                            isError = isFieldInvalid(uiState.motherName),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tvTextFieldKeyHandling()
                         )
                     }
                 }
             }
 
-            // Section 3: Collapsible Weekly Schedule Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            val academicDetailsSection: @Composable () -> Unit = {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { isScheduleExpanded = !isScheduleExpanded },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Weekly Batch Timings *",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isScheduleInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        Text(
+                            text = "Academic & School Details",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        ExposedDropdownMenuBox(
+                            expanded = schoolExpanded,
+                            onExpandedChange = { schoolExpanded = !schoolExpanded },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedTextField(
+                                value = uiState.selectedSchool,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("School Name *") },
+                                leadingIcon = { Icon(Icons.Default.School, contentDescription = null) },
+                                isError = isFieldInvalid(uiState.selectedSchool),
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = schoolExpanded) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = if (isScheduleExpanded) "Tap to collapse" else scheduleSummaryText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (isScheduleInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
-                                maxLines = 1
-                            )
+                            ExposedDropdownMenu(expanded = schoolExpanded, onDismissRequest = { schoolExpanded = false }) {
+                                schoolOptions.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option) },
+                                        onClick = {
+                                            onSchoolChanged(option)
+                                            schoolExpanded = false
+                                        }
+                                    )
+                                }
+                            }
                         }
 
-                        IconButton(onClick = { isScheduleExpanded = !isScheduleExpanded }) {
-                            Icon(
-                                imageVector = if (isScheduleExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = "Toggle Schedule",
-                                tint = if (isScheduleInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        ExposedDropdownMenuBox(
+                            expanded = classExpanded,
+                            onExpandedChange = { classExpanded = !classExpanded },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedTextField(
+                                value = uiState.selectedClass,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Class *") },
+                                leadingIcon = { Icon(Icons.Default.Class, contentDescription = null) },
+                                isError = isFieldInvalid(uiState.selectedClass),
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = classExpanded) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                             )
+                            ExposedDropdownMenu(expanded = classExpanded, onDismissRequest = { classExpanded = false }) {
+                                classOptions.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option) },
+                                        onClick = {
+                                            onClassChanged(option)
+                                            classExpanded = false
+                                        }
+                                    )
+                                }
+                            }
                         }
-                    }
 
-                    if (isScheduleExpanded) {
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        daysOfWeek.forEach { day ->
-                            val currentSlot = uiState.daySchedules[day] ?: "Off"
-                            val isMenuExpanded = (expandedDayMenu == day)
-
-                            ExposedDropdownMenuBox(
-                                expanded = isMenuExpanded,
-                                onExpandedChange = { expandedDayMenu = if (isMenuExpanded) null else day },
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tvFocusHighlight()
+                                .clickable { activeDatePickerField = "dob" }
+                        ) {
+                            OutlinedTextField(
+                                value = uiState.dob,
+                                onValueChange = {},
+                                readOnly = true,
+                                singleLine = true,
+                                label = { Text("Date of Birth *") },
+                                isError = isFieldInvalid(uiState.dob),
+                                leadingIcon = { Icon(Icons.Default.Cake, contentDescription = null) },
+                                trailingIcon = {
+                                    Icon(Icons.Default.DateRange, contentDescription = "Select DOB")
+                                },
                                 modifier = Modifier.fillMaxWidth()
-                            ) {
-                                OutlinedTextField(
-                                    value = currentSlot,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text(day) },
-                                    isError = isScheduleInvalid,
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isMenuExpanded) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clickable { activeDatePickerField = "dob" }
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tvFocusHighlight()
+                                .clickable { activeDatePickerField = "admission" }
+                        ) {
+                            OutlinedTextField(
+                                value = uiState.admissionDate,
+                                onValueChange = {},
+                                readOnly = true,
+                                singleLine = true,
+                                label = { Text("Admission Date *") },
+                                isError = isFieldInvalid(uiState.admissionDate),
+                                leadingIcon = { Icon(Icons.Default.EventAvailable, contentDescription = null) },
+                                trailingIcon = {
+                                    Icon(Icons.Default.DateRange, contentDescription = "Select Admission Date")
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clickable { activeDatePickerField = "admission" }
+                            )
+                        }
+                    }
+                }
+            }
+
+            val scheduleSection: @Composable () -> Unit = {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { isScheduleExpanded = !isScheduleExpanded }
+                                .tvFocusHighlight(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Weekly Batch Timings *",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isScheduleInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                 )
-                                ExposedDropdownMenu(
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = if (isScheduleExpanded) "Tap to collapse" else scheduleSummaryText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isScheduleInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                                    maxLines = 1
+                                )
+                            }
+
+                            IconButton(onClick = { isScheduleExpanded = !isScheduleExpanded }) {
+                                Icon(
+                                    imageVector = if (isScheduleExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = "Toggle Schedule",
+                                    tint = if (isScheduleInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+
+                        if (isScheduleExpanded) {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            daysOfWeek.forEach { day ->
+                                val currentSlot = uiState.daySchedules[day] ?: "Off"
+                                val isMenuExpanded = (expandedDayMenu == day)
+
+                                ExposedDropdownMenuBox(
                                     expanded = isMenuExpanded,
-                                    onDismissRequest = { expandedDayMenu = null }
+                                    onExpandedChange = { expandedDayMenu = if (isMenuExpanded) null else day },
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    timeSlotOptions.forEach { slot ->
-                                        DropdownMenuItem(
-                                            text = { Text(slot) },
-                                            onClick = {
-                                                onDayScheduleChanged(day, slot)
-                                                expandedDayMenu = null
-                                            }
-                                        )
+                                    OutlinedTextField(
+                                        value = currentSlot,
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text(day) },
+                                        isError = isScheduleInvalid,
+                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isMenuExpanded) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                                    )
+                                    ExposedDropdownMenu(
+                                        expanded = isMenuExpanded,
+                                        onDismissRequest = { expandedDayMenu = null }
+                                    ) {
+                                        timeSlotOptions.forEach { slot ->
+                                            DropdownMenuItem(
+                                                text = { Text(slot) },
+                                                onClick = {
+                                                    onDayScheduleChanged(day, slot)
+                                                    expandedDayMenu = null
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -470,96 +519,150 @@ fun AddStudentContent(
                 }
             }
 
-            // Section 4: Contact & Billing Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+            val contactBillingSection: @Composable () -> Unit = {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
-                    Text(
-                        text = "Contact & Payment",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Contact & Payment",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
 
-                    OutlinedTextField(
-                        value = uiState.monthlyInstallment,
-                        onValueChange = onMonthlyInstallmentChanged,
-                        label = { Text("Monthly Payment (₹) *") },
-                        leadingIcon = { Icon(Icons.Default.CurrencyRupee, contentDescription = null) },
-                        singleLine = true,
-                        isError = isFieldInvalid(uiState.monthlyInstallment),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        OutlinedTextField(
+                            value = uiState.monthlyInstallment,
+                            onValueChange = onMonthlyInstallmentChanged,
+                            label = { Text("Monthly Payment (₹) *") },
+                            leadingIcon = { Icon(Icons.Default.CurrencyRupee, contentDescription = null) },
+                            singleLine = true,
+                            isError = isFieldInvalid(uiState.monthlyInstallment),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tvTextFieldKeyHandling()
+                        )
 
-                    OutlinedTextField(
-                        value = uiState.phone,
-                        onValueChange = onPhoneChanged,
-                        label = { Text("Phone Number *") },
-                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
-                        singleLine = true,
-                        isError = isFieldInvalid(uiState.phone),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        OutlinedTextField(
+                            value = uiState.phone,
+                            onValueChange = onPhoneChanged,
+                            label = { Text("Phone Number *") },
+                            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
+                            singleLine = true,
+                            isError = isFieldInvalid(uiState.phone),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tvTextFieldKeyHandling()
+                        )
 
-                    OutlinedTextField(
-                        value = uiState.altPhone,
-                        onValueChange = onAltPhoneChanged,
-                        label = { Text("Alternative Phone Number (Optional)") },
-                        leadingIcon = { Icon(Icons.Default.PhoneAndroid, contentDescription = null) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            if (uiState.isLoading) {
-                Box(modifier = Modifier.fillMaxWidth().height(50.dp), contentAlignment = Alignment.Center) {
-                    LoadingIndicator()
-                }
-            } else {
-                Button(
-                    onClick = onEnrollClicked,
-                    enabled = uiState.isOnline,
-                    modifier = Modifier.fillMaxWidth().height(50.dp)
-                ) {
-                    if (!uiState.isOnline) {
-                        Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Requires Internet (Offline)", style = MaterialTheme.typography.titleSmall)
-                    } else {
-                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Enroll Student", style = MaterialTheme.typography.titleSmall)
+                        OutlinedTextField(
+                            value = uiState.altPhone,
+                            onValueChange = onAltPhoneChanged,
+                            label = { Text("Alternative Phone Number (Optional)") },
+                            leadingIcon = { Icon(Icons.Default.PhoneAndroid, contentDescription = null) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
+                        )
                     }
                 }
             }
 
-            if (uiState.errorMessage != null) {
-                Text(
-                    text = uiState.errorMessage,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (!uiState.isOnline) {
+                    com.soumit.technovision.ui.common.OfflineWarningBanner(
+                        message = "Connect to the internet to enroll students."
+                    )
+                }
 
-            Spacer(modifier = Modifier.height(24.dp))
+                if (uiConfig.isExpanded) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(0.5f),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            personalFamilySection()
+                            contactBillingSection()
+                        }
+                        Column(
+                            modifier = Modifier.weight(0.5f),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            academicDetailsSection()
+                            scheduleSection()
+                        }
+                    }
+                } else {
+                    personalFamilySection()
+                    academicDetailsSection()
+                    scheduleSection()
+                    contactBillingSection()
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                if (uiState.isLoading) {
+                    Box(modifier = Modifier.fillMaxWidth().height(50.dp), contentAlignment = Alignment.Center) {
+                        LoadingIndicator()
+                    }
+                } else {
+                    Button(
+                        onClick = onEnrollClicked,
+                        enabled = uiState.isOnline,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .tvFocusHighlight()
+                    ) {
+                        if (!uiState.isOnline) {
+                            Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Requires Internet (Offline)", style = MaterialTheme.typography.titleSmall)
+                        } else {
+                            Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Enroll Student", style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                }
+
+                if (uiState.errorMessage != null) {
+                    Text(
+                        text = uiState.errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+            }
         }
     }
 }
 
 @Preview(name = "Light Mode", showBackground = true)
+@TabletAndTvLightPreviews
 @Composable
 fun AddStudentScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -584,6 +687,7 @@ fun AddStudentScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@TabletAndTvDarkPreviews
 @Composable
 fun AddStudentScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

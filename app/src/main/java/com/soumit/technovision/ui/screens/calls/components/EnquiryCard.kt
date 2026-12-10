@@ -2,6 +2,7 @@ package com.soumit.technovision.ui.screens.calls.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
@@ -9,6 +10,7 @@ import androidx.compose.material.icons.automirrored.filled.PhoneCallback
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -16,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.soumit.technovision.data.model.EnquiryModel
+import com.soumit.technovision.ui.common.tvFocusHighlight
 
 @Composable
 fun EnquiryCard(
@@ -26,10 +29,11 @@ fun EnquiryCard(
     onLogCallClick: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    onEnrollClick: () -> Unit
+    onEnrollClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    var showMenu by remember { mutableStateOf(false) }
-    var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var showMenu by rememberSaveable { mutableStateOf(false) }
+    var showDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
 
     val isDue = enquiry.nextFollowUpDate.isNotBlank() &&
             enquiry.nextFollowUpDate <= todayDate &&
@@ -45,7 +49,7 @@ fun EnquiryCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = if (isDue) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.12f)
             else MaterialTheme.colorScheme.surface
@@ -138,7 +142,12 @@ fun EnquiryCard(
                     StatusBadge(status = enquiry.status)
 
                     Box {
-                        IconButton(onClick = { showMenu = true }, modifier = Modifier.size(32.dp)) {
+                        IconButton(
+                            onClick = { showMenu = true },
+                            modifier = Modifier
+                                .size(32.dp)
+                                .tvFocusHighlight(shape = CircleShape)
+                        ) {
                             Icon(Icons.Default.MoreVert, contentDescription = "Options", modifier = Modifier.size(18.dp))
                         }
                         DropdownMenu(
@@ -187,7 +196,9 @@ fun EnquiryCard(
             ) {
                 OutlinedButton(
                     onClick = onCallClick,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvFocusHighlight(),
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
                 ) {
                     Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -197,7 +208,9 @@ fun EnquiryCard(
 
                 FilledTonalButton(
                     onClick = onWhatsAppClick,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvFocusHighlight(),
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -207,7 +220,9 @@ fun EnquiryCard(
 
                 FilledTonalButton(
                     onClick = onLogCallClick,
-                    modifier = Modifier.weight(1.1f),
+                    modifier = Modifier
+                        .weight(1.1f)
+                        .tvFocusHighlight(),
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
                 ) {
                     Icon(Icons.AutoMirrored.Filled.PhoneCallback, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -220,7 +235,9 @@ fun EnquiryCard(
                 ) {
                     Button(
                         onClick = onEnrollClick,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .tvFocusHighlight(),
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
                     ) {
                         Icon(Icons.Default.School, contentDescription = null, modifier = Modifier.size(16.dp))

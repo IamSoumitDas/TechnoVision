@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+
+    <!-- Deep Indigo Gradient Background -->
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="320"
+                android:endY="180"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item
+                    android:color="#FF151832"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF292652"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle Glow -->
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="160"
+                android:centerY="85"
+                android:gradientRadius="140"
+                android:type="radial">
+                <item
+                    android:color="#386366F1"
+                    android:offset="0.0" />
+                <item
+                    android:color="#00151832"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Centered TechnoVision Emblem (scaled 1.6x around center) -->
+    <group
+        android:translateX="73.6"
+        android:translateY="3.6"
+        android:scaleX="1.6"
+        android:scaleY="1.6">
+        <!-- Floating T crossbar -->
+        <path
+            android:fillColor="#FFB4C2FF"
+            android:pathData="M32.4,29.5L75.6,29.5A3.4,3.4 0 0 1 79,32.9A3.4,3.4 0 0 1 75.6,36.3L32.4,36.3A3.4,3.4 0 0 1 29,32.9A3.4,3.4 0 0 1 32.4,29.5Z" />
+
+        <!-- Short T stem -->
+        <path
+            android:fillColor="#FFB4C2FF"
+            android:pathData="M50.9,33L57.1,33L57.1,44.4A3.1,3.1 0 0 1 54,47.5A3.1,3.1 0 0 1 50.9,44.4Z" />
+
+        <!-- Outer V frame -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M33,41.5L54,79L75,41.5"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="6.8" />
+
+        <!-- Center Vision diamond node -->
+        <path android:pathData="M54,49.5L59,54.5L54,59.5L49,54.5Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="54"
+                    android:endY="59.5"
+                    android:startX="54"
+                    android:startY="49.5"
+                    android:type="linear">
+                    <item
+                        android:color="#FF7DD3FC"
+                        android:offset="0.0" />
+                    <item
+                        android:color="#FF0EA5E9"
+                        android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

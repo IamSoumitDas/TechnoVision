@@ -2,8 +2,10 @@ package com.soumit.technovision.ui.screens.classtimings
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
@@ -21,6 +23,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.ui.common.ConnectedButtonOption
 import com.soumit.technovision.ui.common.ExpressiveConnectedButtonGroup
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.AttendanceUtils
 
@@ -51,6 +58,9 @@ fun ClassTimingsContent(
     val weekDays = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val uiConfig = LocalDeviceUiConfig.current
+    val todayGridState = rememberLazyGridState()
+    val weekGridState = rememberLazyGridState()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -75,7 +85,7 @@ fun ClassTimingsContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp),
+                .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             val viewOptions = listOf("Today", "This Week")
@@ -112,8 +122,15 @@ fun ClassTimingsContent(
                             )
                         }
                     } else {
-                        LazyColumn(
+                        LazyVerticalGrid(
+                            columns = if (uiConfig.isMediumOrWider) {
+                                GridCells.Adaptive(uiConfig.gridMinCellWidth)
+                            } else {
+                                GridCells.Fixed(1)
+                            },
+                            state = todayGridState,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
                             items(
@@ -124,7 +141,9 @@ fun ClassTimingsContent(
                                 TimeSlotBatchCard(
                                     timeSlot = slot,
                                     students = students,
-                                    modifier = Modifier.animateItem()
+                                    modifier = Modifier
+                                        .animateItem()
+                                        .tvFocusHighlight()
                                 )
                             }
                         }
@@ -150,8 +169,15 @@ fun ClassTimingsContent(
                             )
                         }
                     } else {
-                        LazyColumn(
+                        LazyVerticalGrid(
+                            columns = if (uiConfig.isMediumOrWider) {
+                                GridCells.Adaptive(uiConfig.gridMinCellWidth)
+                            } else {
+                                GridCells.Fixed(1)
+                            },
+                            state = weekGridState,
                             verticalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
                             items(
@@ -162,7 +188,9 @@ fun ClassTimingsContent(
                                 DayScheduleCard(
                                     dayName = day,
                                     slotsWithStudents = slotList,
-                                    modifier = Modifier.animateItem()
+                                    modifier = Modifier
+                                        .animateItem()
+                                        .tvFocusHighlight()
                                 )
                             }
                         }
@@ -340,6 +368,7 @@ fun DayScheduleCard(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
+@TabletAndTvLightPreviews
 @Composable
 fun ClassTimingsScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -355,6 +384,7 @@ fun ClassTimingsScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@TabletAndTvDarkPreviews
 @Composable
 fun ClassTimingsScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

@@ -3,14 +3,18 @@ package com.soumit.technovision.ui.screens.activityhistory
 import android.content.res.Configuration
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -21,6 +25,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.firebase.Timestamp
 import com.soumit.technovision.data.model.LogModel
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.text.SimpleDateFormat
 import java.util.*
@@ -60,7 +69,7 @@ fun ActivityHistoryContent(
         SimpleDateFormat("dd-MM-yyyy", Locale.US).format(cal.time)
     }
 
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
 
     val classTimeSlots = listOf(
         "All Slots",
@@ -201,7 +210,7 @@ fun ActivityHistoryContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp),
+                .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -217,6 +226,7 @@ fun ActivityHistoryContent(
                         onShowAllHistoryChanged(false)
                         onCustomDateSelected(null)
                     },
+                    modifier = Modifier.tvFocusHighlight(),
                     label = { Text("Today ($todayLogsCount)") },
                     leadingIcon = {
                         Icon(
@@ -233,6 +243,7 @@ fun ActivityHistoryContent(
                         onShowAllHistoryChanged(true)
                         onCustomDateSelected(null)
                     },
+                    modifier = Modifier.tvFocusHighlight(),
                     label = { Text("All History (${uiState.logs.size})") },
                     leadingIcon = {
                         Icon(
@@ -247,6 +258,7 @@ fun ActivityHistoryContent(
                     InputChip(
                         selected = true,
                         onClick = { showDatePicker = true },
+                        modifier = Modifier.tvFocusHighlight(),
                         label = { Text(uiState.selectedCustomDate) },
                         leadingIcon = {
                             Icon(
@@ -271,7 +283,8 @@ fun ActivityHistoryContent(
                 } else {
                     OutlinedButton(
                         onClick = { showDatePicker = true },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.tvFocusHighlight()
                     ) {
                         Icon(
                             Icons.Default.DateRange,
@@ -301,7 +314,8 @@ fun ActivityHistoryContent(
                         FilterChip(
                             selected = uiState.selectedTimeSlot == slot,
                             onClick = { onTimeSlotSelected(slot) },
-                            label = { Text(slot, style = MaterialTheme.typography.labelSmall) }
+                            label = { Text(slot, style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.tvFocusHighlight()
                         )
                     }
                 }
@@ -317,7 +331,8 @@ fun ActivityHistoryContent(
                     FilterChip(
                         selected = uiState.selectedCategory == category,
                         onClick = { onCategorySelected(category) },
-                        label = { Text(category) }
+                        label = { Text(category) },
+                        modifier = Modifier.tvFocusHighlight()
                     )
                 }
             }
@@ -398,13 +413,22 @@ fun ActivityHistoryContent(
                     }
                 }
             } else {
-                LazyColumn(
+                val uiConfig = LocalDeviceUiConfig.current
+                val gridState = rememberLazyGridState()
+                LazyVerticalGrid(
+                    columns = if (uiConfig.isMediumOrWider) {
+                        GridCells.Adaptive(uiConfig.gridMinCellWidth)
+                    } else {
+                        GridCells.Fixed(1)
+                    },
+                    state = gridState,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     if (uiState.showAllHistory && uiState.selectedCustomDate == null) {
                         groupedLogs.forEach { (dateStr, logsForDate) ->
-                            item(key = "header_$dateStr") {
+                            item(key = "header_$dateStr", span = { GridItemSpan(maxLineSpan) }) {
                                 val friendlyHeader = when (dateStr) {
                                     todayDateStr -> "Today ($dateStr)"
                                     yesterdayDateStr -> "Yesterday ($dateStr)"
@@ -438,7 +462,9 @@ fun ActivityHistoryContent(
                                 LogCard(
                                     log = log,
                                     userMap = uiState.userMap,
-                                    modifier = Modifier.animateItem()
+                                    modifier = Modifier
+                                        .animateItem()
+                                        .tvFocusHighlight()
                                 )
                             }
                         }
@@ -447,17 +473,20 @@ fun ActivityHistoryContent(
                             LogCard(
                                 log = log,
                                 userMap = uiState.userMap,
-                                modifier = Modifier.animateItem()
+                                modifier = Modifier
+                                    .animateItem()
+                                    .tvFocusHighlight()
                             )
                         }
 
                         if (!uiState.showAllHistory && uiState.selectedCustomDate == null && olderLogsCount > 0) {
-                            item(key = "show_all_history_bottom_btn") {
+                            item(key = "show_all_history_bottom_btn", span = { GridItemSpan(maxLineSpan) }) {
                                 OutlinedCard(
                                     onClick = { onShowAllHistoryChanged(true) },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 8.dp),
+                                        .padding(vertical = 8.dp)
+                                        .tvFocusHighlight(),
                                     colors = CardDefaults.outlinedCardColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                                     )
@@ -641,6 +670,7 @@ fun LogCard(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
+@TabletAndTvLightPreviews
 @Composable
 fun ActivityHistoryScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -660,6 +690,7 @@ fun ActivityHistoryScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@TabletAndTvDarkPreviews
 @Composable
 fun ActivityHistoryScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

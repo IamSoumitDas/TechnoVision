@@ -9,11 +9,14 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.soumit.technovision.data.model.EnquiryModel
+import com.soumit.technovision.ui.common.tvFocusHighlight
+import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -22,9 +25,9 @@ fun BulkImportBottomSheet(
     onDismiss: () -> Unit,
     onImport: (rawText: String, source: String, date: String) -> Unit
 ) {
-    var rawText by remember { mutableStateOf("") }
-    var source by remember { mutableStateOf("Management") }
-    var followUpDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    var rawText by rememberSaveable { mutableStateOf("") }
+    var source by rememberSaveable { mutableStateOf("Management") }
+    var followUpDate by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
 
     // Real-time parsed phone numbers count
     val parsedCount by remember(rawText) {
@@ -84,7 +87,9 @@ fun BulkImportBottomSheet(
                 },
                 minLines = 5,
                 maxLines = 8,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
             )
 
             // Detected count badge
@@ -175,6 +180,7 @@ fun BulkImportBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
+                    .tvFocusHighlight()
             ) {
                 Text(if (parsedCount > 0) "Import $parsedCount Numbers" else "Paste Numbers to Import")
             }

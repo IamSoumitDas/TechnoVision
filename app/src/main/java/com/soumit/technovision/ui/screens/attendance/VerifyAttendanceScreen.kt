@@ -3,14 +3,19 @@ package com.soumit.technovision.ui.screens.attendance
 import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -21,6 +26,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.TeacherAttendanceRequestModel
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.AttendanceUtils
 
@@ -63,8 +73,10 @@ fun VerifyAttendanceContent(
     onVerify: (TeacherAttendanceRequestModel) -> Unit,
     onReject: (TeacherAttendanceRequestModel) -> Unit
 ) {
-    var selectedFilter by remember { mutableStateOf("All") }
+    var selectedFilter by rememberSaveable { mutableStateOf("All") }
     val filterOptions = listOf("All", "Pending", "Verified", "Rejected")
+    val uiConfig = LocalDeviceUiConfig.current
+    val gridState = rememberLazyGridState()
 
     val filteredRequests = remember(uiState.requests, selectedFilter) {
         when (selectedFilter) {
@@ -101,7 +113,7 @@ fun VerifyAttendanceContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp),
+                .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (!uiState.isOnline) {
@@ -149,14 +161,17 @@ fun VerifyAttendanceContent(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 filterOptions.forEach { filter ->
                     FilterChip(
                         selected = selectedFilter == filter,
                         onClick = { selectedFilter = filter },
-                        label = { Text(filter) }
+                        label = { Text(filter) },
+                        modifier = Modifier.tvFocusHighlight()
                     )
                 }
             }
@@ -174,8 +189,15 @@ fun VerifyAttendanceContent(
                     )
                 }
             } else {
-                LazyColumn(
+                LazyVerticalGrid(
+                    columns = if (uiConfig.isMediumOrWider) {
+                        GridCells.Adaptive(uiConfig.gridMinCellWidth)
+                    } else {
+                        GridCells.Fixed(1)
+                    },
+                    state = gridState,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(filteredRequests, key = { it.id }, contentType = { "verification_request" }) { request ->
@@ -185,7 +207,9 @@ fun VerifyAttendanceContent(
                             isOnline = uiState.isOnline,
                             onVerify = { onVerify(request) },
                             onReject = { onReject(request) },
-                            modifier = Modifier.animateItem()
+                            modifier = Modifier
+                                .animateItem()
+                                .tvFocusHighlight()
                         )
                     }
                 }
@@ -206,7 +230,7 @@ fun AdminVerifyRequestCard(
     val isVerified = request.status.trim().equals("Verified", ignoreCase = true)
     val isRejected = request.status.trim().equals("Rejected", ignoreCase = true)
     val isPending = request.status.trim().equals("Pending", ignoreCase = true) || (!isVerified && !isRejected)
-    var showRejectDialog by remember { mutableStateOf(false) }
+    var showRejectDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showRejectDialog) {
         AlertDialog(
@@ -332,7 +356,9 @@ fun AdminVerifyRequestCard(
                         OutlinedButton(
                             onClick = { showRejectDialog = true },
                             enabled = isOnline,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .tvFocusHighlight(),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             ),
@@ -345,7 +371,9 @@ fun AdminVerifyRequestCard(
                         Button(
                             onClick = onVerify,
                             enabled = isOnline,
-                            modifier = Modifier.weight(1.5f)
+                            modifier = Modifier
+                                .weight(1.5f)
+                                .tvFocusHighlight()
                         ) {
                             if (!isOnline) {
                                 Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.size(16.dp).padding(end = 4.dp))
@@ -385,6 +413,7 @@ fun AdminVerifyRequestCard(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
+@TabletAndTvLightPreviews
 @Composable
 fun VerifyAttendanceScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -404,6 +433,7 @@ fun VerifyAttendanceScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@TabletAndTvDarkPreviews
 @Composable
 fun VerifyAttendanceScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

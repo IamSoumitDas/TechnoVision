@@ -7,16 +7,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,7 +37,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.firebase.Timestamp
 import com.soumit.technovision.data.model.TeacherAttendanceRequestModel
+import com.soumit.technovision.ui.common.AdaptiveTwoPaneLayout
+import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewData
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.AttendanceUtils
 import java.text.SimpleDateFormat
@@ -77,9 +88,11 @@ fun AttendanceRecordContent(
     val todayYear = remember { todayCal.get(Calendar.YEAR) }
     val todayMonth = remember { todayCal.get(Calendar.MONTH) }
 
-    var selectedDayInMonth by remember { mutableStateOf(initialSelectedDayInMonth) }
-    var selectedTeacherFilter by remember { mutableStateOf(initialSelectedTeacherFilter) }
-    var selectedStatusFilter by remember { mutableStateOf(initialSelectedStatusFilter) }
+    var selectedDayInMonth by rememberSaveable { mutableStateOf(initialSelectedDayInMonth) }
+    var selectedTeacherFilter by rememberSaveable { mutableStateOf(initialSelectedTeacherFilter) }
+    var selectedStatusFilter by rememberSaveable { mutableStateOf(initialSelectedStatusFilter) }
+    val uiConfig = LocalDeviceUiConfig.current
+    val gridState = rememberLazyGridState()
 
     val monthRecords = remember(uiState.requests, uiState.selectedYear, uiState.selectedMonth) {
         uiState.requests.filter { record ->
@@ -179,165 +192,157 @@ fun AttendanceRecordContent(
             )
         }
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                MonthNavigatorCard(
-                    monthTitle = selectedMonthDisplayName,
-                    isCurrentMonth = isCurrentRealMonth,
-                    onPreviousMonth = {
-                        selectedDayInMonth = null
-                        if (uiState.selectedMonth == 0) {
-                            onMonthChanged(uiState.selectedYear - 1, 11)
-                        } else {
-                            onMonthChanged(uiState.selectedYear, uiState.selectedMonth - 1)
-                        }
-                    },
-                    onNextMonth = {
-                        selectedDayInMonth = null
-                        if (uiState.selectedMonth == 11) {
-                            onMonthChanged(uiState.selectedYear + 1, 0)
-                        } else {
-                            onMonthChanged(uiState.selectedYear, uiState.selectedMonth + 1)
-                        }
-                    },
-                    onResetToCurrentMonth = {
-                        selectedDayInMonth = null
-                        onMonthChanged(todayYear, todayMonth)
+        val monthNavigatorBlock: @Composable () -> Unit = {
+            MonthNavigatorCard(
+                monthTitle = selectedMonthDisplayName,
+                isCurrentMonth = isCurrentRealMonth,
+                onPreviousMonth = {
+                    selectedDayInMonth = null
+                    if (uiState.selectedMonth == 0) {
+                        onMonthChanged(uiState.selectedYear - 1, 11)
+                    } else {
+                        onMonthChanged(uiState.selectedYear, uiState.selectedMonth - 1)
                     }
-                )
-            }
+                },
+                onNextMonth = {
+                    selectedDayInMonth = null
+                    if (uiState.selectedMonth == 11) {
+                        onMonthChanged(uiState.selectedYear + 1, 0)
+                    } else {
+                        onMonthChanged(uiState.selectedYear, uiState.selectedMonth + 1)
+                    }
+                },
+                onResetToCurrentMonth = {
+                    selectedDayInMonth = null
+                    onMonthChanged(todayYear, todayMonth)
+                }
+            )
+        }
 
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                    ),
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        val distributionCardBlock: @Composable () -> Unit = {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                ),
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = "Faculty Class Distribution",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                        Text(
+                            text = "Faculty Class Distribution",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
 
-                            if (selectedTeacherFilter != null) {
-                                TextButton(
-                                    onClick = { selectedTeacherFilter = null },
-                                    contentPadding = PaddingValues(horizontal = 8.dp)
-                                ) {
-                                    Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Show All")
-                                }
+                        if (selectedTeacherFilter != null) {
+                            TextButton(
+                                onClick = { selectedTeacherFilter = null },
+                                contentPadding = PaddingValues(horizontal = 8.dp)
+                            ) {
+                                Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Show All")
                             }
                         }
+                    }
 
-                        if (uiState.teacherSummaries.isEmpty()) {
-                            Text(
-                                text = "No faculty data logged yet.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
-                        } else {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                for (summary in uiState.teacherSummaries) {
-                                    val isSelected = selectedTeacherFilter.equals(summary.teacherName, ignoreCase = true)
-                                    val progress = if (totalMonthClasses > 0) {
-                                        summary.monthClassesCount.toFloat() / totalMonthClasses.toFloat()
-                                    } else 0f
+                    if (uiState.teacherSummaries.isEmpty()) {
+                        Text(
+                            text = "No faculty data logged yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            for (summary in uiState.teacherSummaries) {
+                                val isSelected = selectedTeacherFilter.equals(summary.teacherName, ignoreCase = true)
+                                val progress = if (totalMonthClasses > 0) {
+                                    summary.monthClassesCount.toFloat() / totalMonthClasses.toFloat()
+                                } else 0f
 
-                                    Surface(
-                                        onClick = {
-                                            selectedTeacherFilter = if (isSelected) null else summary.teacherName
-                                        },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.secondaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.surface
-                                        },
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                        ),
-                                        modifier = Modifier.fillMaxWidth()
+                                Surface(
+                                    onClick = {
+                                        selectedTeacherFilter = if (isSelected) null else summary.teacherName
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .tvFocusHighlight(shape = RoundedCornerShape(12.dp))
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Row(
-                                                modifier = Modifier.fillMaxWidth(),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier.weight(1f)
                                             ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                    modifier = Modifier.weight(1f)
-                                                ) {
-                                                    if (isSelected) {
-                                                        Icon(
-                                                            imageVector = Icons.Default.Check,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(16.dp),
-                                                            tint = MaterialTheme.colorScheme.primary
-                                                        )
-                                                    }
-                                                    Text(
-                                                        text = summary.teacherName,
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                        color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+                                                if (isSelected) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(16.dp),
+                                                        tint = MaterialTheme.colorScheme.primary
                                                     )
                                                 }
-
                                                 Text(
-                                                    text = "${summary.monthClassesCount} ${if (summary.monthClassesCount == 1) "class" else "classes"}",
+                                                    text = summary.teacherName,
                                                     style = MaterialTheme.typography.bodyMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.primary
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
                                                 )
                                             }
 
-                                            if (totalMonthClasses > 0) {
-                                                LinearProgressIndicator(
-                                                    progress = { progress },
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(4.dp)
-                                                        .clip(RoundedCornerShape(2.dp)),
-                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                                                )
-                                            }
+                                            Text(
+                                                text = "${summary.monthClassesCount} ${if (summary.monthClassesCount == 1) "class" else "classes"}",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+
+                                        if (totalMonthClasses > 0) {
+                                            LinearProgressIndicator(
+                                                progress = { progress },
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(4.dp)
+                                                    .clip(RoundedCornerShape(2.dp)),
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                            )
                                         }
                                     }
                                 }
@@ -346,151 +351,276 @@ fun AttendanceRecordContent(
                     }
                 }
             }
+        }
 
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Attendance Log (${filteredLogRecords.size})",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+        val logHeaderBlock: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Attendance Log (${filteredLogRecords.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
 
-                        if (selectedDayInMonth != null || selectedTeacherFilter != null || selectedStatusFilter != "All") {
-                            TextButton(
-                                onClick = {
-                                    selectedDayInMonth = null
-                                    selectedTeacherFilter = null
-                                    selectedStatusFilter = "All"
-                                }
-                            ) {
-                                Text("Reset Filters")
+                    if (selectedDayInMonth != null || selectedTeacherFilter != null || selectedStatusFilter != "All") {
+                        TextButton(
+                            onClick = {
+                                selectedDayInMonth = null
+                                selectedTeacherFilter = null
+                                selectedStatusFilter = "All"
                             }
+                        ) {
+                            Text("Reset Filters")
                         }
                     }
+                }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val statuses = listOf("All", "Verified", "Pending", "Rejected")
-                        statuses.forEach { status ->
-                            val isSelected = selectedStatusFilter == status
-                            val chipColor = attendanceStatusColor(status)
-                            val isStatusChip = status != "All"
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { selectedStatusFilter = status },
-                                label = {
-                                    Text(
-                                        text = status,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = if (isStatusChip) chipColor.copy(alpha = 0.06f) else Color.Transparent,
-                                    labelColor = if (isStatusChip) chipColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    selectedContainerColor = chipColor.copy(alpha = 0.14f),
-                                    selectedLabelColor = chipColor
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = isSelected,
-                                    borderColor = if (isStatusChip) chipColor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant,
-                                    selectedBorderColor = chipColor.copy(alpha = 0.55f),
-                                    borderWidth = 1.dp,
-                                    selectedBorderWidth = 1.dp
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val statuses = listOf("All", "Verified", "Pending", "Rejected")
+                    statuses.forEach { status ->
+                        val isSelected = selectedStatusFilter == status
+                        val chipColor = attendanceStatusColor(status)
+                        val isStatusChip = status != "All"
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { selectedStatusFilter = status },
+                            modifier = Modifier.tvFocusHighlight(),
+                            label = {
+                                Text(
+                                    text = status,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = if (isStatusChip) chipColor.copy(alpha = 0.06f) else Color.Transparent,
+                                labelColor = if (isStatusChip) chipColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedContainerColor = chipColor.copy(alpha = 0.14f),
+                                selectedLabelColor = chipColor
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isSelected,
+                                borderColor = if (isStatusChip) chipColor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant,
+                                selectedBorderColor = chipColor.copy(alpha = 0.55f),
+                                borderWidth = 1.dp,
+                                selectedBorderWidth = 1.dp
                             )
-                        }
+                        )
+                    }
 
-                        if (selectedDayInMonth != null) {
-                            SuggestionChip(
-                                onClick = { selectedDayInMonth = null },
-                                label = {
-                                    Text("Day: $selectedDayInMonth $selectedMonthDisplayName ✕")
-                                }
-                            )
-                        }
+                    if (selectedDayInMonth != null) {
+                        SuggestionChip(
+                            onClick = { selectedDayInMonth = null },
+                            label = {
+                                Text("Day: $selectedDayInMonth $selectedMonthDisplayName ✕")
+                            }
+                        )
+                    }
 
-                        if (selectedTeacherFilter != null) {
-                            SuggestionChip(
-                                onClick = { selectedTeacherFilter = null },
-                                label = {
-                                    Text("Faculty: $selectedTeacherFilter ✕")
-                                }
-                            )
-                        }
+                    if (selectedTeacherFilter != null) {
+                        SuggestionChip(
+                            onClick = { selectedTeacherFilter = null },
+                            label = {
+                                Text("Faculty: $selectedTeacherFilter ✕")
+                            }
+                        )
                     }
                 }
             }
+        }
 
-            if (uiState.isLoading) {
-                item {
-                    Box(
+        if (uiConfig.isExpanded) {
+            AdaptiveTwoPaneLayout(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 16.dp),
+                primaryWeight = 0.42f,
+                secondaryWeight = 0.58f,
+                primaryPane = {
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 32.dp),
-                        contentAlignment = Alignment.Center
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        LoadingIndicator(modifier = Modifier.size(36.dp))
+                        monthNavigatorBlock()
+                        distributionCardBlock()
                     }
-                }
-            } else if (filteredLogRecords.isEmpty()) {
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                        ),
-                        shape = RoundedCornerShape(16.dp)
+                },
+                secondaryPane = {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        logHeaderBlock()
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(300.dp),
+                            state = gridState,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxSize()
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.EventBusy,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.size(36.dp)
-                            )
-                            Text(
-                                text = "No Attendance Records",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "There are no faculty attendance sessions logged for the selected criteria.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline,
-                                textAlign = TextAlign.Center
-                            )
+                            if (uiState.isLoading) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 32.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        LoadingIndicator(modifier = Modifier.size(36.dp))
+                                    }
+                                }
+                            } else if (filteredLogRecords.isEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                        ),
+                                        shape = RoundedCornerShape(16.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(28.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.EventBusy,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.outline,
+                                                modifier = Modifier.size(36.dp)
+                                            )
+                                            Text(
+                                                text = "No Attendance Records",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = "There are no faculty attendance sessions logged for the selected criteria.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.outline,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                items(filteredLogRecords, key = { it.id }, contentType = { "attendance_record" }) { record ->
+                                    val resolvedName = uiState.userMap[record.teacherId]
+                                        ?: uiState.userMap[record.teacherName]
+                                        ?: record.teacherName.ifBlank { "Faculty Member" }
+                                    AttendanceLogCard(
+                                        record = record,
+                                        resolvedTeacherName = resolvedName,
+                                        userMap = uiState.userMap,
+                                        onDaySelected = { selectedDayInMonth = it },
+                                        modifier = Modifier
+                                            .animateItem()
+                                            .tvFocusHighlight()
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            } else {
-                items(filteredLogRecords, key = { it.id }, contentType = { "attendance_record" }) { record ->
-                    val resolvedName = uiState.userMap[record.teacherId]
-                        ?: uiState.userMap[record.teacherName]
-                        ?: record.teacherName.ifBlank { "Faculty Member" }
-                    AttendanceLogCard(
-                        record = record,
-                        resolvedTeacherName = resolvedName,
-                        userMap = uiState.userMap,
-                        onDaySelected = { selectedDayInMonth = it },
-                        modifier = Modifier.animateItem()
-                    )
+            )
+        } else {
+            LazyVerticalGrid(
+                columns = if (uiConfig.isMediumOrWider) GridCells.Adaptive(uiConfig.gridMinCellWidth) else GridCells.Fixed(1),
+                state = gridState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    monthNavigatorBlock()
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    distributionCardBlock()
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    logHeaderBlock()
+                }
+
+                if (uiState.isLoading) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            LoadingIndicator(modifier = Modifier.size(36.dp))
+                        }
+                    }
+                } else if (filteredLogRecords.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            ),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(28.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.EventBusy,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.outline,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Text(
+                                    text = "No Attendance Records",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "There are no faculty attendance sessions logged for the selected criteria.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.outline,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(filteredLogRecords, key = { it.id }, contentType = { "attendance_record" }) { record ->
+                        val resolvedName = uiState.userMap[record.teacherId]
+                            ?: uiState.userMap[record.teacherName]
+                            ?: record.teacherName.ifBlank { "Faculty Member" }
+                        AttendanceLogCard(
+                            record = record,
+                            resolvedTeacherName = resolvedName,
+                            userMap = uiState.userMap,
+                            onDaySelected = { selectedDayInMonth = it },
+                            modifier = Modifier
+                                .animateItem()
+                                .tvFocusHighlight()
+                        )
+                    }
                 }
             }
         }
@@ -794,6 +924,8 @@ fun AttendanceLogCard(
 
 @Preview(name = "Populated - Light Mode", showBackground = true)
 @Preview(name = "Populated - Dark Mode", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@TabletAndTvLightPreviews
+@TabletAndTvDarkPreviews
 @Composable
 fun AttendanceRecordScreenPreview() {
     TechnoVisionTheme {

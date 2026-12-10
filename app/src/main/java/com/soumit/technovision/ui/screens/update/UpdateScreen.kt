@@ -32,7 +32,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.AppUpdateInfo
 import com.soumit.technovision.data.model.DownloadStatus
+import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.TechnoVisionLogo
+import com.soumit.technovision.ui.common.adaptiveScreenPadding
+import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.ApkInstaller
 import java.io.File
@@ -146,14 +151,15 @@ fun UpdateContent(
                 .padding(innerPadding),
             contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp)
-            ) {
+            AdaptiveCenteredContainer(maxWidth = 720.dp) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .adaptiveScreenPadding(compactHorizontal = 24.dp, compactVertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
             // App Identity Hero
             TechnoVisionLogo(
                 modifier = Modifier.size(68.dp),
@@ -257,7 +263,8 @@ fun UpdateContent(
                             ) {
                                 OutlinedButton(
                                     onClick = onCheckForUpdates,
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(10.dp))
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Refresh,
@@ -336,7 +343,8 @@ fun UpdateContent(
                                     DownloadStatus.Idle -> {
                                         Button(
                                             onClick = onStartDownload,
-                                            shape = RoundedCornerShape(12.dp)
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(12.dp))
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Download,
@@ -351,7 +359,8 @@ fun UpdateContent(
                                     is DownloadStatus.Progress -> {
                                         OutlinedButton(
                                             onClick = onCancelDownload,
-                                            shape = RoundedCornerShape(12.dp)
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(12.dp))
                                         ) {
                                             Text("Cancel")
                                         }
@@ -361,7 +370,8 @@ fun UpdateContent(
                                         Button(
                                             onClick = onInstallClick,
                                             enabled = !uiState.isInstalling,
-                                            shape = RoundedCornerShape(12.dp)
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(12.dp))
                                         ) {
                                             if (uiState.isInstalling) {
                                                 CircularProgressIndicator(
@@ -380,7 +390,8 @@ fun UpdateContent(
                                     is DownloadStatus.Failed -> {
                                         Button(
                                             onClick = onStartDownload,
-                                            shape = RoundedCornerShape(12.dp)
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(12.dp))
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Refresh,
@@ -578,7 +589,8 @@ fun UpdateContent(
                             Spacer(modifier = Modifier.height(4.dp))
                             OutlinedButton(
                                 onClick = onCheckForUpdates,
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(12.dp))
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
@@ -591,6 +603,7 @@ fun UpdateContent(
                         }
                     }
                 }
+            }
             }
             }
         }
@@ -645,6 +658,8 @@ private fun UpdateErrorPreview() {
 }
 
 @Preview(name = "3. Up To Date", showBackground = true)
+@TabletAndTvLightPreviews
+@TabletAndTvDarkPreviews
 @Composable
 private fun UpdateUpToDatePreview() {
     TechnoVisionTheme {
@@ -662,6 +677,8 @@ private fun UpdateUpToDatePreview() {
 }
 
 @Preview(name = "4. Update Available", showBackground = true)
+@TabletAndTvLightPreviews
+@TabletAndTvDarkPreviews
 @Composable
 private fun UpdateAvailablePreview() {
     TechnoVisionTheme {
@@ -679,6 +696,8 @@ private fun UpdateAvailablePreview() {
 }
 
 @Preview(name = "5. Downloading", showBackground = true)
+@TabletAndTvLightPreviews
+@TabletAndTvDarkPreviews
 @Composable
 private fun UpdateDownloadingPreview() {
     TechnoVisionTheme {
@@ -757,6 +776,8 @@ private fun UpdateDownloadFailedPreview() {
 }
 
 @Preview(name = "9. Startup Update Required (Forced)", showBackground = true)
+@TabletAndTvLightPreviews
+@TabletAndTvDarkPreviews
 @Composable
 private fun StartupUpdateRequiredPreview() {
     TechnoVisionTheme {

@@ -1,6 +1,7 @@
 package com.soumit.technovision.util
 
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
@@ -8,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
@@ -47,7 +49,15 @@ object ApkInstaller {
             data = "package:${context.packageName}".toUri()
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(
+                context,
+                "Unknown-sources install settings are not available on this device.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     suspend fun installApk(context: Context, apkFile: File): Result<InstallLaunchMode> {

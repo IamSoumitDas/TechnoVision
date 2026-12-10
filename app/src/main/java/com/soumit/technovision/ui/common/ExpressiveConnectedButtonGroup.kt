@@ -9,6 +9,7 @@ import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -66,6 +67,7 @@ fun ExpressiveConnectedButtonGroup(
                         onCheckedChange = { onSelectedIndexChange(index) },
                         modifier = Modifier
                             .weight(1f)
+                            .tvFocusHighlight(shape = MaterialTheme.shapes.small)
                             .animateWidth(
                                 interactionSource = interactionSource,
                                 compressionLimit = 10.dp,
