@@ -2,6 +2,7 @@ package com.soumit.technovision.ui.screens.students
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.soumit.technovision.data.local.SettingsPreferences
 import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.data.repository.StudentRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -109,6 +110,7 @@ data class BirthdayCalendarUiState(
     val selectedClassFilter: String = "All",
     val availableClasses: List<String> = emptyList(),
     val selectedTab: Int = 0, // 0: Month Calendar (Option A), 1: Upcoming Timeline (Option B)
+    val showMonthView: Boolean = false,
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val todaysBirthdays: List<StudentBirthdayItem> = emptyList(),
@@ -122,14 +124,22 @@ data class BirthdayCalendarUiState(
 
 @dagger.hilt.android.lifecycle.HiltViewModel
 class BirthdayCalendarViewModel @javax.inject.Inject constructor(
-    private val studentRepository: StudentRepository
+    private val studentRepository: StudentRepository,
+    private val settingsPreferences: SettingsPreferences? = null
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(computeDerivedState(BirthdayCalendarUiState()))
+    private val _uiState = MutableStateFlow(
+        computeDerivedState(
+            BirthdayCalendarUiState(
+                showMonthView = settingsPreferences?.showBirthdayMonthView?.value ?: false
+            )
+        )
+    )
     val uiState: StateFlow<BirthdayCalendarUiState> = _uiState.asStateFlow()
 
     init {
         observeStudents()
+        observeSettings()
     }
 
     private fun computeDerivedState(state: BirthdayCalendarUiState): BirthdayCalendarUiState {
@@ -205,6 +215,15 @@ class BirthdayCalendarViewModel @javax.inject.Inject constructor(
                         )
                     }
                 }
+        }
+    }
+
+    private fun observeSettings() {
+        val prefs = settingsPreferences ?: return
+        viewModelScope.launch {
+            prefs.showBirthdayMonthView.collect { showMonthView ->
+                updateState { it.copy(showMonthView = showMonthView) }
+            }
         }
     }
 

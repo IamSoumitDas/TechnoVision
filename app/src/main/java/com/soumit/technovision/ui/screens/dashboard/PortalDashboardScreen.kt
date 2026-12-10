@@ -54,7 +54,7 @@ fun PortalDashboardContent(
     sections: List<PortalSectionModel>,
     userName: String,
     userEmail: String = "",
-    showEmailSubtitle: Boolean = false
+    showEmailSubtitle: Boolean = true
 ) {
     val defaultSubtitle = stringResource(R.string.common_portal_subtitle)
     val subtitleText = if (showEmailSubtitle && userEmail.isNotBlank()) {

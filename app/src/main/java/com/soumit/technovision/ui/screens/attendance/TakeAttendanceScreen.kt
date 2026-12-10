@@ -687,7 +687,7 @@ fun AttendanceStudentCard(
                 MaterialTheme.colorScheme.surface
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isPresent) 0.dp else 1.dp)
     ) {
         Row(
             modifier = Modifier

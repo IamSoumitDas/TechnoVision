@@ -15,7 +15,7 @@ import javax.inject.Inject
 data class PortalDashboardUiState(
     val userName: String = "User",
     val userEmail: String = "",
-    val showEmailSubtitle: Boolean = false,
+    val showEmailSubtitle: Boolean = true,
     val isLoading: Boolean = true
 )
 

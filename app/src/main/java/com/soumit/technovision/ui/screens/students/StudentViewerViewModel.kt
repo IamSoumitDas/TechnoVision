@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.soumit.technovision.data.model.FeePaymentModel
 import com.soumit.technovision.data.model.StudentModel
+import com.soumit.technovision.data.repository.AuthRepository
 import com.soumit.technovision.data.repository.FeeRepository
 import com.soumit.technovision.data.repository.StudentRepository
 import com.soumit.technovision.navigation.Screen
@@ -24,14 +26,21 @@ import javax.inject.Inject
 data class StudentViewerUiState(
     val student: StudentModel? = null,
     val weeklySchedule: Map<String, String> = emptyMap(),
+    val paymentHistory: List<FeePaymentModel> = emptyList(),
     val totalPaid: Long = 0L,
     val calculatedMonthsDue: Int = 0,
     val expectedTotalFees: Long = 0L,
+    val userRole: String = "",
     val isLoading: Boolean = true,
     val errorMessage: String? = null
 ) {
     val outstandingDue: Long
         get() = (expectedTotalFees - totalPaid).coerceAtLeast(0L)
+
+    val canEditStudent: Boolean
+        get() = userRole.equals("owner", ignoreCase = true) ||
+            userRole.equals("admin", ignoreCase = true) ||
+            userRole.equals("receptionist", ignoreCase = true)
 }
 
 @HiltViewModel
@@ -39,7 +48,8 @@ class StudentViewerViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val studentRepository: StudentRepository,
     private val feeRepository: FeeRepository,
-    private val defaultDispatcher: CoroutineDispatcher
+    private val defaultDispatcher: CoroutineDispatcher,
+    private val authRepository: AuthRepository? = null
 ) : ViewModel() {
 
     private val studentId: String = savedStateHandle.get<String>("studentId")
@@ -49,7 +59,19 @@ class StudentViewerViewModel @Inject constructor(
     val uiState: StateFlow<StudentViewerUiState> = _uiState.asStateFlow()
 
     init {
+        loadUserRole()
         loadStudentData()
+    }
+
+    private fun loadUserRole() {
+        val currentUserId = authRepository?.currentUserId ?: return
+        viewModelScope.launch {
+            val role = authRepository.getUserRole(currentUserId)
+                .getOrDefault("")
+                .trim()
+                .lowercase()
+            _uiState.update { it.copy(userRole = role) }
+        }
     }
 
     private fun loadStudentData() {
@@ -68,10 +90,12 @@ class StudentViewerViewModel @Inject constructor(
                         student.admissionDate,
                         student.monthlyInstallment
                     )
-                    val paid = payments.sumOf { it.amountPaid }
+                    val sortedPayments = payments.sortedByDescending { it.timestamp?.seconds ?: 0L }
+                    val paid = sortedPayments.sumOf { it.amountPaid }
                     StudentViewerUiState(
                         student = student,
                         weeklySchedule = student.weeklySchedule,
+                        paymentHistory = sortedPayments,
                         totalPaid = paid,
                         calculatedMonthsDue = months,
                         expectedTotalFees = expected,
@@ -88,7 +112,9 @@ class StudentViewerViewModel @Inject constructor(
             .catch { error ->
                 _uiState.update { it.copy(isLoading = false, errorMessage = error.localizedMessage) }
             }.collect { newState ->
-                _uiState.value = newState
+                _uiState.update { current ->
+                    newState.copy(userRole = current.userRole)
+                }
             }
         }
     }

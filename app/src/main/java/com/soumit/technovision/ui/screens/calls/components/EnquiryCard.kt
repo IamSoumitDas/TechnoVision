@@ -50,7 +50,7 @@ fun EnquiryCard(
             containerColor = if (isDue) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.12f)
             else MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDue) 0.dp else 1.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             // Top Row: Avatar + Name/Phone/Class + Status Badge & Menu

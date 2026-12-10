@@ -28,14 +28,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.net.URLEncoder
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -162,37 +161,39 @@ fun BirthdayCalendarContent(
                 onWhatsAppWish = onWhatsAppWish
             )
 
-            // 3. Primary Tab Row (Month View vs Upcoming Timeline)
-            PrimaryTabRow(
-                selectedTabIndex = uiState.selectedTab,
-                containerColor = MaterialTheme.colorScheme.surface
-            ) {
-                Tab(
-                    selected = uiState.selectedTab == 0,
-                    onClick = { onTabSelected(0) },
-                    text = {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text("Month View")
+            // 3. Primary Tab Row (only when Month View is enabled in Settings)
+            if (uiState.showMonthView) {
+                PrimaryTabRow(
+                    selectedTabIndex = uiState.selectedTab,
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
+                    Tab(
+                        selected = uiState.selectedTab == 0,
+                        onClick = { onTabSelected(0) },
+                        text = {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Text("Month View")
+                            }
                         }
-                    }
-                )
-                Tab(
-                    selected = uiState.selectedTab == 1,
-                    onClick = { onTabSelected(1) },
-                    text = {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text("Upcoming Timeline")
+                    )
+                    Tab(
+                        selected = uiState.selectedTab == 1,
+                        onClick = { onTabSelected(1) },
+                        text = {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Text("Upcoming Timeline")
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
 
             // 4. Tab Content
@@ -208,25 +209,24 @@ fun BirthdayCalendarContent(
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
+            } else if (uiState.showMonthView && uiState.selectedTab == 0) {
+                MonthCalendarTabView(
+                    uiState = uiState,
+                    onPreviousMonth = onPreviousMonth,
+                    onNextMonth = onNextMonth,
+                    onJumpToToday = onJumpToToday,
+                    onDateSelected = onDateSelected,
+                    onStudentClick = onStudentClick,
+                    onCallStudent = onCallStudent,
+                    onWhatsAppWish = onWhatsAppWish
+                )
             } else {
-                when (uiState.selectedTab) {
-                    0 -> MonthCalendarTabView(
-                        uiState = uiState,
-                        onPreviousMonth = onPreviousMonth,
-                        onNextMonth = onNextMonth,
-                        onJumpToToday = onJumpToToday,
-                        onDateSelected = onDateSelected,
-                        onStudentClick = onStudentClick,
-                        onCallStudent = onCallStudent,
-                        onWhatsAppWish = onWhatsAppWish
-                    )
-                    1 -> UpcomingTimelineTabView(
-                        items = uiState.timelineUpcomingItems,
-                        onStudentClick = onStudentClick,
-                        onCallStudent = onCallStudent,
-                        onWhatsAppWish = onWhatsAppWish
-                    )
-                }
+                UpcomingTimelineTabView(
+                    items = uiState.timelineUpcomingItems,
+                    onStudentClick = onStudentClick,
+                    onCallStudent = onCallStudent,
+                    onWhatsAppWish = onWhatsAppWish
+                )
             }
         }
     }
@@ -248,8 +248,7 @@ fun TodaysCelebrationsBanner(
             shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            )
         ) {
             Column(
                 modifier = Modifier
@@ -274,11 +273,7 @@ fun TodaysCelebrationsBanner(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Text(
-                            text = "Send your wishes to celebrating students",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+
                     }
                 }
 
@@ -821,7 +816,7 @@ fun BirthdayStudentCard(
                 MaterialTheme.colorScheme.surface
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (item.isToday) 0.dp else 1.dp)
     ) {
         Row(
             modifier = Modifier
@@ -891,13 +886,7 @@ fun BirthdayStudentCard(
                     }
                 }
 
-                Text(
-                    text = "Class ${item.student.studentClass} • ${item.student.batchTimeSlot.ifBlank { item.student.school }}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+
 
                 // Birthday Date & Turning Age Badge
                 Row(
@@ -925,6 +914,14 @@ fun BirthdayStudentCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+
+                    Text(
+                        text = "• Class ${item.student.studentClass}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
@@ -997,22 +994,89 @@ private fun sendWhatsAppWish(context: Context, phone: String, studentName: Strin
     }
 }
 
+private fun buildPreviewBirthdayUiState(
+    showMonthView: Boolean,
+    selectedTab: Int = 0
+): BirthdayCalendarUiState {
+    val today = LocalDate.now()
+    val ym = YearMonth.from(today)
+    val dobFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.US)
+    val monthDayA = ym.atDay(if (today.dayOfMonth != 15) 15 else 20)
+    val monthDayB = ym.atDay(if (today.dayOfMonth != 25) 25 else 10)
+
+    val previewDates = listOf(
+        today.minusYears(16),
+        today.plusDays(1).minusYears(18),
+        today.plusDays(4).minusYears(17),
+        today.plusDays(12).minusYears(15),
+        monthDayA.minusYears(16),
+        monthDayB.minusYears(15),
+        today.plusMonths(2).minusYears(14),
+        today.plusMonths(4).minusYears(17)
+    )
+
+    val students = com.soumit.technovision.ui.common.PreviewData.students.mapIndexed { index, student ->
+        val overrideDob = previewDates.getOrNull(index)?.format(dobFormatter)
+        if (overrideDob != null) student.copy(dob = overrideDob) else student
+    }
+
+    val items = students.mapNotNull { BirthdayUtils.calculateBirthdayItem(it, today) }
+    val classes = listOf("All") + students.map { it.studentClass.trim() }
+        .filter { it.isNotBlank() }
+        .distinct()
+        .sorted()
+    val todays = items.filter { it.isToday }
+    val nextUpcoming = items.filter { !it.isToday }.minByOrNull { it.daysUntilNextBirthday }
+    val inCurrentMonth = items.filter { it.birthMonth == ym.monthValue }.sortedBy { it.birthDay }
+    val byDay = inCurrentMonth.groupBy { it.birthDay }
+    val onSelected = byDay[today.dayOfMonth] ?: emptyList()
+    val timelineItems = items.sortedBy { it.daysUntilNextBirthday }
+
+    return BirthdayCalendarUiState(
+        allItems = items,
+        currentYearMonth = ym,
+        selectedDate = today,
+        availableClasses = classes,
+        selectedTab = selectedTab,
+        showMonthView = showMonthView,
+        isLoading = false,
+        todaysBirthdays = todays,
+        nextUpcomingCelebration = nextUpcoming,
+        filteredItems = items,
+        birthdaysInCurrentMonth = inCurrentMonth,
+        birthdaysByDayInCurrentMonth = byDay,
+        birthdaysOnSelectedDate = onSelected,
+        timelineUpcomingItems = timelineItems
+    )
+}
+
 @Preview(name = "Birthday Calendar Preview", showBackground = true)
 @Composable
 fun BirthdayCalendarPreview() {
     TechnoVisionTheme {
-        val today = LocalDate.now()
-        val items = com.soumit.technovision.ui.common.PreviewData.students.mapNotNull { student ->
-            BirthdayUtils.calculateBirthdayItem(student, today)
-        }
-        val classes = listOf("All") + com.soumit.technovision.ui.common.PreviewData.students.map { it.studentClass }.distinct().sorted()
-
         BirthdayCalendarContent(
-            uiState = BirthdayCalendarUiState(
-                allItems = items,
-                availableClasses = classes,
-                isLoading = false
-            ),
+            uiState = buildPreviewBirthdayUiState(showMonthView = false),
+            onBack = {},
+            onStudentClick = {},
+            onPreviousMonth = {},
+            onNextMonth = {},
+            onJumpToToday = {},
+            onDateSelected = {},
+            onSearchQueryChange = {},
+            onClassFilterSelected = {},
+            onTabSelected = {},
+            onCallStudent = {},
+            onWhatsAppWish = { _, _ -> }
+        )
+    }
+}
+
+@Preview(name = "Birthday Calendar Month View Preview", showBackground = true)
+@Composable
+fun BirthdayCalendarMonthViewPreview() {
+    TechnoVisionTheme {
+        BirthdayCalendarContent(
+            uiState = buildPreviewBirthdayUiState(showMonthView = true, selectedTab = 0),
             onBack = {},
             onStudentClick = {},
             onPreviousMonth = {},

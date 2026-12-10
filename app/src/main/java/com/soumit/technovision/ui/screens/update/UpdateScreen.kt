@@ -1,5 +1,7 @@
 package com.soumit.technovision.ui.screens.update
 
+import android.app.Activity
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -53,8 +55,15 @@ fun UpdateScreen(
     LaunchedEffect(viewModel, context) {
         viewModel.events.collect { event ->
             when (event) {
-                is UpdateEvent.LaunchInstaller -> {
-                    ApkInstaller.installApk(context, event.apkFile).onFailure { error ->
+                is UpdateEvent.LaunchConfirmation -> {
+                    val launchIntent = Intent(event.intent).apply {
+                        if (context !is Activity) {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                    }
+                    runCatching {
+                        context.startActivity(launchIntent)
+                    }.onFailure { error ->
                         viewModel.onInstallLaunchFailed(
                             error.localizedMessage ?: "Unable to open the package installer."
                         )
@@ -104,38 +113,47 @@ fun UpdateContent(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = if (!isForced) {
+            Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+        } else {
+            Modifier
+        },
         topBar = {
-            TopAppBar(
-                title = { Text("Update") },
-                navigationIcon = {
-                    if (!isForced) {
+            if (!isForced) {
+                TopAppBar(
+                    title = { Text("Update") },
+                    navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Back"
                             )
                         }
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                    },
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface
+                    )
                 )
-            )
+            }
         }
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(innerPadding),
+            contentAlignment = Alignment.Center
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
             // App Identity Hero
             TechnoVisionLogo(
                 modifier = Modifier.size(68.dp),
@@ -342,9 +360,20 @@ fun UpdateContent(
                                     is DownloadStatus.Completed -> {
                                         Button(
                                             onClick = onInstallClick,
+                                            enabled = !uiState.isInstalling,
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Text("Install")
+                                            if (uiState.isInstalling) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(16.dp),
+                                                    strokeWidth = 2.dp,
+                                                    color = MaterialTheme.colorScheme.onPrimary
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("Installing...")
+                                            } else {
+                                                Text("Install")
+                                            }
                                         }
                                     }
 
@@ -434,18 +463,31 @@ fun UpdateContent(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Default.CheckCircle,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Text(
-                                                text = "Ready to install",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
+                                            if (uiState.isInstalling) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(18.dp),
+                                                    strokeWidth = 2.dp
+                                                )
+                                                Text(
+                                                    text = "Installing update...",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Default.CheckCircle,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Text(
+                                                    text = "Ready to install",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
                                         }
 
                                         AnimatedVisibility(visible = uiState.showPermissionGuidance) {
@@ -549,6 +591,7 @@ fun UpdateContent(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -706,6 +749,24 @@ private fun UpdateDownloadFailedPreview() {
                 updateInfo = previewUpdateInfo,
                 downloadStatus = DownloadStatus.Failed("Connection lost during download")
             ),
+            onBack = {},
+            onCheckForUpdates = {},
+            onStartDownload = {}
+        )
+    }
+}
+
+@Preview(name = "9. Startup Update Required (Forced)", showBackground = true)
+@Composable
+private fun StartupUpdateRequiredPreview() {
+    TechnoVisionTheme {
+        UpdateContent(
+            uiState = UpdateUiState(
+                currentVersionName = "2.1.0",
+                currentVersionCode = 21,
+                updateInfo = previewUpdateInfo
+            ),
+            isForced = true,
             onBack = {},
             onCheckForUpdates = {},
             onStartDownload = {}

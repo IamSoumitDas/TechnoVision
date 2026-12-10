@@ -27,7 +27,8 @@ data class SettingsUiState(
     val userRole: String = "",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
-    val showEmailInDashboard: Boolean = false,
+    val showEmailInDashboard: Boolean = true,
+    val showBirthdayMonthView: Boolean = false,
     val supportsDynamicColor: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     val isOnline: Boolean = true,
     val isSyncing: Boolean = false,
@@ -119,6 +120,11 @@ class SettingsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            settingsPreferences.showBirthdayMonthView.collect { enabled ->
+                _uiState.update { it.copy(showBirthdayMonthView = enabled) }
+            }
+        }
+        viewModelScope.launch {
             networkMonitor.isOnline.collect { online ->
                 _uiState.update { it.copy(isOnline = online) }
             }
@@ -145,6 +151,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setShowEmailInDashboard(enabled: Boolean) {
         settingsPreferences.setShowEmailInDashboard(enabled)
+    }
+
+    fun setShowBirthdayMonthView(enabled: Boolean) {
+        settingsPreferences.setShowBirthdayMonthView(enabled)
     }
 
     fun syncNow() {

@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.StudentModel
+import com.soumit.technovision.ui.common.ConnectedButtonOption
+import com.soumit.technovision.ui.common.ExpressiveConnectedButtonGroup
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.AttendanceUtils
 
@@ -76,22 +78,15 @@ fun ClassTimingsContent(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = uiState.selectedView == "Today",
-                    onClick = { onViewSelected("Today") },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-                ) {
-                    Text("Today ($todayName)")
-                }
-                SegmentedButton(
-                    selected = uiState.selectedView == "This Week",
-                    onClick = { onViewSelected("This Week") },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-                ) {
-                    Text("This Week")
-                }
-            }
+            val viewOptions = listOf("Today", "This Week")
+            ExpressiveConnectedButtonGroup(
+                options = listOf(
+                    ConnectedButtonOption("Today ($todayName)"),
+                    ConnectedButtonOption("This Week"),
+                ),
+                selectedIndex = viewOptions.indexOf(uiState.selectedView).coerceAtLeast(0),
+                onSelectedIndexChange = { index -> onViewSelected(viewOptions[index]) },
+            )
 
             if (uiState.isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -39,10 +39,24 @@ class SettingsPreferences @Inject constructor(
     )
     val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
 
-    private val _showEmailInDashboard = MutableStateFlow(
-        prefs.getBoolean(KEY_SHOW_EMAIL_IN_DASHBOARD, false)
-    )
+    private val _showEmailInDashboard = MutableStateFlow(loadInitialShowEmailInDashboard())
     val showEmailInDashboard: StateFlow<Boolean> = _showEmailInDashboard.asStateFlow()
+
+    private fun loadInitialShowEmailInDashboard(): Boolean {
+        if (!prefs.getBoolean(KEY_SHOW_EMAIL_DEFAULT_MIGRATED, false)) {
+            prefs.edit {
+                putBoolean(KEY_SHOW_EMAIL_IN_DASHBOARD, true)
+                putBoolean(KEY_SHOW_EMAIL_DEFAULT_MIGRATED, true)
+            }
+            return true
+        }
+        return prefs.getBoolean(KEY_SHOW_EMAIL_IN_DASHBOARD, true)
+    }
+
+    private val _showBirthdayMonthView = MutableStateFlow(
+        prefs.getBoolean(KEY_SHOW_BIRTHDAY_MONTH_VIEW, false)
+    )
+    val showBirthdayMonthView: StateFlow<Boolean> = _showBirthdayMonthView.asStateFlow()
 
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit { putString(KEY_THEME_MODE, mode.name) }
@@ -57,6 +71,11 @@ class SettingsPreferences @Inject constructor(
     fun setShowEmailInDashboard(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_SHOW_EMAIL_IN_DASHBOARD, enabled) }
         _showEmailInDashboard.value = enabled
+    }
+
+    fun setShowBirthdayMonthView(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_SHOW_BIRTHDAY_MONTH_VIEW, enabled) }
+        _showBirthdayMonthView.value = enabled
     }
 
     fun getCachedUserRole(userId: String): String? {
@@ -96,6 +115,8 @@ class SettingsPreferences @Inject constructor(
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_SHOW_EMAIL_IN_DASHBOARD = "show_email_in_dashboard"
+        private const val KEY_SHOW_EMAIL_DEFAULT_MIGRATED = "show_email_default_migrated_v1"
+        private const val KEY_SHOW_BIRTHDAY_MONTH_VIEW = "show_birthday_month_view"
         private const val KEY_CACHED_UID = "cached_user_uid"
         private const val KEY_CACHED_ROLE = "cached_user_role"
         private const val KEY_CACHED_NAME = "cached_user_name"

@@ -9,14 +9,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -25,9 +28,13 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.soumit.technovision.data.model.StudentModel
+import com.google.firebase.Timestamp
+import com.soumit.technovision.data.model.FeePaymentModel
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun StudentViewerScreen(
@@ -116,11 +123,33 @@ fun StudentViewerContent(
             )
         },
         floatingActionButton = {
-            if (!isLoading && student != null) {
+            if (!isLoading && student != null && (student.phone.isNotBlank() || student.altPhone.isNotBlank() || uiState.canEditStudent)) {
                 Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (uiState.canEditStudent) {
+                        SmallFloatingActionButton(
+                            onClick = onNavigateToEdit,
+                            shape = FloatingActionButtonDefaults.smallShape,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        ) {
+                            Icon(Icons.Default.Edit, contentDescription = "Edit Student")
+                        }
+                    }
+
+                    if (student.phone.isNotBlank()) {
+                        SmallFloatingActionButton(
+                            onClick = { onWhatsApp(student.phone, student.fullName) },
+                            shape = FloatingActionButtonDefaults.smallShape,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "WhatsApp")
+                        }
+                    }
+
                     if (student.altPhone.isNotBlank()) {
                         SmallFloatingActionButton(
                             onClick = { onDial(student.altPhone) },
@@ -128,7 +157,7 @@ fun StudentViewerContent(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         ) {
-                            Icon(Icons.Default.Call, contentDescription = "Call Alt Phone")
+                            Icon(Icons.Default.PhoneAndroid, contentDescription = "Call Alt Phone")
                         }
                     }
 
@@ -139,7 +168,14 @@ fun StudentViewerContent(
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         ) {
-                            Icon(Icons.Default.Call, contentDescription = "Call Primary Phone")
+                            Icon(
+                                Icons.Default.Call,
+                                contentDescription = if (student.altPhone.isNotBlank()) {
+                                    "Call Primary Phone"
+                                } else {
+                                    "Call"
+                                }
+                            )
                         }
                     }
                 }
@@ -270,53 +306,6 @@ fun StudentViewerContent(
                                 }
                             }
                         }
-
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        )
-
-                        // Quick Communication & Edit Action Row
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (student.phone.isNotBlank()) {
-                                FilledTonalButton(
-                                    onClick = { onDial(student.phone) },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Call", style = MaterialTheme.typography.labelMedium)
-                                }
-
-                                Button(
-                                    onClick = { onWhatsApp(student.phone, student.fullName) },
-                                    modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("WhatsApp", style = MaterialTheme.typography.labelMedium, color = Color.White)
-                                }
-                            }
-
-                            OutlinedButton(
-                                onClick = onNavigateToEdit,
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Edit", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
                     }
                 }
 
@@ -330,7 +319,9 @@ fun StudentViewerContent(
                             else -> MaterialTheme.colorScheme.surface
                         }
                     ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    elevation = CardDefaults.cardElevation(
+                        defaultElevation = if (balanceDue != 0L) 0.dp else 1.dp
+                    )
                 ) {
                     Column(
                         modifier = Modifier
@@ -453,6 +444,9 @@ fun StudentViewerContent(
                         }
                     }
                 }
+
+                // Section 3: Payment History Card
+                StudentPaymentHistoryCard(payments = uiState.paymentHistory)
 
                 // Section 3: Personal & Family Information Card
                 Card(
@@ -585,16 +579,192 @@ fun StudentViewerContent(
     }
 }
 
+@Composable
+private fun StudentPaymentHistoryCard(
+    payments: List<FeePaymentModel>
+) {
+    var showAllPayments by rememberSaveable { mutableStateOf(false) }
+    val visiblePayments = if (showAllPayments) payments else payments.take(5)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Payment History",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                if (payments.isNotEmpty()) {
+                    Text(
+                        text = "${payments.size} receipt${if (payments.size == 1) "" else "s"}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (payments.isEmpty()) {
+                Text(
+                    text = "No payments recorded yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.outline
+                )
+            } else {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+
+                visiblePayments.forEachIndexed { index, payment ->
+                    val formattedDate = remember(payment.timestamp) {
+                        if (payment.timestamp != null) {
+                            SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
+                                .format(payment.timestamp.toDate())
+                        } else {
+                            "Just now"
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = formattedDate,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                if (payment.paymentMethod.isNotBlank()) {
+                                    Surface(
+                                        color = when (payment.paymentMethod) {
+                                            "UPI" -> MaterialTheme.colorScheme.tertiaryContainer
+                                            "Cash" -> MaterialTheme.colorScheme.secondaryContainer
+                                            else -> MaterialTheme.colorScheme.surfaceVariant
+                                        },
+                                        shape = MaterialTheme.shapes.extraSmall
+                                    ) {
+                                        Text(
+                                            text = payment.paymentMethod,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = when (payment.paymentMethod) {
+                                                "UPI" -> MaterialTheme.colorScheme.onTertiaryContainer
+                                                "Cash" -> MaterialTheme.colorScheme.onSecondaryContainer
+                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Text(
+                                text = "₹${payment.amountPaid}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        if (payment.receivedBy.isNotBlank()) {
+                            Text(
+                                text = "Received by ${payment.receivedBy}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        if (payment.remarks.isNotBlank()) {
+                            Text(
+                                text = payment.remarks,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (index < visiblePayments.lastIndex) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                            thickness = 0.5.dp
+                        )
+                    }
+                }
+
+                if (payments.size > 5) {
+                    TextButton(
+                        onClick = { showAllPayments = !showAllPayments },
+                        modifier = Modifier.align(Alignment.End),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            if (showAllPayments) "Show less" else "Show all (${payments.size})"
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Preview(name = "Light Mode", showBackground = true)
 @Composable
 fun StudentViewerScreenPreview() {
     val sample = com.soumit.technovision.ui.common.PreviewData.sampleStudent
+    val samplePayments = listOf(
+        com.soumit.technovision.ui.common.PreviewData.feePayments.first(),
+        FeePaymentModel(
+            id = "pay_prev_2",
+            studentId = sample.id,
+            studentName = sample.fullName,
+            amountPaid = 500L,
+            paymentMethod = "UPI",
+            remarks = "September fee",
+            receivedBy = "Soumit Das",
+            timestamp = Timestamp(Date(System.currentTimeMillis() - 2592000000L))
+        )
+    )
     val previewState = StudentViewerUiState(
         student = sample,
         weeklySchedule = sample.weeklySchedule,
+        paymentHistory = samplePayments,
         totalPaid = sample.totalPaid,
         calculatedMonthsDue = 8,
         expectedTotalFees = 4000L,
+        userRole = "owner",
         isLoading = false
     )
     TechnoVisionTheme {

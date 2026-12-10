@@ -249,7 +249,9 @@ fun AdminVerifyRequestCard(
                 else -> MaterialTheme.colorScheme.surface
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (isVerified || isRejected) 0.dp else 1.dp
+        )
     ) {
         Column(
             modifier = Modifier

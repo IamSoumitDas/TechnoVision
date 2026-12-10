@@ -37,6 +37,8 @@ import android.content.res.Configuration
 import androidx.compose.ui.tooling.preview.Preview
 import com.soumit.technovision.data.model.CallLogModel
 import com.soumit.technovision.data.model.EnquiryModel
+import com.soumit.technovision.ui.common.ConnectedButtonOption
+import com.soumit.technovision.ui.common.ExpressiveConnectedButtonGroup
 import com.soumit.technovision.ui.screens.calls.components.AddEditEnquiryBottomSheet
 import com.soumit.technovision.ui.screens.calls.components.BulkImportBottomSheet
 import com.soumit.technovision.ui.screens.calls.components.CallLogCard
@@ -217,40 +219,28 @@ fun CallsContent(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Segmented Navigation Row matching Batches screen
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                SegmentedButton(
-                    selected = uiState.selectedTab == 0,
-                    onClick = { onSelectTab(0) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)
-                ) {
-                    Text("All (${uiState.enquiries.count { !it.isDeleted }})")
-                }
-                SegmentedButton(
-                    selected = uiState.selectedTab == 1,
-                    onClick = { onSelectTab(1) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)
-                ) {
-                    Text(
-                        if (uiState.dueTodayOrOverdueCount > 0) "Follow-ups (${uiState.dueTodayOrOverdueCount})"
-                        else "Follow-ups"
-                    )
-                }
-                SegmentedButton(
-                    selected = uiState.selectedTab == 2,
-                    onClick = { onSelectTab(2) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
-                ) {
-                    Text(
-                        if (uiState.callsTodayCount > 0) "Calls (${uiState.callsTodayCount})"
-                        else "Calls"
-                    )
-                }
+            val allCount = uiState.enquiries.count { !it.isDeleted }
+            val followUpsLabel = if (uiState.dueTodayOrOverdueCount > 0) {
+                "Follow-ups (${uiState.dueTodayOrOverdueCount})"
+            } else {
+                "Follow-ups"
             }
+            val callsLabel = if (uiState.callsTodayCount > 0) {
+                "Calls (${uiState.callsTodayCount})"
+            } else {
+                "Calls"
+            }
+
+            ExpressiveConnectedButtonGroup(
+                options = listOf(
+                    ConnectedButtonOption("All ($allCount)"),
+                    ConnectedButtonOption(followUpsLabel),
+                    ConnectedButtonOption(callsLabel),
+                ),
+                selectedIndex = uiState.selectedTab,
+                onSelectedIndexChange = onSelectTab,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
 
             // Tab Content
             when (uiState.selectedTab) {
