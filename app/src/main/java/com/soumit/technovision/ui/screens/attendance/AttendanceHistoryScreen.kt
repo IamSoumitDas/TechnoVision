@@ -142,7 +142,7 @@ fun AttendanceHistoryContent(
                     .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
             )
 
-            Row(
+            /*Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp),
@@ -155,14 +155,14 @@ fun AttendanceHistoryContent(
                     fontWeight = FontWeight.Bold
                 )
 
-                if (totalFilteredCount > 0) {
+                /*if (totalFilteredCount > 0) {
                     Text(
                         text = "$totalFilteredCount Sessions Logged",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.outline
                     )
-                }
-            }
+                }*/
+            }*/
 
             if (uiState.isLoading && uiState.attendanceRecords.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -314,16 +314,16 @@ private fun AttendanceDetailInlineCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Session Attendance Details",
+                        text = "Attendance Details",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    /*Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "$formattedDate • ${record.timeSlot} • By: $detailTeacherName",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
-                    )
+                    )*/
                 }
                 if (onClearSelection != null) {
                     IconButton(onClick = onClearSelection) {
@@ -362,7 +362,7 @@ private fun AttendanceDetailBody(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Surface(
+        /*Surface(
             modifier = Modifier.fillMaxWidth(),
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
             shape = RoundedCornerShape(10.dp)
@@ -397,13 +397,13 @@ private fun AttendanceDetailBody(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-        }
+        }*/
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Present Students (${presentNames.size})",
+                text = "Present (${presentNames.size})",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -447,7 +447,7 @@ private fun AttendanceDetailBody(
         if (absentNames.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Scheduled but Absent (${absentNames.size})",
+                    text = "Absent (${absentNames.size})",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.error
@@ -537,15 +537,15 @@ fun DateAttendanceGroupCard(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Text(
+                        /*Text(
                             text = "${records.size} ${if (records.size == 1) "Batch Session" else "Batch Sessions"} • $totalStudentsPresentOnDate Present",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.outline
-                        )
+                        )*/
                     }
                 }
 
-                Surface(
+                /*Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                     shape = RoundedCornerShape(6.dp)
                 ) {
@@ -555,7 +555,7 @@ fun DateAttendanceGroupCard(
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         color = MaterialTheme.colorScheme.outline
                     )
-                }
+                }*/
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
