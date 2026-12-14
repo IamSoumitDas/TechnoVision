@@ -108,6 +108,7 @@ class VerifyAttendanceViewModel @javax.inject.Inject constructor(
     }
 
     fun verifyRequest(request: TeacherAttendanceRequestModel) {
+        if (_uiState.value.processingRequestId != null) return
         if (!_uiState.value.isOnline) {
             _uiState.update { it.copy(userMessage = "Connect to the internet to review requests") }
             return
@@ -144,6 +145,7 @@ class VerifyAttendanceViewModel @javax.inject.Inject constructor(
     }
 
     fun rejectRequest(request: TeacherAttendanceRequestModel) {
+        if (_uiState.value.processingRequestId != null) return
         if (!_uiState.value.isOnline) {
             _uiState.update { it.copy(userMessage = "Connect to the internet to review requests") }
             return

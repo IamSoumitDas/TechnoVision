@@ -46,8 +46,11 @@ object BirthdayUtils {
             val month = mStr.toIntOrNull() ?: return null
             var year = yStr.toIntOrNull() ?: return null
             if (year < 100) year += 2000
-            if (month in 1..12 && day in 1..31) {
-                return ParsedDate(day, month, year)
+            return try {
+                LocalDate.of(year, month, day)
+                ParsedDate(day, month, year)
+            } catch (_: Exception) {
+                null
             }
         }
 
@@ -58,8 +61,11 @@ object BirthdayUtils {
             val year = yStr.toIntOrNull() ?: return null
             val month = mStr.toIntOrNull() ?: return null
             val day = dStr.toIntOrNull() ?: return null
-            if (month in 1..12 && day in 1..31) {
-                return ParsedDate(day, month, year)
+            return try {
+                LocalDate.of(year, month, day)
+                ParsedDate(day, month, year)
+            } catch (_: Exception) {
+                null
             }
         }
 

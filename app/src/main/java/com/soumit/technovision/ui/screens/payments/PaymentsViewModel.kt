@@ -122,7 +122,7 @@ class PaymentsViewModel @javax.inject.Inject constructor(
                     _uiState.update { state ->
                         val currentSelected = state.selectedStudent
                         val updatedSelected = if (currentSelected != null) {
-                            list.find { it.id == currentSelected.id } ?: currentSelected
+                            list.find { it.id == currentSelected.id }
                         } else null
                         val newExpected = if (updatedSelected != null) {
                             BillingUtils.calculateBillingMonths(updatedSelected.admissionDate, updatedSelected.monthlyInstallment).second
@@ -166,7 +166,7 @@ class PaymentsViewModel @javax.inject.Inject constructor(
 
     fun onSelectStudent(student: StudentModel) {
         val (_, expected) = BillingUtils.calculateBillingMonths(student.admissionDate, student.monthlyInstallment)
-        val initialAmount = if (expected <= 0L) "0" else student.monthlyInstallment.toString()
+        val initialAmount = if (expected <= 0L) "" else student.monthlyInstallment.toString()
         _uiState.update {
             it.copy(
                 selectedStudent = student,
@@ -245,6 +245,7 @@ class PaymentsViewModel @javax.inject.Inject constructor(
 
     fun submitPayment(onSuccess: () -> Unit) {
         val state = _uiState.value
+        if (state.isSaving) return
         if (!state.isOnline) {
             _uiState.update { it.copy(userMessage = "Connect to the internet to record payments") }
             return
@@ -319,7 +320,7 @@ class PaymentsViewModel @javax.inject.Inject constructor(
                         isSaving = false,
                         remarks = "",
                         amountPaid = student.monthlyInstallment.toString(),
-                        lastRecordedPayment = payment,
+                        lastRecordedPayment = payment.copy(id = result.getOrNull().orEmpty()),
                         userMessage = "Payment of ₹$amount recorded"
                     )
                 }
@@ -337,6 +338,7 @@ class PaymentsViewModel @javax.inject.Inject constructor(
 
     fun deletePayment(onSuccess: () -> Unit) {
         val state = _uiState.value
+        if (state.isDeletingPayment) return
         if (!state.isOnline) {
             _uiState.update { it.copy(userMessage = "Connect to the internet to delete payment receipts") }
             return

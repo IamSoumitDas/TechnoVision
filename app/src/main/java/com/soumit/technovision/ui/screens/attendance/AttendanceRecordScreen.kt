@@ -732,11 +732,11 @@ fun AttendanceLogCard(
         when {
             isVerified && record.verifiedBy.isNotBlank() -> {
                 val admin = AttendanceUtils.resolveAdminName(record.verifiedBy, userMap)
-                if (loggedTime != null) "Verified by $admin · $loggedTime" else "Verified by $admin"
+                "Verified by $admin"
             }
             isRejected && record.rejectedBy.isNotBlank() -> {
                 val admin = AttendanceUtils.resolveAdminName(record.rejectedBy, userMap)
-                if (loggedTime != null) "Rejected by $admin · $loggedTime" else "Rejected by $admin"
+                "Rejected by $admin"
             }
             !isVerified && !isRejected -> {
                 if (loggedTime != null) "Logged $loggedTime" else "Awaiting verification"

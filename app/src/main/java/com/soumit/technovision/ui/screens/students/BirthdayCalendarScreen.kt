@@ -330,8 +330,9 @@ fun TodaysCelebrationsBanner(
                                 )
                             }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val phone = item.student.phone.ifBlank { item.student.altPhone }
+                            val phone = item.student.phone.ifBlank { item.student.altPhone }
+                            if (phone.isNotBlank()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 FilledTonalIconButton(
                                     onClick = { onWhatsAppWish(phone, item.student.fullName) },
                                     modifier = Modifier
@@ -364,6 +365,7 @@ fun TodaysCelebrationsBanner(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
+                            }
                             }
                         }
                     }

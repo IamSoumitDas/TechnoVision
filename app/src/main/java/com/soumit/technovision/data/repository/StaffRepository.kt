@@ -35,7 +35,7 @@ class FirestoreStaffRepository(
 ) : StaffRepository {
 
     companion object {
-        private const val USERS_CACHE_TTL_MS = 30L * 60L * 1000L
+        private const val USERS_CACHE_TTL_MS = 2L * 60L * 1000L
         private val STAFF_ROLES_LOWER = setOf("faculty", "receptionist")
     }
 

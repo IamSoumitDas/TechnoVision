@@ -62,10 +62,10 @@ fun ActivityHistoryContent(
     onTimeSlotSelected: (String) -> Unit,
     onCategorySelected: (String) -> Unit
 ) {
-    val todayDateStr = remember {
+    val todayDateStr = remember(uiState.logs) {
         SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
     }
-    val yesterdayDateStr = remember {
+    val yesterdayDateStr = remember(uiState.logs) {
         val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
         SimpleDateFormat("dd-MM-yyyy", Locale.US).format(cal.time)
     }

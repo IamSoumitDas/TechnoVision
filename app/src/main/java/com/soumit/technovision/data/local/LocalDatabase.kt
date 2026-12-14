@@ -209,11 +209,7 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
         val nano = appDb.syncMetadataDao().getLastSyncTime("${collection}_cursor_nano") ?: 0L
         when {
             sec != null && sec > 0L -> Timestamp(sec, nano.toInt().coerceIn(0, 999_999_999))
-            sec != null -> null // Explicitly initialized empty (no server docs yet); avoid client-clock fallback
-            else -> {
-                val fallbackMs = appDb.syncMetadataDao().getLastSyncTime(collection) ?: 0L
-                if (fallbackMs > 0L) Timestamp(java.util.Date(fallbackMs)) else null
-            }
+            else -> null
         }
     }
 

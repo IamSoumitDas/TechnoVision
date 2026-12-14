@@ -77,11 +77,11 @@ fun PaymentHistoryContent(
 
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
 
-    val todayDateStr = remember {
+    val todayDateStr = remember(uiState.paymentHistory) {
         dateFormat.format(Date())
     }
 
-    val currentMonthName = remember {
+    val currentMonthName = remember(uiState.paymentHistory) {
         SimpleDateFormat("MMMM", Locale.getDefault()).format(Date())
     }
 

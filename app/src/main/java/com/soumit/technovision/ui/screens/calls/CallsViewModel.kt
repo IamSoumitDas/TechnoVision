@@ -194,11 +194,13 @@ class CallsViewModel @Inject constructor(
         nextFollowUpDate: String,
         notes: String
     ) {
-        val cleanPhone = phone.filter { it.isDigit() }
-        if (cleanPhone.length < 10) {
+        if (_uiState.value.isLoading) return
+        val digits = phone.filter { it.isDigit() }
+        if (digits.length < 10) {
             _uiState.update { it.copy(errorMessage = "Please enter a valid 10-digit mobile number") }
             return
         }
+        val cleanPhone = digits.takeLast(10)
 
         val effectiveName = name.trim().ifBlank { "New Enquiry" }
 
@@ -246,8 +248,14 @@ class CallsViewModel @Inject constructor(
 
     fun deleteEnquiry(enquiry: EnquiryModel) {
         viewModelScope.launch {
-            enquiryRepository.deleteEnquiry(enquiry.id, enquiry.name)
-            _uiState.update { it.copy(successMessage = "Enquiry deleted") }
+            val result = enquiryRepository.deleteEnquiry(enquiry.id, enquiry.name)
+            if (result.isSuccess) {
+                _uiState.update { it.copy(successMessage = "Enquiry deleted") }
+            } else {
+                _uiState.update {
+                    it.copy(errorMessage = result.exceptionOrNull()?.message ?: "Failed to delete enquiry")
+                }
+            }
         }
     }
 
@@ -279,7 +287,9 @@ class CallsViewModel @Inject constructor(
         updatedName: String? = null,
         updatedClass: String? = null
     ) {
+        if (_uiState.value.isLoading) return
         viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val finalName = updatedName?.trim()?.ifBlank { null } ?: enquiry?.name ?: "General Call"
             val callLog = CallLogModel(
                 enquiryId = enquiry?.id ?: "",
@@ -304,6 +314,7 @@ class CallsViewModel @Inject constructor(
             if (result.isSuccess) {
                 _uiState.update {
                     it.copy(
+                        isLoading = false,
                         isCallLoggerOpen = false,
                         activeCallLead = null,
                         successMessage = "Call logged"

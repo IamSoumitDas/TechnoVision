@@ -168,7 +168,7 @@ class FirestoreFeeRepository(
             // Update student totalPaid in local SQLite
             val student = db?.getStudent(payment.studentId)
             if (student != null) {
-                db?.upsertStudent(student.copy(totalPaid = student.totalPaid + payment.amountPaid), nowMs)
+                db?.upsertStudent(student.copy(totalPaid = student.totalPaid + payment.amountPaid), nowMs, forceTotalPaid = true)
             }
 
             Result.success(docRef.id)
@@ -178,6 +178,9 @@ class FirestoreFeeRepository(
     }
 
     override suspend fun deletePayment(paymentId: String): Result<Unit> {
+        if (paymentId.isBlank()) {
+            return Result.failure(IllegalArgumentException("Invalid payment ID"))
+        }
         return try {
             val nowMs = System.currentTimeMillis()
             val serverNow = FieldValue.serverTimestamp()

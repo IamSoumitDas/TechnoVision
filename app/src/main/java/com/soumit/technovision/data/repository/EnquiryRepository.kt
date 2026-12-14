@@ -416,7 +416,7 @@ class FirestoreEnquiryRepository(
         val all = enquiryDao.getAllEnquiries()
         val matchedEntity = all.firstOrNull { entity ->
             val entityDigits = entity.phone.filter { it.isDigit() }
-            entity.id != excludeId && (entityDigits == cleanPhone ||
+            entity.isDeleted == 0 && entity.id != excludeId && (entityDigits == cleanPhone ||
                     (cleanPhone.length >= 10 && entityDigits.endsWith(cleanPhone.takeLast(10))) ||
                     (entityDigits.length >= 10 && cleanPhone.endsWith(entityDigits.takeLast(10))))
         } ?: return null

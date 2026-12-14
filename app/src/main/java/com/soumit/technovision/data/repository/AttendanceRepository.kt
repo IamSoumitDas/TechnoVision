@@ -301,6 +301,9 @@ class FirestoreAttendanceRepository(
     }
 
     override suspend fun verifyTeacherAttendance(requestId: String, verifiedBy: String): Result<Unit> {
+        if (requestId.startsWith("offline_")) {
+            return Result.failure(IllegalStateException("Request is still pending offline sync. Please wait for sync to complete."))
+        }
         return try {
             val nowMs = System.currentTimeMillis()
             val updates = mapOf(
@@ -327,6 +330,9 @@ class FirestoreAttendanceRepository(
     }
 
     override suspend fun rejectTeacherAttendance(requestId: String, rejectedBy: String): Result<Unit> {
+        if (requestId.startsWith("offline_")) {
+            return Result.failure(IllegalStateException("Request is still pending offline sync. Please wait for sync to complete."))
+        }
         return try {
             val nowMs = System.currentTimeMillis()
             val updates = mapOf(

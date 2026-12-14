@@ -233,7 +233,62 @@ object AttendanceUtils {
         teacherAttendanceMap: Map<String, String> = emptyMap(),
         fallbackTeacherMap: Map<String, String> = emptyMap()
     ): String {
-        // 1. Direct match from teacher attendance collection (by date & time slot or document ID)
+        // 1. Direct match in userMap by UID
+        val uid = record.submittedByUid.trim()
+        if (uid.isNotBlank() && userMap.containsKey(uid)) {
+            val name = userMap[uid]
+            if (!name.isNullOrBlank() && !isPlaceholderName(name)) return name
+        }
+
+        // 2. Direct match in userMap by Email
+        val email = record.submittedByEmail.trim()
+        if (email.isNotBlank()) {
+            val mapped = userMap[email] ?: userMap[email.lowercase()]
+            if (!mapped.isNullOrBlank() && !isPlaceholderName(mapped)) return mapped
+        }
+
+        // 3. Check if submittedBy itself is an email or UID in userMap
+        val submitted = record.submittedBy.trim()
+        if (submitted.isNotBlank()) {
+            val mapped = userMap[submitted] ?: userMap[submitted.lowercase()]
+            if (!mapped.isNullOrBlank() && !isPlaceholderName(mapped)) return mapped
+        }
+
+        // 4. Check if submittedBy on the record is already an authentic teacher name
+        if (submitted.isNotBlank() &&
+            !isPlaceholderName(submitted) &&
+            !submitted.contains("@") &&
+            submitted.length < 40
+        ) {
+            return submitted
+        }
+
+        // 5. Check if submittedByEmail was actually a name (e.g. legacy takenBy mapped to submittedByEmail)
+        if (email.isNotBlank() &&
+            !isPlaceholderName(email) &&
+            !email.contains("@") &&
+            email.length < 40
+        ) {
+            return email
+        }
+
+        // 6. Format name from submittedBy if it's an email address
+        if (submitted.contains("@")) {
+            val formatted = formatEmailPrefixToName(submitted)
+            if (formatted.isNotBlank() && !isPlaceholderName(formatted)) {
+                return formatted
+            }
+        }
+
+        // 7. Format name from submittedByEmail if it's an email address
+        if (email.contains("@")) {
+            val formatted = formatEmailPrefixToName(email)
+            if (formatted.isNotBlank() && !isPlaceholderName(formatted)) {
+                return formatted
+            }
+        }
+
+        // 8. Fallback to teacher attendance collection (by date & time slot or document ID)
         if (teacherAttendanceMap.isNotEmpty()) {
             val normKey = normalizeSlotKey(record.date, record.timeSlot)
             val rawKey = "${record.date}_${record.timeSlot}"
@@ -248,61 +303,6 @@ object AttendanceUtils {
 
             if (!fromTeacherAttendance.isNullOrBlank() && !isPlaceholderName(fromTeacherAttendance)) {
                 return fromTeacherAttendance
-            }
-        }
-
-        // 2. Direct match in userMap by UID
-        val uid = record.submittedByUid.trim()
-        if (uid.isNotBlank() && userMap.containsKey(uid)) {
-            val name = userMap[uid]
-            if (!name.isNullOrBlank() && !isPlaceholderName(name)) return name
-        }
-
-        // 3. Direct match in userMap by Email
-        val email = record.submittedByEmail.trim()
-        if (email.isNotBlank()) {
-            val mapped = userMap[email] ?: userMap[email.lowercase()]
-            if (!mapped.isNullOrBlank() && !isPlaceholderName(mapped)) return mapped
-        }
-
-        // 4. Check if submittedBy itself is an email or UID in userMap
-        val submitted = record.submittedBy.trim()
-        if (submitted.isNotBlank()) {
-            val mapped = userMap[submitted] ?: userMap[submitted.lowercase()]
-            if (!mapped.isNullOrBlank() && !isPlaceholderName(mapped)) return mapped
-        }
-
-        // 5. Check if submittedBy on the record is already an authentic teacher name
-        if (submitted.isNotBlank() &&
-            !isPlaceholderName(submitted) &&
-            !submitted.contains("@") &&
-            submitted.length < 40
-        ) {
-            return submitted
-        }
-
-        // 6. Check if submittedByEmail was actually a name (e.g. legacy takenBy mapped to submittedByEmail)
-        if (email.isNotBlank() &&
-            !isPlaceholderName(email) &&
-            !email.contains("@") &&
-            email.length < 40
-        ) {
-            return email
-        }
-
-        // 7. Format name from submittedBy if it's an email address
-        if (submitted.contains("@")) {
-            val formatted = formatEmailPrefixToName(submitted)
-            if (formatted.isNotBlank() && !isPlaceholderName(formatted)) {
-                return formatted
-            }
-        }
-
-        // 8. Format name from submittedByEmail if it's an email address
-        if (email.contains("@")) {
-            val formatted = formatEmailPrefixToName(email)
-            if (formatted.isNotBlank() && !isPlaceholderName(formatted)) {
-                return formatted
             }
         }
 

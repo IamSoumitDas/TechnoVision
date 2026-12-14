@@ -129,15 +129,30 @@ fun GiveAttendanceContent(
                             fontWeight = FontWeight.Bold
                         )
                     }
+                    val isToday = uiState.selectedDateStr == todayDateStr
+                    val isFuture = !isToday && com.soumit.technovision.util.AttendanceUtils.parseDateForSorting(uiState.selectedDateStr)
+                        .isAfter(com.soumit.technovision.util.AttendanceUtils.parseDateForSorting(todayDateStr))
                     Surface(
-                        color = if (uiState.selectedDateStr == todayDateStr) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                        color = when {
+                            isToday -> MaterialTheme.colorScheme.primaryContainer
+                            isFuture -> MaterialTheme.colorScheme.secondaryContainer
+                            else -> MaterialTheme.colorScheme.errorContainer
+                        },
                         shape = MaterialTheme.shapes.small
                     ) {
                         Text(
-                            text = if (uiState.selectedDateStr == todayDateStr) "Same-Day Active" else "Viewing Past Log",
+                            text = when {
+                                isToday -> "Same-Day Active"
+                                isFuture -> "Future Date"
+                                else -> "Viewing Past Log"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            color = if (uiState.selectedDateStr == todayDateStr) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
+                            color = when {
+                                isToday -> MaterialTheme.colorScheme.onPrimaryContainer
+                                isFuture -> MaterialTheme.colorScheme.onSecondaryContainer
+                                else -> MaterialTheme.colorScheme.onErrorContainer
+                            }
                         )
                     }
                 }

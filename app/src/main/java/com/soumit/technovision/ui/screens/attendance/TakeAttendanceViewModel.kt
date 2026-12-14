@@ -324,6 +324,7 @@ class TakeAttendanceViewModel @javax.inject.Inject constructor(
 
     fun saveAttendance(onSuccess: () -> Unit) {
         val state = _uiState.value
+        if (state.isSaving || state.isAttendanceLocked) return
         if (!state.isOnline) {
             updateState { it.copy(userMessage = "Connect to the internet to submit attendance") }
             return

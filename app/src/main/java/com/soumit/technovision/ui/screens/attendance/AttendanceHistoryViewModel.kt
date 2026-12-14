@@ -220,6 +220,9 @@ class AttendanceHistoryViewModel @javax.inject.Inject constructor(
                         teacherAttendanceMap = data.teacherAttendanceMap,
                         fallbackTeacherMap = data.fallbackTeacherMap,
                         filteredGroupedRecords = grouped,
+                        selectedRecord = it.selectedRecord?.let { sel ->
+                            data.records.find { r -> r.id == sel.id } ?: sel
+                        },
                         isLoading = false
                     )
                 }

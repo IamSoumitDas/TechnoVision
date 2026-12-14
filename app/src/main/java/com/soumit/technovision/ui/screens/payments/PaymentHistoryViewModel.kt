@@ -163,6 +163,7 @@ class PaymentHistoryViewModel @javax.inject.Inject constructor(
 
     fun deletePayment(onSuccess: () -> Unit) {
         val state = _uiState.value
+        if (state.isDeletingPayment) return
         if (!state.isOnline) {
             _uiState.update { it.copy(userMessage = "Connect to the internet to delete payment receipts") }
             return

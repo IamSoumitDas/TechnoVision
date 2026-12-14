@@ -70,6 +70,7 @@ class ManageStaffViewModel @javax.inject.Inject constructor(
         role: String,
         onSuccess: () -> Unit
     ) {
+        if (_uiState.value.isSaving) return
         if (!_uiState.value.isOnline) {
             _uiState.update { it.copy(errorMessage = "Connect to the internet to manage staff accounts") }
             return
@@ -134,6 +135,7 @@ class ManageStaffViewModel @javax.inject.Inject constructor(
         role: String,
         onSuccess: () -> Unit
     ) {
+        if (_uiState.value.isUpdating) return
         if (!_uiState.value.isOnline) {
             _uiState.update { it.copy(errorMessage = "Connect to the internet to manage staff accounts") }
             return
@@ -175,6 +177,7 @@ class ManageStaffViewModel @javax.inject.Inject constructor(
     }
 
     fun deleteStaff(staff: StaffModel, onSuccess: () -> Unit) {
+        if (_uiState.value.isDeleting) return
         if (!_uiState.value.isOnline) {
             _uiState.update { it.copy(errorMessage = "Connect to the internet to manage staff accounts") }
             return

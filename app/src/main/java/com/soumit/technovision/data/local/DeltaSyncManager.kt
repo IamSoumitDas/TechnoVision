@@ -374,7 +374,7 @@ class DeltaSyncManager(
             val lastCursor = localDb.getLastSyncCursor("call_logs")
             val query = if (lastCursor != null) {
                 firestore.collection("call_logs")
-                    .whereGreaterThan("timestamp", lastCursor)
+                    .whereGreaterThan("updatedAt", lastCursor)
             } else {
                 firestore.collection("call_logs")
                     .orderBy("timestamp", Query.Direction.DESCENDING)
@@ -396,7 +396,8 @@ class DeltaSyncManager(
 
             for (doc in snapshot.documents) {
                 if (!doc.metadata.hasPendingWrites()) {
-                    maxServerCursor = maxTimestamp(maxServerCursor, doc.getTimestamp("timestamp"))
+                    val docCursor = doc.getTimestamp("updatedAt") ?: doc.getTimestamp("timestamp")
+                    maxServerCursor = maxTimestamp(maxServerCursor, docCursor)
                 }
 
                 if (doc.getBoolean("isDeleted") == true) {
@@ -700,7 +701,7 @@ class DeltaSyncManager(
                         .limit(CALL_LOGS_INITIAL_LIMIT)
                 } else {
                     firestore.collection("call_logs")
-                        .whereGreaterThan("timestamp", callLogsStart)
+                        .whereGreaterThan("updatedAt", callLogsStart)
                 }
                 val callLogsReg = callLogsQuery
                     .addSnapshotListener { snapshot, error ->
@@ -795,7 +796,8 @@ class DeltaSyncManager(
 
                             val updatedReq = req.copy(
                                 id = docRef.id,
-                                status = req.status.replace(" (Offline)", "")
+                                status = req.status.replace(" (Offline)", ""),
+                                timestamp = req.timestamp ?: Timestamp(java.util.Date(nowMs))
                             )
                             if (req.id != docRef.id) {
                                 localDb.deleteTeacherAttendancePermanently(req.id)

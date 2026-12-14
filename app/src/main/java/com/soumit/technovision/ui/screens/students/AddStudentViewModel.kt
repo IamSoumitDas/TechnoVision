@@ -104,6 +104,7 @@ class AddStudentViewModel @Inject constructor(
 
     fun enrollStudent(onSuccess: (String) -> Unit) {
         val s = _uiState.value
+        if (s.isLoading) return
         if (!s.isOnline) {
             _uiState.update { it.copy(errorMessage = "Connect to the internet to enroll students") }
             return

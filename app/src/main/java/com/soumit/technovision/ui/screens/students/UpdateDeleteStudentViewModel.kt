@@ -153,6 +153,7 @@ class UpdateDeleteStudentViewModel @Inject constructor(
 
     fun updateStudent(onSuccess: () -> Unit) {
         val s = _uiState.value
+        if (s.isUpdating || s.isDeleting) return
         if (!s.isOnline) {
             _uiState.update { it.copy(errorMessage = "Connect to the internet to update student records") }
             return
@@ -213,6 +214,7 @@ class UpdateDeleteStudentViewModel @Inject constructor(
 
     fun deleteStudent(onSuccess: () -> Unit) {
         val s = _uiState.value
+        if (s.isUpdating || s.isDeleting) return
         if (!s.isOnline) {
             _uiState.update { it.copy(errorMessage = "Connect to the internet to delete student records") }
             return
