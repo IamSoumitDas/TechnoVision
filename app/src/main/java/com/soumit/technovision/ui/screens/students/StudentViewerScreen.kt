@@ -28,6 +28,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.firebase.Timestamp
 import com.soumit.technovision.data.model.FeePaymentModel
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -806,6 +808,8 @@ fun StudentViewerScreenPreview() {
         isLoading = false
     )
     TechnoVisionTheme {
-        StudentViewerContent(uiState = previewState, onBack = {}, onDial = {})
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.STUDENTS) {
+            StudentViewerContent(uiState = previewState, onBack = {}, onDial = {})
+        }
     }
 }

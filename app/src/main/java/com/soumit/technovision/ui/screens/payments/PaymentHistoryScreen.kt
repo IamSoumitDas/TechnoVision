@@ -27,6 +27,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.FeePaymentModel
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -467,19 +469,21 @@ fun PaymentHistoryContent(
 @Composable
 fun PaymentHistoryScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
-        PaymentHistoryContent(
-            uiState = PaymentHistoryUiState(
-                paymentHistory = com.soumit.technovision.ui.common.PreviewData.feePayments,
-                studentsMap = com.soumit.technovision.ui.common.PreviewData.studentsMap,
-                isLoading = false,
-                currentUserRole = "owner"
-            ),
-            onBack = {},
-            onSearchQueryChange = {},
-            onMethodFilterChange = {},
-            onSetPaymentToDelete = {},
-            onConfirmDeletePayment = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.PAYMENTS) {
+            PaymentHistoryContent(
+                uiState = PaymentHistoryUiState(
+                    paymentHistory = com.soumit.technovision.ui.common.PreviewData.feePayments,
+                    studentsMap = com.soumit.technovision.ui.common.PreviewData.studentsMap,
+                    isLoading = false,
+                    currentUserRole = "owner"
+                ),
+                onBack = {},
+                onSearchQueryChange = {},
+                onMethodFilterChange = {},
+                onSetPaymentToDelete = {},
+                onConfirmDeletePayment = {}
+            )
+        }
     }
 }
 
@@ -488,18 +492,20 @@ fun PaymentHistoryScreenPreviewLight() {
 @Composable
 fun PaymentHistoryScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
-        PaymentHistoryContent(
-            uiState = PaymentHistoryUiState(
-                paymentHistory = com.soumit.technovision.ui.common.PreviewData.feePayments,
-                studentsMap = com.soumit.technovision.ui.common.PreviewData.studentsMap,
-                isLoading = false,
-                currentUserRole = "owner"
-            ),
-            onBack = {},
-            onSearchQueryChange = {},
-            onMethodFilterChange = {},
-            onSetPaymentToDelete = {},
-            onConfirmDeletePayment = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.PAYMENTS) {
+            PaymentHistoryContent(
+                uiState = PaymentHistoryUiState(
+                    paymentHistory = com.soumit.technovision.ui.common.PreviewData.feePayments,
+                    studentsMap = com.soumit.technovision.ui.common.PreviewData.studentsMap,
+                    isLoading = false,
+                    currentUserRole = "owner"
+                ),
+                onBack = {},
+                onSearchQueryChange = {},
+                onMethodFilterChange = {},
+                onSetPaymentToDelete = {},
+                onConfirmDeletePayment = {}
+            )
+        }
     }
 }

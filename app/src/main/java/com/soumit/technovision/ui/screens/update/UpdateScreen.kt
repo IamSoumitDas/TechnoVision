@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.AppUpdateInfo
 import com.soumit.technovision.data.model.DownloadStatus
 import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.TechnoVisionLogo
@@ -627,16 +628,18 @@ private val previewUpdateInfo = AppUpdateInfo(
 @Composable
 private fun UpdateCheckingPreview() {
     TechnoVisionTheme {
-        UpdateContent(
-            uiState = UpdateUiState(
-                currentVersionName = "2.1.0",
-                currentVersionCode = 21,
-                isChecking = true
-            ),
-            onBack = {},
-            onCheckForUpdates = {},
-            onStartDownload = {}
-        )
+        PreviewAdaptiveNavScaffold {
+            UpdateContent(
+                uiState = UpdateUiState(
+                    currentVersionName = "2.1.0",
+                    currentVersionCode = 21,
+                    isChecking = true
+                ),
+                onBack = {},
+                onCheckForUpdates = {},
+                onStartDownload = {}
+            )
+        }
     }
 }
 
@@ -644,16 +647,18 @@ private fun UpdateCheckingPreview() {
 @Composable
 private fun UpdateErrorPreview() {
     TechnoVisionTheme {
-        UpdateContent(
-            uiState = UpdateUiState(
-                currentVersionName = "2.1.0",
-                currentVersionCode = 21,
-                errorMessage = "Unable to connect to the update server. Check your internet connection."
-            ),
-            onBack = {},
-            onCheckForUpdates = {},
-            onStartDownload = {}
-        )
+        PreviewAdaptiveNavScaffold {
+            UpdateContent(
+                uiState = UpdateUiState(
+                    currentVersionName = "2.1.0",
+                    currentVersionCode = 21,
+                    errorMessage = "Unable to connect to the update server. Check your internet connection."
+                ),
+                onBack = {},
+                onCheckForUpdates = {},
+                onStartDownload = {}
+            )
+        }
     }
 }
 
@@ -663,16 +668,18 @@ private fun UpdateErrorPreview() {
 @Composable
 private fun UpdateUpToDatePreview() {
     TechnoVisionTheme {
-        UpdateContent(
-            uiState = UpdateUiState(
-                currentVersionName = "2.1.0",
-                currentVersionCode = 21,
-                isUpToDate = true
-            ),
-            onBack = {},
-            onCheckForUpdates = {},
-            onStartDownload = {}
-        )
+        PreviewAdaptiveNavScaffold {
+            UpdateContent(
+                uiState = UpdateUiState(
+                    currentVersionName = "2.1.0",
+                    currentVersionCode = 21,
+                    isUpToDate = true
+                ),
+                onBack = {},
+                onCheckForUpdates = {},
+                onStartDownload = {}
+            )
+        }
     }
 }
 
@@ -682,16 +689,18 @@ private fun UpdateUpToDatePreview() {
 @Composable
 private fun UpdateAvailablePreview() {
     TechnoVisionTheme {
-        UpdateContent(
-            uiState = UpdateUiState(
-                currentVersionName = "2.1.0",
-                currentVersionCode = 21,
-                updateInfo = previewUpdateInfo
-            ),
-            onBack = {},
-            onCheckForUpdates = {},
-            onStartDownload = {}
-        )
+        PreviewAdaptiveNavScaffold {
+            UpdateContent(
+                uiState = UpdateUiState(
+                    currentVersionName = "2.1.0",
+                    currentVersionCode = 21,
+                    updateInfo = previewUpdateInfo
+                ),
+                onBack = {},
+                onCheckForUpdates = {},
+                onStartDownload = {}
+            )
+        }
     }
 }
 
@@ -701,21 +710,23 @@ private fun UpdateAvailablePreview() {
 @Composable
 private fun UpdateDownloadingPreview() {
     TechnoVisionTheme {
-        UpdateContent(
-            uiState = UpdateUiState(
-                currentVersionName = "2.1.0",
-                currentVersionCode = 21,
-                updateInfo = previewUpdateInfo,
-                downloadStatus = DownloadStatus.Progress(
-                    downloadedBytes = 7_110_000L,
-                    totalBytes = 15_800_000L,
-                    progress = 0.45f
-                )
-            ),
-            onBack = {},
-            onCheckForUpdates = {},
-            onStartDownload = {}
-        )
+        PreviewAdaptiveNavScaffold {
+            UpdateContent(
+                uiState = UpdateUiState(
+                    currentVersionName = "2.1.0",
+                    currentVersionCode = 21,
+                    updateInfo = previewUpdateInfo,
+                    downloadStatus = DownloadStatus.Progress(
+                        downloadedBytes = 7_110_000L,
+                        totalBytes = 15_800_000L,
+                        progress = 0.45f
+                    )
+                ),
+                onBack = {},
+                onCheckForUpdates = {},
+                onStartDownload = {}
+            )
+        }
     }
 }
 
@@ -723,17 +734,19 @@ private fun UpdateDownloadingPreview() {
 @Composable
 private fun UpdateReadyToInstallPreview() {
     TechnoVisionTheme {
-        UpdateContent(
-            uiState = UpdateUiState(
-                currentVersionName = "2.1.0",
-                currentVersionCode = 21,
-                updateInfo = previewUpdateInfo,
-                downloadStatus = DownloadStatus.Completed(File("TechnoVision.apk"))
-            ),
-            onBack = {},
-            onCheckForUpdates = {},
-            onStartDownload = {}
-        )
+        PreviewAdaptiveNavScaffold {
+            UpdateContent(
+                uiState = UpdateUiState(
+                    currentVersionName = "2.1.0",
+                    currentVersionCode = 21,
+                    updateInfo = previewUpdateInfo,
+                    downloadStatus = DownloadStatus.Completed(File("TechnoVision.apk"))
+                ),
+                onBack = {},
+                onCheckForUpdates = {},
+                onStartDownload = {}
+            )
+        }
     }
 }
 
@@ -741,19 +754,21 @@ private fun UpdateReadyToInstallPreview() {
 @Composable
 private fun UpdatePermissionNeededPreview() {
     TechnoVisionTheme {
-        UpdateContent(
-            uiState = UpdateUiState(
-                currentVersionName = "2.1.0",
-                currentVersionCode = 21,
-                updateInfo = previewUpdateInfo,
-                downloadStatus = DownloadStatus.Completed(File("TechnoVision.apk")),
-                showPermissionGuidance = true
-            ),
-            isForced = true,
-            onBack = {},
-            onCheckForUpdates = {},
-            onStartDownload = {}
-        )
+        Surface(modifier = Modifier.fillMaxSize()) {
+            UpdateContent(
+                uiState = UpdateUiState(
+                    currentVersionName = "2.1.0",
+                    currentVersionCode = 21,
+                    updateInfo = previewUpdateInfo,
+                    downloadStatus = DownloadStatus.Completed(File("TechnoVision.apk")),
+                    showPermissionGuidance = true
+                ),
+                isForced = true,
+                onBack = {},
+                onCheckForUpdates = {},
+                onStartDownload = {}
+            )
+        }
     }
 }
 
@@ -761,17 +776,19 @@ private fun UpdatePermissionNeededPreview() {
 @Composable
 private fun UpdateDownloadFailedPreview() {
     TechnoVisionTheme {
-        UpdateContent(
-            uiState = UpdateUiState(
-                currentVersionName = "2.1.0",
-                currentVersionCode = 21,
-                updateInfo = previewUpdateInfo,
-                downloadStatus = DownloadStatus.Failed("Connection lost during download")
-            ),
-            onBack = {},
-            onCheckForUpdates = {},
-            onStartDownload = {}
-        )
+        PreviewAdaptiveNavScaffold {
+            UpdateContent(
+                uiState = UpdateUiState(
+                    currentVersionName = "2.1.0",
+                    currentVersionCode = 21,
+                    updateInfo = previewUpdateInfo,
+                    downloadStatus = DownloadStatus.Failed("Connection lost during download")
+                ),
+                onBack = {},
+                onCheckForUpdates = {},
+                onStartDownload = {}
+            )
+        }
     }
 }
 
@@ -781,17 +798,19 @@ private fun UpdateDownloadFailedPreview() {
 @Composable
 private fun StartupUpdateRequiredPreview() {
     TechnoVisionTheme {
-        UpdateContent(
-            uiState = UpdateUiState(
-                currentVersionName = "2.1.0",
-                currentVersionCode = 21,
-                updateInfo = previewUpdateInfo
-            ),
-            isForced = true,
-            onBack = {},
-            onCheckForUpdates = {},
-            onStartDownload = {}
-        )
+        Surface(modifier = Modifier.fillMaxSize()) {
+            UpdateContent(
+                uiState = UpdateUiState(
+                    currentVersionName = "2.1.0",
+                    currentVersionCode = 21,
+                    updateInfo = previewUpdateInfo
+                ),
+                isForced = true,
+                onBack = {},
+                onCheckForUpdates = {},
+                onStartDownload = {}
+            )
+        }
     }
 }
 

@@ -23,6 +23,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -666,23 +668,25 @@ fun AddStudentContent(
 @Composable
 fun AddStudentScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
-        AddStudentContent(
-            uiState = AddStudentUiState(),
-            onBack = {},
-            onFullNameChanged = {},
-            onClassChanged = {},
-            onSchoolChanged = {},
-            onGenderChanged = {},
-            onDobChanged = {},
-            onAdmissionDateChanged = {},
-            onFatherNameChanged = {},
-            onMotherNameChanged = {},
-            onMonthlyInstallmentChanged = {},
-            onPhoneChanged = {},
-            onAltPhoneChanged = {},
-            onDayScheduleChanged = { _, _ -> },
-            onEnrollClicked = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.STUDENTS) {
+            AddStudentContent(
+                uiState = AddStudentUiState(),
+                onBack = {},
+                onFullNameChanged = {},
+                onClassChanged = {},
+                onSchoolChanged = {},
+                onGenderChanged = {},
+                onDobChanged = {},
+                onAdmissionDateChanged = {},
+                onFatherNameChanged = {},
+                onMotherNameChanged = {},
+                onMonthlyInstallmentChanged = {},
+                onPhoneChanged = {},
+                onAltPhoneChanged = {},
+                onDayScheduleChanged = { _, _ -> },
+                onEnrollClicked = {}
+            )
+        }
     }
 }
 
@@ -691,22 +695,24 @@ fun AddStudentScreenPreviewLight() {
 @Composable
 fun AddStudentScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
-        AddStudentContent(
-            uiState = AddStudentUiState(),
-            onBack = {},
-            onFullNameChanged = {},
-            onClassChanged = {},
-            onSchoolChanged = {},
-            onGenderChanged = {},
-            onDobChanged = {},
-            onAdmissionDateChanged = {},
-            onFatherNameChanged = {},
-            onMotherNameChanged = {},
-            onMonthlyInstallmentChanged = {},
-            onPhoneChanged = {},
-            onAltPhoneChanged = {},
-            onDayScheduleChanged = { _, _ -> },
-            onEnrollClicked = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.STUDENTS) {
+            AddStudentContent(
+                uiState = AddStudentUiState(),
+                onBack = {},
+                onFullNameChanged = {},
+                onClassChanged = {},
+                onSchoolChanged = {},
+                onGenderChanged = {},
+                onDobChanged = {},
+                onAdmissionDateChanged = {},
+                onFatherNameChanged = {},
+                onMotherNameChanged = {},
+                onMonthlyInstallmentChanged = {},
+                onPhoneChanged = {},
+                onAltPhoneChanged = {},
+                onDayScheduleChanged = { _, _ -> },
+                onEnrollClicked = {}
+            )
+        }
     }
 }

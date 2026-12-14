@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.StudentModel
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
@@ -817,25 +819,27 @@ fun AttendanceStudentCard(
 @Composable
 fun TakeAttendanceScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
-        TakeAttendanceContent(
-            uiState = TakeAttendanceUiState(
-                allStudents = com.soumit.technovision.ui.common.PreviewData.students,
-                attendanceStates = mapOf("student_01" to true, "student_04" to true, "student_09" to false),
-                userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
-                currentUserName = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.fullName,
-                isLoadingStudents = false
-            ),
-            onBack = {},
-            onNavigateToHistory = {},
-            onSelectTimeSlot = {},
-            onToggleAttendance = {},
-            onSetAllAttendance = {},
-            onAddAdditionalStudent = {},
-            onRemoveAdditionalStudent = {},
-            onSearchQueryChange = {},
-            onSetSearchExpanded = {},
-            onSaveAttendance = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
+            TakeAttendanceContent(
+                uiState = TakeAttendanceUiState(
+                    allStudents = com.soumit.technovision.ui.common.PreviewData.students,
+                    attendanceStates = mapOf("student_01" to true, "student_04" to true, "student_09" to false),
+                    userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
+                    currentUserName = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.fullName,
+                    isLoadingStudents = false
+                ),
+                onBack = {},
+                onNavigateToHistory = {},
+                onSelectTimeSlot = {},
+                onToggleAttendance = {},
+                onSetAllAttendance = {},
+                onAddAdditionalStudent = {},
+                onRemoveAdditionalStudent = {},
+                onSearchQueryChange = {},
+                onSetSearchExpanded = {},
+                onSaveAttendance = {}
+            )
+        }
     }
 }
 
@@ -844,24 +848,26 @@ fun TakeAttendanceScreenPreviewLight() {
 @Composable
 fun TakeAttendanceScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
-        TakeAttendanceContent(
-            uiState = TakeAttendanceUiState(
-                allStudents = com.soumit.technovision.ui.common.PreviewData.students,
-                attendanceStates = mapOf("student_01" to true, "student_04" to true, "student_09" to false),
-                userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
-                currentUserName = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.fullName,
-                isLoadingStudents = false
-            ),
-            onBack = {},
-            onNavigateToHistory = {},
-            onSelectTimeSlot = {},
-            onToggleAttendance = {},
-            onSetAllAttendance = {},
-            onAddAdditionalStudent = {},
-            onRemoveAdditionalStudent = {},
-            onSearchQueryChange = {},
-            onSetSearchExpanded = {},
-            onSaveAttendance = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
+            TakeAttendanceContent(
+                uiState = TakeAttendanceUiState(
+                    allStudents = com.soumit.technovision.ui.common.PreviewData.students,
+                    attendanceStates = mapOf("student_01" to true, "student_04" to true, "student_09" to false),
+                    userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
+                    currentUserName = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.fullName,
+                    isLoadingStudents = false
+                ),
+                onBack = {},
+                onNavigateToHistory = {},
+                onSelectTimeSlot = {},
+                onToggleAttendance = {},
+                onSetAllAttendance = {},
+                onAddAdditionalStudent = {},
+                onRemoveAdditionalStudent = {},
+                onSearchQueryChange = {},
+                onSetSearchExpanded = {},
+                onSaveAttendance = {}
+            )
+        }
     }
 }

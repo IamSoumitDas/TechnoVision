@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.firebase.Timestamp
 import com.soumit.technovision.data.model.LogModel
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -674,18 +675,20 @@ fun LogCard(
 @Composable
 fun ActivityHistoryScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
-        ActivityHistoryContent(
-            uiState = ActivityHistoryUiState(
-                logs = com.soumit.technovision.ui.common.PreviewData.systemLogs,
-                userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
-                isLoading = false
-            ),
-            onBack = {},
-            onShowAllHistoryChanged = {},
-            onCustomDateSelected = {},
-            onTimeSlotSelected = {},
-            onCategorySelected = {}
-        )
+        PreviewAdaptiveNavScaffold {
+            ActivityHistoryContent(
+                uiState = ActivityHistoryUiState(
+                    logs = com.soumit.technovision.ui.common.PreviewData.systemLogs,
+                    userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
+                    isLoading = false
+                ),
+                onBack = {},
+                onShowAllHistoryChanged = {},
+                onCustomDateSelected = {},
+                onTimeSlotSelected = {},
+                onCategorySelected = {}
+            )
+        }
     }
 }
 
@@ -694,17 +697,19 @@ fun ActivityHistoryScreenPreviewLight() {
 @Composable
 fun ActivityHistoryScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
-        ActivityHistoryContent(
-            uiState = ActivityHistoryUiState(
-                logs = com.soumit.technovision.ui.common.PreviewData.systemLogs,
-                userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
-                isLoading = false
-            ),
-            onBack = {},
-            onShowAllHistoryChanged = {},
-            onCustomDateSelected = {},
-            onTimeSlotSelected = {},
-            onCategorySelected = {}
-        )
+        PreviewAdaptiveNavScaffold {
+            ActivityHistoryContent(
+                uiState = ActivityHistoryUiState(
+                    logs = com.soumit.technovision.ui.common.PreviewData.systemLogs,
+                    userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
+                    isLoading = false
+                ),
+                onBack = {},
+                onShowAllHistoryChanged = {},
+                onCustomDateSelected = {},
+                onTimeSlotSelected = {},
+                onCategorySelected = {}
+            )
+        }
     }
 }

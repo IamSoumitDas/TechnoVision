@@ -26,6 +26,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -706,37 +708,39 @@ fun UpdateDeleteStudentContent(
 fun UpdateDeleteScreenPreviewLight() {
     val sample = com.soumit.technovision.ui.common.PreviewData.sampleStudent
     TechnoVisionTheme(darkTheme = false) {
-        UpdateDeleteStudentContent(
-            uiState = UpdateDeleteStudentUiState(
-                fullName = sample.fullName,
-                selectedClass = sample.studentClass,
-                selectedSchool = sample.school,
-                selectedGender = sample.gender,
-                dob = sample.dob,
-                admissionDate = sample.admissionDate,
-                fatherName = sample.fatherName,
-                motherName = sample.motherName,
-                monthlyInstallment = sample.monthlyInstallment.toString(),
-                phone = sample.phone,
-                daySchedules = sample.weeklySchedule,
-                isLoading = false
-            ),
-            onBack = {},
-            onFullNameChanged = {},
-            onClassChanged = {},
-            onSchoolChanged = {},
-            onGenderChanged = {},
-            onDobChanged = {},
-            onAdmissionDateChanged = {},
-            onFatherNameChanged = {},
-            onMotherNameChanged = {},
-            onMonthlyInstallmentChanged = {},
-            onPhoneChanged = {},
-            onAltPhoneChanged = {},
-            onDayScheduleChanged = { _, _ -> },
-            onUpdateClicked = {},
-            onDeleteConfirmed = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.STUDENTS) {
+            UpdateDeleteStudentContent(
+                uiState = UpdateDeleteStudentUiState(
+                    fullName = sample.fullName,
+                    selectedClass = sample.studentClass,
+                    selectedSchool = sample.school,
+                    selectedGender = sample.gender,
+                    dob = sample.dob,
+                    admissionDate = sample.admissionDate,
+                    fatherName = sample.fatherName,
+                    motherName = sample.motherName,
+                    monthlyInstallment = sample.monthlyInstallment.toString(),
+                    phone = sample.phone,
+                    daySchedules = sample.weeklySchedule,
+                    isLoading = false
+                ),
+                onBack = {},
+                onFullNameChanged = {},
+                onClassChanged = {},
+                onSchoolChanged = {},
+                onGenderChanged = {},
+                onDobChanged = {},
+                onAdmissionDateChanged = {},
+                onFatherNameChanged = {},
+                onMotherNameChanged = {},
+                onMonthlyInstallmentChanged = {},
+                onPhoneChanged = {},
+                onAltPhoneChanged = {},
+                onDayScheduleChanged = { _, _ -> },
+                onUpdateClicked = {},
+                onDeleteConfirmed = {}
+            )
+        }
     }
 }
 
@@ -746,36 +750,38 @@ fun UpdateDeleteScreenPreviewLight() {
 fun UpdateDeleteScreenPreviewDark() {
     val sample = com.soumit.technovision.ui.common.PreviewData.sampleStudent
     TechnoVisionTheme(darkTheme = true) {
-        UpdateDeleteStudentContent(
-            uiState = UpdateDeleteStudentUiState(
-                fullName = sample.fullName,
-                selectedClass = sample.studentClass,
-                selectedSchool = sample.school,
-                selectedGender = sample.gender,
-                dob = sample.dob,
-                admissionDate = sample.admissionDate,
-                fatherName = sample.fatherName,
-                motherName = sample.motherName,
-                monthlyInstallment = sample.monthlyInstallment.toString(),
-                phone = sample.phone,
-                daySchedules = sample.weeklySchedule,
-                isLoading = false
-            ),
-            onBack = {},
-            onFullNameChanged = {},
-            onClassChanged = {},
-            onSchoolChanged = {},
-            onGenderChanged = {},
-            onDobChanged = {},
-            onAdmissionDateChanged = {},
-            onFatherNameChanged = {},
-            onMotherNameChanged = {},
-            onMonthlyInstallmentChanged = {},
-            onPhoneChanged = {},
-            onAltPhoneChanged = {},
-            onDayScheduleChanged = { _, _ -> },
-            onUpdateClicked = {},
-            onDeleteConfirmed = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.STUDENTS) {
+            UpdateDeleteStudentContent(
+                uiState = UpdateDeleteStudentUiState(
+                    fullName = sample.fullName,
+                    selectedClass = sample.studentClass,
+                    selectedSchool = sample.school,
+                    selectedGender = sample.gender,
+                    dob = sample.dob,
+                    admissionDate = sample.admissionDate,
+                    fatherName = sample.fatherName,
+                    motherName = sample.motherName,
+                    monthlyInstallment = sample.monthlyInstallment.toString(),
+                    phone = sample.phone,
+                    daySchedules = sample.weeklySchedule,
+                    isLoading = false
+                ),
+                onBack = {},
+                onFullNameChanged = {},
+                onClassChanged = {},
+                onSchoolChanged = {},
+                onGenderChanged = {},
+                onDobChanged = {},
+                onAdmissionDateChanged = {},
+                onFatherNameChanged = {},
+                onMotherNameChanged = {},
+                onMonthlyInstallmentChanged = {},
+                onPhoneChanged = {},
+                onAltPhoneChanged = {},
+                onDayScheduleChanged = { _, _ -> },
+                onUpdateClicked = {},
+                onDeleteConfirmed = {}
+            )
+        }
     }
 }

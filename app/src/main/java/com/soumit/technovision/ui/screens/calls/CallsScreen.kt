@@ -32,6 +32,8 @@ import com.soumit.technovision.data.model.EnquiryModel
 import com.soumit.technovision.ui.common.ConnectedButtonOption
 import com.soumit.technovision.ui.common.ExpressiveConnectedButtonGroup
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -647,36 +649,38 @@ private val sampleCallLogs = listOf(
 @Composable
 fun CallsScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
-        CallsContent(
-            uiState = CallsUiState(
-                selectedTab = 0,
-                enquiries = sampleEnquiries,
-                callLogs = sampleCallLogs,
-                currentStaffName = "Reception Desk"
-            ),
-            onBack = {},
-            onSelectTab = {},
-            onSearchChange = {},
-            onStatusFilterSelect = {},
-            onOpenNewEnquiry = {},
-            onOpenEditEnquiry = {},
-            onCloseAddEditSheet = {},
-            onPhoneChange = {},
-            onSaveEnquiry = { _, _, _, _, _, _, _ -> },
-            onDeleteEnquiry = {},
-            onOpenCallLogger = {},
-            onCloseCallLogger = {},
-            onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
-            onOpenBulkImport = {},
-            onCloseBulkImport = {},
-            onImportBulkNumbers = { _, _, _ -> },
-            onDialLead = {},
-            onWhatsAppPhone = {},
-            onDismissPostCallPrompt = {},
-            onQuickLogCall = {},
-            onOpenCallLoggerFromPrompt = {},
-            onEnrollStudent = { _, _, _, _ -> }
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.CALLS) {
+            CallsContent(
+                uiState = CallsUiState(
+                    selectedTab = 0,
+                    enquiries = sampleEnquiries,
+                    callLogs = sampleCallLogs,
+                    currentStaffName = "Reception Desk"
+                ),
+                onBack = {},
+                onSelectTab = {},
+                onSearchChange = {},
+                onStatusFilterSelect = {},
+                onOpenNewEnquiry = {},
+                onOpenEditEnquiry = {},
+                onCloseAddEditSheet = {},
+                onPhoneChange = {},
+                onSaveEnquiry = { _, _, _, _, _, _, _ -> },
+                onDeleteEnquiry = {},
+                onOpenCallLogger = {},
+                onCloseCallLogger = {},
+                onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
+                onOpenBulkImport = {},
+                onCloseBulkImport = {},
+                onImportBulkNumbers = { _, _, _ -> },
+                onDialLead = {},
+                onWhatsAppPhone = {},
+                onDismissPostCallPrompt = {},
+                onQuickLogCall = {},
+                onOpenCallLoggerFromPrompt = {},
+                onEnrollStudent = { _, _, _, _ -> }
+            )
+        }
     }
 }
 
@@ -685,36 +689,38 @@ fun CallsScreenPreviewLight() {
 @Composable
 fun CallsScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
-        CallsContent(
-            uiState = CallsUiState(
-                selectedTab = 0,
-                enquiries = sampleEnquiries,
-                callLogs = sampleCallLogs,
-                currentStaffName = "Reception Desk"
-            ),
-            onBack = {},
-            onSelectTab = {},
-            onSearchChange = {},
-            onStatusFilterSelect = {},
-            onOpenNewEnquiry = {},
-            onOpenEditEnquiry = {},
-            onCloseAddEditSheet = {},
-            onPhoneChange = {},
-            onSaveEnquiry = { _, _, _, _, _, _, _ -> },
-            onDeleteEnquiry = {},
-            onOpenCallLogger = {},
-            onCloseCallLogger = {},
-            onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
-            onOpenBulkImport = {},
-            onCloseBulkImport = {},
-            onImportBulkNumbers = { _, _, _ -> },
-            onDialLead = {},
-            onWhatsAppPhone = {},
-            onDismissPostCallPrompt = {},
-            onQuickLogCall = {},
-            onOpenCallLoggerFromPrompt = {},
-            onEnrollStudent = { _, _, _, _ -> }
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.CALLS) {
+            CallsContent(
+                uiState = CallsUiState(
+                    selectedTab = 0,
+                    enquiries = sampleEnquiries,
+                    callLogs = sampleCallLogs,
+                    currentStaffName = "Reception Desk"
+                ),
+                onBack = {},
+                onSelectTab = {},
+                onSearchChange = {},
+                onStatusFilterSelect = {},
+                onOpenNewEnquiry = {},
+                onOpenEditEnquiry = {},
+                onCloseAddEditSheet = {},
+                onPhoneChange = {},
+                onSaveEnquiry = { _, _, _, _, _, _, _ -> },
+                onDeleteEnquiry = {},
+                onOpenCallLogger = {},
+                onCloseCallLogger = {},
+                onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
+                onOpenBulkImport = {},
+                onCloseBulkImport = {},
+                onImportBulkNumbers = { _, _, _ -> },
+                onDialLead = {},
+                onWhatsAppPhone = {},
+                onDismissPostCallPrompt = {},
+                onQuickLogCall = {},
+                onOpenCallLoggerFromPrompt = {},
+                onEnrollStudent = { _, _, _, _ -> }
+            )
+        }
     }
 }
 
@@ -722,36 +728,38 @@ fun CallsScreenPreviewDark() {
 @Composable
 fun CallsFollowUpsPreview() {
     TechnoVisionTheme(darkTheme = false) {
-        CallsContent(
-            uiState = CallsUiState(
-                selectedTab = 1,
-                enquiries = sampleEnquiries,
-                callLogs = sampleCallLogs,
-                currentStaffName = "Reception Desk"
-            ),
-            onBack = {},
-            onSelectTab = {},
-            onSearchChange = {},
-            onStatusFilterSelect = {},
-            onOpenNewEnquiry = {},
-            onOpenEditEnquiry = {},
-            onCloseAddEditSheet = {},
-            onPhoneChange = {},
-            onSaveEnquiry = { _, _, _, _, _, _, _ -> },
-            onDeleteEnquiry = {},
-            onOpenCallLogger = {},
-            onCloseCallLogger = {},
-            onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
-            onOpenBulkImport = {},
-            onCloseBulkImport = {},
-            onImportBulkNumbers = { _, _, _ -> },
-            onDialLead = {},
-            onWhatsAppPhone = {},
-            onDismissPostCallPrompt = {},
-            onQuickLogCall = {},
-            onOpenCallLoggerFromPrompt = {},
-            onEnrollStudent = { _, _, _, _ -> }
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.CALLS) {
+            CallsContent(
+                uiState = CallsUiState(
+                    selectedTab = 1,
+                    enquiries = sampleEnquiries,
+                    callLogs = sampleCallLogs,
+                    currentStaffName = "Reception Desk"
+                ),
+                onBack = {},
+                onSelectTab = {},
+                onSearchChange = {},
+                onStatusFilterSelect = {},
+                onOpenNewEnquiry = {},
+                onOpenEditEnquiry = {},
+                onCloseAddEditSheet = {},
+                onPhoneChange = {},
+                onSaveEnquiry = { _, _, _, _, _, _, _ -> },
+                onDeleteEnquiry = {},
+                onOpenCallLogger = {},
+                onCloseCallLogger = {},
+                onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
+                onOpenBulkImport = {},
+                onCloseBulkImport = {},
+                onImportBulkNumbers = { _, _, _ -> },
+                onDialLead = {},
+                onWhatsAppPhone = {},
+                onDismissPostCallPrompt = {},
+                onQuickLogCall = {},
+                onOpenCallLoggerFromPrompt = {},
+                onEnrollStudent = { _, _, _, _ -> }
+            )
+        }
     }
 }
 
@@ -759,36 +767,38 @@ fun CallsFollowUpsPreview() {
 @Composable
 fun CallsCallLogPreview() {
     TechnoVisionTheme(darkTheme = false) {
-        CallsContent(
-            uiState = CallsUiState(
-                selectedTab = 2,
-                enquiries = sampleEnquiries,
-                callLogs = sampleCallLogs,
-                currentStaffName = "Reception Desk"
-            ),
-            onBack = {},
-            onSelectTab = {},
-            onSearchChange = {},
-            onStatusFilterSelect = {},
-            onOpenNewEnquiry = {},
-            onOpenEditEnquiry = {},
-            onCloseAddEditSheet = {},
-            onPhoneChange = {},
-            onSaveEnquiry = { _, _, _, _, _, _, _ -> },
-            onDeleteEnquiry = {},
-            onOpenCallLogger = {},
-            onCloseCallLogger = {},
-            onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
-            onOpenBulkImport = {},
-            onCloseBulkImport = {},
-            onImportBulkNumbers = { _, _, _ -> },
-            onDialLead = {},
-            onWhatsAppPhone = {},
-            onDismissPostCallPrompt = {},
-            onQuickLogCall = {},
-            onOpenCallLoggerFromPrompt = {},
-            onEnrollStudent = { _, _, _, _ -> }
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.CALLS) {
+            CallsContent(
+                uiState = CallsUiState(
+                    selectedTab = 2,
+                    enquiries = sampleEnquiries,
+                    callLogs = sampleCallLogs,
+                    currentStaffName = "Reception Desk"
+                ),
+                onBack = {},
+                onSelectTab = {},
+                onSearchChange = {},
+                onStatusFilterSelect = {},
+                onOpenNewEnquiry = {},
+                onOpenEditEnquiry = {},
+                onCloseAddEditSheet = {},
+                onPhoneChange = {},
+                onSaveEnquiry = { _, _, _, _, _, _, _ -> },
+                onDeleteEnquiry = {},
+                onOpenCallLogger = {},
+                onCloseCallLogger = {},
+                onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
+                onOpenBulkImport = {},
+                onCloseBulkImport = {},
+                onImportBulkNumbers = { _, _, _ -> },
+                onDialLead = {},
+                onWhatsAppPhone = {},
+                onDismissPostCallPrompt = {},
+                onQuickLogCall = {},
+                onOpenCallLoggerFromPrompt = {},
+                onEnrollStudent = { _, _, _, _ -> }
+            )
+        }
     }
 }
 

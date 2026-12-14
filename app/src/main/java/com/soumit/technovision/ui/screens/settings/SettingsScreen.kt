@@ -44,6 +44,8 @@ import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
 import com.soumit.technovision.ui.common.ConnectedButtonOption
 import com.soumit.technovision.ui.common.ExpressiveConnectedButtonGroup
 import com.soumit.technovision.ui.common.OfflineWarningBanner
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.TechnoVisionLogo
@@ -700,25 +702,27 @@ private fun openNetworkModeSettings(context: Context) {
 @Composable
 private fun SettingsScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false, dynamicColor = false) {
-        SettingsContent(
-            uiState = SettingsUiState(
-                userName = "Soumit Das",
-                userEmail = "soumit@technovision.com",
-                userRole = "owner",
-                themeMode = ThemeMode.SYSTEM,
-                dynamicColor = true,
-                supportsDynamicColor = true,
-                isOnline = true,
-                lastSyncedMillis = 1764667000000L,
-                currentVersionName = "3.2.3",
-                currentVersionCode = 30203L
-            ),
-            onBack = {},
-            onThemeModeSelected = {},
-            onDynamicColorChanged = {},
-            onSyncNow = {},
-            onSignOut = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.SETTINGS, role = "owner") {
+            SettingsContent(
+                uiState = SettingsUiState(
+                    userName = "Soumit Das",
+                    userEmail = "soumit@technovision.com",
+                    userRole = "owner",
+                    themeMode = ThemeMode.SYSTEM,
+                    dynamicColor = true,
+                    supportsDynamicColor = true,
+                    isOnline = true,
+                    lastSyncedMillis = 1764667000000L,
+                    currentVersionName = "3.2.3",
+                    currentVersionCode = 30203L
+                ),
+                onBack = {},
+                onThemeModeSelected = {},
+                onDynamicColorChanged = {},
+                onSyncNow = {},
+                onSignOut = {}
+            )
+        }
     }
 }
 
@@ -727,24 +731,26 @@ private fun SettingsScreenPreviewLight() {
 @Composable
 private fun SettingsScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true, dynamicColor = false, isOnline = false) {
-        SettingsContent(
-            uiState = SettingsUiState(
-                userName = "Ananya Roy",
-                userEmail = "ananya@technovision.com",
-                userRole = "faculty",
-                themeMode = ThemeMode.DARK,
-                dynamicColor = false,
-                supportsDynamicColor = true,
-                isOnline = false,
-                pendingSyncCount = 2,
-                currentVersionName = "3.2.3",
-                currentVersionCode = 30203L
-            ),
-            onBack = {},
-            onThemeModeSelected = {},
-            onDynamicColorChanged = {},
-            onSyncNow = {},
-            onSignOut = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.SETTINGS, role = "faculty") {
+            SettingsContent(
+                uiState = SettingsUiState(
+                    userName = "Ananya Roy",
+                    userEmail = "ananya@technovision.com",
+                    userRole = "faculty",
+                    themeMode = ThemeMode.DARK,
+                    dynamicColor = false,
+                    supportsDynamicColor = true,
+                    isOnline = false,
+                    pendingSyncCount = 2,
+                    currentVersionName = "3.2.3",
+                    currentVersionCode = 30203L
+                ),
+                onBack = {},
+                onThemeModeSelected = {},
+                onDynamicColorChanged = {},
+                onSyncNow = {},
+                onSignOut = {}
+            )
+        }
     }
 }

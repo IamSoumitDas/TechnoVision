@@ -27,6 +27,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.TeacherAttendanceRequestModel
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -417,18 +419,20 @@ fun AdminVerifyRequestCard(
 @Composable
 fun VerifyAttendanceScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
-        VerifyAttendanceContent(
-            uiState = VerifyAttendanceUiState(
-                requests = com.soumit.technovision.ui.common.PreviewData.teacherAttendanceRequests,
-                userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
-                currentAdminName = com.soumit.technovision.ui.common.PreviewData.ownerStaff.fullName,
-                isLoading = false
-            ),
-            onBack = {},
-            onNavigateToViewer = null,
-            onVerify = {},
-            onReject = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
+            VerifyAttendanceContent(
+                uiState = VerifyAttendanceUiState(
+                    requests = com.soumit.technovision.ui.common.PreviewData.teacherAttendanceRequests,
+                    userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
+                    currentAdminName = com.soumit.technovision.ui.common.PreviewData.ownerStaff.fullName,
+                    isLoading = false
+                ),
+                onBack = {},
+                onNavigateToViewer = null,
+                onVerify = {},
+                onReject = {}
+            )
+        }
     }
 }
 
@@ -437,17 +441,19 @@ fun VerifyAttendanceScreenPreviewLight() {
 @Composable
 fun VerifyAttendanceScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
-        VerifyAttendanceContent(
-            uiState = VerifyAttendanceUiState(
-                requests = com.soumit.technovision.ui.common.PreviewData.teacherAttendanceRequests,
-                userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
-                currentAdminName = com.soumit.technovision.ui.common.PreviewData.ownerStaff.fullName,
-                isLoading = false
-            ),
-            onBack = {},
-            onNavigateToViewer = null,
-            onVerify = {},
-            onReject = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
+            VerifyAttendanceContent(
+                uiState = VerifyAttendanceUiState(
+                    requests = com.soumit.technovision.ui.common.PreviewData.teacherAttendanceRequests,
+                    userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
+                    currentAdminName = com.soumit.technovision.ui.common.PreviewData.ownerStaff.fullName,
+                    isLoading = false
+                ),
+                onBack = {},
+                onNavigateToViewer = null,
+                onVerify = {},
+                onReject = {}
+            )
+        }
     }
 }

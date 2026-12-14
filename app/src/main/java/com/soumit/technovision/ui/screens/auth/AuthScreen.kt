@@ -244,14 +244,16 @@ fun AuthContent(
 @Composable
 fun AuthScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
-        AuthContent(
-            uiState = AuthUiState(email = "teacher@technovision.com"),
-            onEmailChange = {},
-            onPasswordChange = {},
-            onTogglePasswordVisibility = {},
-            onLogin = {},
-            onForgotPassword = {}
-        )
+        Surface(modifier = Modifier.fillMaxSize()) {
+            AuthContent(
+                uiState = AuthUiState(email = "teacher@technovision.com"),
+                onEmailChange = {},
+                onPasswordChange = {},
+                onTogglePasswordVisibility = {},
+                onLogin = {},
+                onForgotPassword = {}
+            )
+        }
     }
 }
 
@@ -260,16 +262,18 @@ fun AuthScreenPreviewLight() {
 @Composable
 fun AuthScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
-        AuthContent(
-            uiState = AuthUiState(
-                email = "faculty@technovision.com",
-                statusMessage = "Signed in"
-            ),
-            onEmailChange = {},
-            onPasswordChange = {},
-            onTogglePasswordVisibility = {},
-            onLogin = {},
-            onForgotPassword = {}
-        )
+        Surface(modifier = Modifier.fillMaxSize()) {
+            AuthContent(
+                uiState = AuthUiState(
+                    email = "faculty@technovision.com",
+                    statusMessage = "Signed in"
+                ),
+                onEmailChange = {},
+                onPasswordChange = {},
+                onTogglePasswordVisibility = {},
+                onLogin = {},
+                onForgotPassword = {}
+            )
+        }
     }
 }

@@ -34,6 +34,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.StaffModel
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -537,16 +538,18 @@ fun StaffCard(
 @Composable
 fun ManageStaffScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
-        ManageStaffContent(
-            uiState = ManageStaffUiState(
-                staffList = com.soumit.technovision.ui.common.PreviewData.allStaff,
-                isLoading = false
-            ),
-            onBack = {},
-            onCreateStaff = { _, _, _, _, _, _ -> },
-            onUpdateStaff = { _, _, _, _, _ -> },
-            onDeleteStaff = { _, _ -> }
-        )
+        PreviewAdaptiveNavScaffold {
+            ManageStaffContent(
+                uiState = ManageStaffUiState(
+                    staffList = com.soumit.technovision.ui.common.PreviewData.allStaff,
+                    isLoading = false
+                ),
+                onBack = {},
+                onCreateStaff = { _, _, _, _, _, _ -> },
+                onUpdateStaff = { _, _, _, _, _ -> },
+                onDeleteStaff = { _, _ -> }
+            )
+        }
     }
 }
 
@@ -555,15 +558,17 @@ fun ManageStaffScreenPreviewLight() {
 @Composable
 fun ManageStaffScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
-        ManageStaffContent(
-            uiState = ManageStaffUiState(
-                staffList = com.soumit.technovision.ui.common.PreviewData.allStaff,
-                isLoading = false
-            ),
-            onBack = {},
-            onCreateStaff = { _, _, _, _, _, _ -> },
-            onUpdateStaff = { _, _, _, _, _ -> },
-            onDeleteStaff = { _, _ -> }
-        )
+        PreviewAdaptiveNavScaffold {
+            ManageStaffContent(
+                uiState = ManageStaffUiState(
+                    staffList = com.soumit.technovision.ui.common.PreviewData.allStaff,
+                    isLoading = false
+                ),
+                onBack = {},
+                onCreateStaff = { _, _, _, _, _, _ -> },
+                onUpdateStaff = { _, _, _, _, _ -> },
+                onDeleteStaff = { _, _ -> }
+            )
+        }
     }
 }

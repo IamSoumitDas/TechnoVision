@@ -35,6 +35,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.ui.common.AdaptiveTwoPaneLayout
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -1152,20 +1153,22 @@ private fun buildPreviewBirthdayUiState(
 @Composable
 fun BirthdayCalendarPreview() {
     TechnoVisionTheme {
-        BirthdayCalendarContent(
-            uiState = buildPreviewBirthdayUiState(showMonthView = false),
-            onBack = {},
-            onStudentClick = {},
-            onPreviousMonth = {},
-            onNextMonth = {},
-            onJumpToToday = {},
-            onDateSelected = {},
-            onSearchQueryChange = {},
-            onClassFilterSelected = {},
-            onTabSelected = {},
-            onCallStudent = {},
-            onWhatsAppWish = { _, _ -> }
-        )
+        PreviewAdaptiveNavScaffold {
+            BirthdayCalendarContent(
+                uiState = buildPreviewBirthdayUiState(showMonthView = false),
+                onBack = {},
+                onStudentClick = {},
+                onPreviousMonth = {},
+                onNextMonth = {},
+                onJumpToToday = {},
+                onDateSelected = {},
+                onSearchQueryChange = {},
+                onClassFilterSelected = {},
+                onTabSelected = {},
+                onCallStudent = {},
+                onWhatsAppWish = { _, _ -> }
+            )
+        }
     }
 }
 
@@ -1175,19 +1178,21 @@ fun BirthdayCalendarPreview() {
 @Composable
 fun BirthdayCalendarMonthViewPreview() {
     TechnoVisionTheme {
-        BirthdayCalendarContent(
-            uiState = buildPreviewBirthdayUiState(showMonthView = true, selectedTab = 0),
-            onBack = {},
-            onStudentClick = {},
-            onPreviousMonth = {},
-            onNextMonth = {},
-            onJumpToToday = {},
-            onDateSelected = {},
-            onSearchQueryChange = {},
-            onClassFilterSelected = {},
-            onTabSelected = {},
-            onCallStudent = {},
-            onWhatsAppWish = { _, _ -> }
-        )
+        PreviewAdaptiveNavScaffold {
+            BirthdayCalendarContent(
+                uiState = buildPreviewBirthdayUiState(showMonthView = true, selectedTab = 0),
+                onBack = {},
+                onStudentClick = {},
+                onPreviousMonth = {},
+                onNextMonth = {},
+                onJumpToToday = {},
+                onDateSelected = {},
+                onSearchQueryChange = {},
+                onClassFilterSelected = {},
+                onTabSelected = {},
+                onCallStudent = {},
+                onWhatsAppWish = { _, _ -> }
+            )
+        }
     }
 }

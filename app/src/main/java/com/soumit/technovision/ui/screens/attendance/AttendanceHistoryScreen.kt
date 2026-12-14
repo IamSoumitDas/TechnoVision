@@ -37,6 +37,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.AttendanceRecordModel
 import com.soumit.technovision.ui.common.AdaptiveTwoPaneLayout
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -680,17 +682,19 @@ fun BatchAttendanceItemCard(
 @Composable
 fun AttendanceHistoryScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
-        AttendanceHistoryContent(
-            uiState = AttendanceHistoryUiState(
-                attendanceRecords = com.soumit.technovision.ui.common.PreviewData.attendanceRecords,
-                studentsMap = com.soumit.technovision.ui.common.PreviewData.studentsMap,
-                userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
-                isLoading = false
-            ),
-            onBack = {},
-            onOpenDetail = {},
-            onCloseDetail = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
+            AttendanceHistoryContent(
+                uiState = AttendanceHistoryUiState(
+                    attendanceRecords = com.soumit.technovision.ui.common.PreviewData.attendanceRecords,
+                    studentsMap = com.soumit.technovision.ui.common.PreviewData.studentsMap,
+                    userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
+                    isLoading = false
+                ),
+                onBack = {},
+                onOpenDetail = {},
+                onCloseDetail = {}
+            )
+        }
     }
 }
 
@@ -699,16 +703,18 @@ fun AttendanceHistoryScreenPreviewLight() {
 @Composable
 fun AttendanceHistoryScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
-        AttendanceHistoryContent(
-            uiState = AttendanceHistoryUiState(
-                attendanceRecords = com.soumit.technovision.ui.common.PreviewData.attendanceRecords,
-                studentsMap = com.soumit.technovision.ui.common.PreviewData.studentsMap,
-                userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
-                isLoading = false
-            ),
-            onBack = {},
-            onOpenDetail = {},
-            onCloseDetail = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
+            AttendanceHistoryContent(
+                uiState = AttendanceHistoryUiState(
+                    attendanceRecords = com.soumit.technovision.ui.common.PreviewData.attendanceRecords,
+                    studentsMap = com.soumit.technovision.ui.common.PreviewData.studentsMap,
+                    userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
+                    isLoading = false
+                ),
+                onBack = {},
+                onOpenDetail = {},
+                onCloseDetail = {}
+            )
+        }
     }
 }

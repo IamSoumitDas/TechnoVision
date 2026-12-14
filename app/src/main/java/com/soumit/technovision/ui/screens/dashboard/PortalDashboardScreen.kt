@@ -27,6 +27,9 @@ import com.soumit.technovision.data.model.PortalAction
 import com.soumit.technovision.data.model.PortalRoleSections
 import com.soumit.technovision.data.model.PortalSectionModel
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewData
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.TechnoVisionLogo
@@ -256,27 +259,55 @@ fun PortalActionCard(
     }
 }
 
-@Preview(name = "Interactive Role Switcher Preview", showBackground = true)
+@Composable
+private fun PortalDashboardPreviewContainer(role: String) {
+    val normalizedRole = role.lowercase()
+    val sections = PortalRoleSections.getSectionsForRole(role)
+    val portalTitle = when (normalizedRole) {
+        "faculty" -> "Faculty Portal"
+        "receptionist" -> "Receptionist Portal"
+        else -> "Owner Portal"
+    }
+    val staff = when (normalizedRole) {
+        "faculty" -> PreviewData.facultyStaff1
+        "receptionist" -> PreviewData.receptionistStaff
+        else -> PreviewData.ownerStaff
+    }
+
+    PreviewAdaptiveNavScaffold(
+        selectedTab = PreviewNavTab.HOME,
+        role = normalizedRole
+    ) {
+        PortalDashboardContent(
+            portalTitle = portalTitle,
+            roleSubtitle = "Techno Vision Portal",
+            sections = sections,
+            userName = staff.fullName,
+            userEmail = staff.email,
+            showEmailSubtitle = true
+        )
+    }
+}
+
+@Preview(name = "Phone - Light", showBackground = true)
+@Preview(name = "Phone - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @TabletAndTvLightPreviews
 @TabletAndTvDarkPreviews
+@Composable
+fun PortalDashboardPreview() {
+    TechnoVisionTheme {
+        PortalDashboardPreviewContainer(role = "Owner")
+    }
+}
+
+@Preview(name = "Interactive Role Switcher Preview", showBackground = true)
 @Composable
 fun PortalDashboardInteractivePreview() {
     TechnoVisionTheme {
         var selectedRole by remember { mutableStateOf("Owner") }
-        val sections = PortalRoleSections.getSectionsForRole(selectedRole)
-        val portalTitle = when (selectedRole) {
-            "Faculty" -> "Faculty Portal"
-            "Receptionist" -> "Receptionist Portal"
-            else -> "Owner Portal"
-        }
 
         Box(modifier = Modifier.fillMaxSize()) {
-            PortalDashboardContent(
-                portalTitle = portalTitle,
-                roleSubtitle = "Techno Vision Portal",
-                sections = sections,
-                userName = "Soumit Das"
-            )
+            PortalDashboardPreviewContainer(role = selectedRole)
 
             Surface(
                 modifier = Modifier
@@ -302,18 +333,5 @@ fun PortalDashboardInteractivePreview() {
                 }
             }
         }
-    }
-}
-
-@Preview(name = "Dark Mode Preview", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-fun PortalDashboardDarkPreview() {
-    TechnoVisionTheme(darkTheme = true) {
-        PortalDashboardContent(
-            portalTitle = "Owner Portal",
-            roleSubtitle = "Techno Vision Portal",
-            sections = emptyList(),
-            userName = "Soumit Das"
-        )
     }
 }

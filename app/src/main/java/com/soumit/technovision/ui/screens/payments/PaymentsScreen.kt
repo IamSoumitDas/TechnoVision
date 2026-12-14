@@ -31,6 +31,8 @@ import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
 import com.soumit.technovision.ui.common.AdaptiveTwoPaneLayout
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -1025,32 +1027,34 @@ fun PaymentHistoryCard(
 @Composable
 fun PaymentsScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
-        PaymentsContent(
-            uiState = PaymentsUiState(
-                studentList = com.soumit.technovision.ui.common.PreviewData.students,
-                selectedStudent = com.soumit.technovision.ui.common.PreviewData.students[0],
-                expectedTotalFees = 4000L,
-                totalPaid = 3500L,
-                amountPaid = "500",
-                paymentHistory = com.soumit.technovision.ui.common.PreviewData.feePayments,
-                isLoadingStudents = false,
-                currentUserRole = "owner"
-            ),
-            onBack = {},
-            onNavigateToGlobalHistory = {},
-            onSelectStudent = {},
-            onChangeStudent = {},
-            onSearchQueryChange = {},
-            onAmountChange = {},
-            onMethodChange = {},
-            onRemarksChange = {},
-            onPaymentDateChange = {},
-            onSetDatePickerVisible = {},
-            onSetMethodExpanded = {},
-            onSetPaymentToDelete = {},
-            onSubmitPayment = {},
-            onConfirmDeletePayment = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.PAYMENTS) {
+            PaymentsContent(
+                uiState = PaymentsUiState(
+                    studentList = com.soumit.technovision.ui.common.PreviewData.students,
+                    selectedStudent = com.soumit.technovision.ui.common.PreviewData.students[0],
+                    expectedTotalFees = 4000L,
+                    totalPaid = 3500L,
+                    amountPaid = "500",
+                    paymentHistory = com.soumit.technovision.ui.common.PreviewData.feePayments,
+                    isLoadingStudents = false,
+                    currentUserRole = "owner"
+                ),
+                onBack = {},
+                onNavigateToGlobalHistory = {},
+                onSelectStudent = {},
+                onChangeStudent = {},
+                onSearchQueryChange = {},
+                onAmountChange = {},
+                onMethodChange = {},
+                onRemarksChange = {},
+                onPaymentDateChange = {},
+                onSetDatePickerVisible = {},
+                onSetMethodExpanded = {},
+                onSetPaymentToDelete = {},
+                onSubmitPayment = {},
+                onConfirmDeletePayment = {}
+            )
+        }
     }
 }
 
@@ -1059,31 +1063,33 @@ fun PaymentsScreenPreviewLight() {
 @Composable
 fun PaymentsScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
-        PaymentsContent(
-            uiState = PaymentsUiState(
-                studentList = com.soumit.technovision.ui.common.PreviewData.students,
-                selectedStudent = com.soumit.technovision.ui.common.PreviewData.students[0],
-                expectedTotalFees = 4000L,
-                totalPaid = 3500L,
-                amountPaid = "500",
-                paymentHistory = com.soumit.technovision.ui.common.PreviewData.feePayments,
-                isLoadingStudents = false,
-                currentUserRole = "owner"
-            ),
-            onBack = {},
-            onNavigateToGlobalHistory = {},
-            onSelectStudent = {},
-            onChangeStudent = {},
-            onSearchQueryChange = {},
-            onAmountChange = {},
-            onMethodChange = {},
-            onRemarksChange = {},
-            onPaymentDateChange = {},
-            onSetDatePickerVisible = {},
-            onSetMethodExpanded = {},
-            onSetPaymentToDelete = {},
-            onSubmitPayment = {},
-            onConfirmDeletePayment = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.PAYMENTS) {
+            PaymentsContent(
+                uiState = PaymentsUiState(
+                    studentList = com.soumit.technovision.ui.common.PreviewData.students,
+                    selectedStudent = com.soumit.technovision.ui.common.PreviewData.students[0],
+                    expectedTotalFees = 4000L,
+                    totalPaid = 3500L,
+                    amountPaid = "500",
+                    paymentHistory = com.soumit.technovision.ui.common.PreviewData.feePayments,
+                    isLoadingStudents = false,
+                    currentUserRole = "owner"
+                ),
+                onBack = {},
+                onNavigateToGlobalHistory = {},
+                onSelectStudent = {},
+                onChangeStudent = {},
+                onSearchQueryChange = {},
+                onAmountChange = {},
+                onMethodChange = {},
+                onRemarksChange = {},
+                onPaymentDateChange = {},
+                onSetDatePickerVisible = {},
+                onSetMethodExpanded = {},
+                onSetPaymentToDelete = {},
+                onSubmitPayment = {},
+                onConfirmDeletePayment = {}
+            )
+        }
     }
 }

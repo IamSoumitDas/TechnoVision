@@ -26,6 +26,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.soumit.technovision.R
 import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -372,13 +374,15 @@ fun AllStudentsScreenPreviewLight() {
         userRole = "owner"
     )
     TechnoVisionTheme(darkTheme = false) {
-        AllStudentsContent(
-            uiState = previewState,
-            onSearchQueryChange = {},
-            onBack = {},
-            onNavigateToUpdateDelete = {},
-            onNavigateToViewer = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.STUDENTS) {
+            AllStudentsContent(
+                uiState = previewState,
+                onSearchQueryChange = {},
+                onBack = {},
+                onNavigateToUpdateDelete = {},
+                onNavigateToViewer = {}
+            )
+        }
     }
 }
 
@@ -393,12 +397,14 @@ fun AllStudentsScreenPreviewDark() {
         userRole = "owner"
     )
     TechnoVisionTheme(darkTheme = true) {
-        AllStudentsContent(
-            uiState = previewState,
-            onSearchQueryChange = {},
-            onBack = {},
-            onNavigateToViewer = {},
-            onNavigateToUpdateDelete = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.STUDENTS) {
+            AllStudentsContent(
+                uiState = previewState,
+                onSearchQueryChange = {},
+                onBack = {},
+                onNavigateToViewer = {},
+                onNavigateToUpdateDelete = {}
+            )
+        }
     }
 }

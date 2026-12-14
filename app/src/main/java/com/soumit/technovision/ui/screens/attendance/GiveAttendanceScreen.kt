@@ -30,6 +30,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.soumit.technovision.data.model.TeacherAttendanceRequestModel
 import com.soumit.technovision.ui.common.AdaptiveTwoPaneLayout
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -652,19 +654,21 @@ fun TeacherRequestCard(
 @Composable
 fun GiveAttendanceScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
-        GiveAttendanceContent(
-            uiState = GiveAttendanceUiState(
-                requests = com.soumit.technovision.ui.common.PreviewData.teacherAttendanceRequests,
-                teacherName = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.fullName,
-                teacherId = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.id,
-                isLoading = false
-            ),
-            onBack = {},
-            onNavigateToViewer = null,
-            onDateSelected = {},
-            onTimeSlotSelected = {},
-            onSubmitRequest = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE, role = "faculty") {
+            GiveAttendanceContent(
+                uiState = GiveAttendanceUiState(
+                    requests = com.soumit.technovision.ui.common.PreviewData.teacherAttendanceRequests,
+                    teacherName = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.fullName,
+                    teacherId = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.id,
+                    isLoading = false
+                ),
+                onBack = {},
+                onNavigateToViewer = null,
+                onDateSelected = {},
+                onTimeSlotSelected = {},
+                onSubmitRequest = {}
+            )
+        }
     }
 }
 
@@ -673,18 +677,20 @@ fun GiveAttendanceScreenPreviewLight() {
 @Composable
 fun GiveAttendanceScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
-        GiveAttendanceContent(
-            uiState = GiveAttendanceUiState(
-                requests = com.soumit.technovision.ui.common.PreviewData.teacherAttendanceRequests,
-                teacherName = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.fullName,
-                teacherId = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.id,
-                isLoading = false
-            ),
-            onBack = {},
-            onNavigateToViewer = null,
-            onDateSelected = {},
-            onTimeSlotSelected = {},
-            onSubmitRequest = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE, role = "faculty") {
+            GiveAttendanceContent(
+                uiState = GiveAttendanceUiState(
+                    requests = com.soumit.technovision.ui.common.PreviewData.teacherAttendanceRequests,
+                    teacherName = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.fullName,
+                    teacherId = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.id,
+                    isLoading = false
+                ),
+                onBack = {},
+                onNavigateToViewer = null,
+                onDateSelected = {},
+                onTimeSlotSelected = {},
+                onSubmitRequest = {}
+            )
+        }
     }
 }

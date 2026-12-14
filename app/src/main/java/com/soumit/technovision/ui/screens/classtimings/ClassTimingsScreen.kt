@@ -24,6 +24,8 @@ import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.ui.common.ConnectedButtonOption
 import com.soumit.technovision.ui.common.ExpressiveConnectedButtonGroup
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -372,14 +374,16 @@ fun DayScheduleCard(
 @Composable
 fun ClassTimingsScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
-        ClassTimingsContent(
-            uiState = ClassTimingsUiState(
-                studentList = com.soumit.technovision.ui.common.PreviewData.students,
-                isLoading = false
-            ),
-            onBack = {},
-            onViewSelected = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.TIMINGS) {
+            ClassTimingsContent(
+                uiState = ClassTimingsUiState(
+                    studentList = com.soumit.technovision.ui.common.PreviewData.students,
+                    isLoading = false
+                ),
+                onBack = {},
+                onViewSelected = {}
+            )
+        }
     }
 }
 
@@ -388,13 +392,15 @@ fun ClassTimingsScreenPreviewLight() {
 @Composable
 fun ClassTimingsScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
-        ClassTimingsContent(
-            uiState = ClassTimingsUiState(
-                studentList = com.soumit.technovision.ui.common.PreviewData.students,
-                isLoading = false
-            ),
-            onBack = {},
-            onViewSelected = {}
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.TIMINGS) {
+            ClassTimingsContent(
+                uiState = ClassTimingsUiState(
+                    studentList = com.soumit.technovision.ui.common.PreviewData.students,
+                    isLoading = false
+                ),
+                onBack = {},
+                onViewSelected = {}
+            )
+        }
     }
 }

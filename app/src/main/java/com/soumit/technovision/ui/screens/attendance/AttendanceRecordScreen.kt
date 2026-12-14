@@ -39,7 +39,9 @@ import com.google.firebase.Timestamp
 import com.soumit.technovision.data.model.TeacherAttendanceRequestModel
 import com.soumit.technovision.ui.common.AdaptiveTwoPaneLayout
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewData
+import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
 import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
@@ -929,17 +931,19 @@ fun AttendanceLogCard(
 @Composable
 fun AttendanceRecordScreenPreview() {
     TechnoVisionTheme {
-        AttendanceRecordContent(
-            uiState = AttendanceRecordUiState(
-                requests = PreviewData.teacherAttendanceRequests,
-                userMap = PreviewData.userMap,
-                selectedYear = 2026,
-                selectedMonth = Calendar.NOVEMBER,
-                isLoading = false
-            ),
-            onBack = {},
-            onMonthChanged = { _, _ -> }
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
+            AttendanceRecordContent(
+                uiState = AttendanceRecordUiState(
+                    requests = PreviewData.teacherAttendanceRequests,
+                    userMap = PreviewData.userMap,
+                    selectedYear = 2026,
+                    selectedMonth = Calendar.NOVEMBER,
+                    isLoading = false
+                ),
+                onBack = {},
+                onMonthChanged = { _, _ -> }
+            )
+        }
     }
 }
 
@@ -948,20 +952,22 @@ fun AttendanceRecordScreenPreview() {
 @Composable
 fun AttendanceRecordFilteredPreview() {
     TechnoVisionTheme {
-        AttendanceRecordContent(
-            uiState = AttendanceRecordUiState(
-                requests = PreviewData.teacherAttendanceRequests,
-                userMap = PreviewData.userMap,
-                selectedYear = 2026,
-                selectedMonth = Calendar.NOVEMBER,
-                isLoading = false
-            ),
-            onBack = {},
-            onMonthChanged = { _, _ -> },
-            initialSelectedDayInMonth = 18,
-            initialSelectedTeacherFilter = PreviewData.facultyStaff1.fullName,
-            initialSelectedStatusFilter = "Verified"
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
+            AttendanceRecordContent(
+                uiState = AttendanceRecordUiState(
+                    requests = PreviewData.teacherAttendanceRequests,
+                    userMap = PreviewData.userMap,
+                    selectedYear = 2026,
+                    selectedMonth = Calendar.NOVEMBER,
+                    isLoading = false
+                ),
+                onBack = {},
+                onMonthChanged = { _, _ -> },
+                initialSelectedDayInMonth = 18,
+                initialSelectedTeacherFilter = PreviewData.facultyStaff1.fullName,
+                initialSelectedStatusFilter = "Verified"
+            )
+        }
     }
 }
 
@@ -970,17 +976,19 @@ fun AttendanceRecordFilteredPreview() {
 @Composable
 fun AttendanceRecordEmptyPreview() {
     TechnoVisionTheme {
-        AttendanceRecordContent(
-            uiState = AttendanceRecordUiState(
-                requests = emptyList(),
-                userMap = PreviewData.userMap,
-                selectedYear = 2026,
-                selectedMonth = Calendar.AUGUST,
-                isLoading = false
-            ),
-            onBack = {},
-            onMonthChanged = { _, _ -> }
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
+            AttendanceRecordContent(
+                uiState = AttendanceRecordUiState(
+                    requests = emptyList(),
+                    userMap = PreviewData.userMap,
+                    selectedYear = 2026,
+                    selectedMonth = Calendar.AUGUST,
+                    isLoading = false
+                ),
+                onBack = {},
+                onMonthChanged = { _, _ -> }
+            )
+        }
     }
 }
 
@@ -988,17 +996,19 @@ fun AttendanceRecordEmptyPreview() {
 @Composable
 fun AttendanceRecordLoadingPreview() {
     TechnoVisionTheme {
-        AttendanceRecordContent(
-            uiState = AttendanceRecordUiState(
-                requests = emptyList(),
-                userMap = PreviewData.userMap,
-                selectedYear = 2026,
-                selectedMonth = Calendar.NOVEMBER,
-                isLoading = true
-            ),
-            onBack = {},
-            onMonthChanged = { _, _ -> }
-        )
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
+            AttendanceRecordContent(
+                uiState = AttendanceRecordUiState(
+                    requests = emptyList(),
+                    userMap = PreviewData.userMap,
+                    selectedYear = 2026,
+                    selectedMonth = Calendar.NOVEMBER,
+                    isLoading = true
+                ),
+                onBack = {},
+                onMonthChanged = { _, _ -> }
+            )
+        }
     }
 }
 
