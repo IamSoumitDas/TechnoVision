@@ -62,6 +62,12 @@ fun StudentViewerScreen(
         },
         onWhatsApp = { phoneNumber, studentName ->
             openWhatsAppChat(context, phoneNumber, studentName)
+        },
+        onMarkDroppedOut = { date, reason ->
+            viewModel.markDroppedOut(date, reason)
+        },
+        onReactivate = {
+            viewModel.reactivateStudent()
         }
     )
 }
@@ -82,8 +88,11 @@ fun StudentViewerContent(
     onNavigateToEdit: () -> Unit = {},
     onNavigateToFeeCollection: () -> Unit = {},
     onDial: (String) -> Unit,
-    onWhatsApp: (String, String) -> Unit = { _, _ -> }
+    onWhatsApp: (String, String) -> Unit = { _, _ -> },
+    onMarkDroppedOut: (String, String) -> Unit = { _, _ -> },
+    onReactivate: () -> Unit = {}
 ) {
+    var showDropoutDialog by remember { mutableStateOf(false) }
     val student = uiState.student
     val isLoading = uiState.isLoading
     val expectedTotalFees = uiState.expectedTotalFees
@@ -92,6 +101,93 @@ fun StudentViewerContent(
     val weeklySchedule = uiState.weeklySchedule
     val uiConfig = LocalDeviceUiConfig.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
+    if (showDropoutDialog && student != null) {
+        val today = remember {
+            val cal = java.util.Calendar.getInstance()
+            String.format(
+                java.util.Locale.US,
+                "%04d-%02d-%02d",
+                cal.get(java.util.Calendar.YEAR),
+                cal.get(java.util.Calendar.MONTH) + 1,
+                cal.get(java.util.Calendar.DAY_OF_MONTH)
+            )
+        }
+        var dropoutDate by remember { mutableStateOf(today) }
+        var selectedReason by remember { mutableStateOf("Relocated") }
+        var customNote by remember { mutableStateOf("") }
+        val reasons = listOf("Relocated", "Financial", "Academic", "Other")
+
+        AlertDialog(
+            onDismissRequest = { showDropoutDialog = false },
+            title = { Text("Mark Student as Dropped Out") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "${student.fullName} will be excluded from active attendance and future billing.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (uiState.outstandingDue > 0L) {
+                        Text(
+                            text = "Pending dues up to today: ₹${uiState.outstandingDue}",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                    OutlinedTextField(
+                        value = dropoutDate,
+                        onValueChange = { dropoutDate = it },
+                        label = { Text("Effective Date (YYYY-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Reason", style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        reasons.forEach { reason ->
+                            FilterChip(
+                                selected = selectedReason == reason,
+                                onClick = { selectedReason = reason },
+                                label = { Text(reason, maxLines = 1) }
+                            )
+                        }
+                    }
+                    if (selectedReason == "Other") {
+                        OutlinedTextField(
+                            value = customNote,
+                            onValueChange = { customNote = it },
+                            label = { Text("Specify reason") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val finalReason = if (selectedReason == "Other" && customNote.isNotBlank()) {
+                            customNote.trim()
+                        } else {
+                            selectedReason
+                        }
+                        onMarkDroppedOut(dropoutDate, finalReason)
+                        showDropoutDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Confirm Dropout")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDropoutDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -126,6 +222,28 @@ fun StudentViewerContent(
                             modifier = Modifier.tvFocusHighlight(shape = FloatingActionButtonDefaults.smallShape)
                         ) {
                             Icon(Icons.Default.Edit, contentDescription = "Edit Student")
+                        }
+
+                        if (student.status == com.soumit.technovision.data.model.StudentStatus.ACTIVE.name) {
+                            SmallFloatingActionButton(
+                                onClick = { showDropoutDialog = true },
+                                shape = FloatingActionButtonDefaults.smallShape,
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.tvFocusHighlight(shape = FloatingActionButtonDefaults.smallShape)
+                            ) {
+                                Icon(Icons.Default.PersonOff, contentDescription = "Mark Dropped Out")
+                            }
+                        } else {
+                            SmallFloatingActionButton(
+                                onClick = onReactivate,
+                                shape = FloatingActionButtonDefaults.smallShape,
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.tvFocusHighlight(shape = FloatingActionButtonDefaults.smallShape)
+                            ) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Reactivate Student")
+                            }
                         }
                     }
 

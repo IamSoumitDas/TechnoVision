@@ -24,6 +24,20 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
+enum class SessionEndOutcome {
+    PROMOTE,
+    COMPLETE
+}
+
+data class SessionEndAction(
+    val student: StudentModel,
+    val outcome: SessionEndOutcome,
+    val nextClass: String = student.studentClass,
+    val nextSessionYear: String = "",
+    val sessionEndDate: String = "",
+    val carryForwardDue: Long = 0L
+)
+
 interface StudentRepository {
     fun getStudentsStream(): Flow<List<StudentModel>>
     suspend fun getStudentsOnce(): Result<List<StudentModel>>
@@ -32,6 +46,9 @@ interface StudentRepository {
     suspend fun enrollStudent(student: StudentModel): Result<String>
     suspend fun updateStudent(student: StudentModel): Result<Unit>
     suspend fun deleteStudent(studentId: String, fullName: String): Result<Unit>
+    suspend fun markStudentDroppedOut(studentId: String, dropoutDate: String, reason: String): Result<Unit>
+    suspend fun reactivateStudent(studentId: String): Result<Unit>
+    suspend fun processSessionEndBatch(actions: List<SessionEndAction>): Result<Int>
     suspend fun prewarm(): Result<Unit> = Result.success(Unit)
 }
 
@@ -228,6 +245,15 @@ class FirestoreStudentRepository(
                 "email" to student.email.trim(),
                 "batchTimeSlot" to student.batchTimeSlot.trim(),
                 "weeklySchedule" to student.weeklySchedule,
+                "status" to student.status,
+                "statusUpdatedAt" to student.statusUpdatedAt,
+                "sessionCycle" to student.sessionCycle,
+                "sessionYear" to student.sessionYear.trim(),
+                "dropoutDate" to student.dropoutDate.trim(),
+                "dropoutReason" to student.dropoutReason.trim(),
+                "sessionEndDate" to student.sessionEndDate.trim(),
+                "previousSessionDue" to student.previousSessionDue,
+                "currentSessionPaid" to student.currentSessionPaid,
                 "isDeleted" to false,
                 "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
             )
@@ -288,8 +314,147 @@ class FirestoreStudentRepository(
             email = doc.getString("email") ?: "",
             batchTimeSlot = doc.getString("batchTimeSlot") ?: "",
             weeklySchedule = parseWeeklySchedule(doc.get("weeklySchedule")),
-            totalPaid = doc.getSafeLong("totalPaid", 0L)
+            totalPaid = doc.getSafeLong("totalPaid", 0L),
+            status = doc.getString("status") ?: com.soumit.technovision.data.model.StudentStatus.ACTIVE.name,
+            statusUpdatedAt = doc.getSafeLong("statusUpdatedAt", 0L),
+            sessionCycle = doc.getString("sessionCycle") ?: com.soumit.technovision.data.model.SessionCycle.APR_MAR.name,
+            sessionYear = doc.getString("sessionYear") ?: "",
+            dropoutDate = doc.getString("dropoutDate") ?: "",
+            dropoutReason = doc.getString("dropoutReason") ?: "",
+            sessionEndDate = doc.getString("sessionEndDate") ?: "",
+            previousSessionDue = doc.getSafeLong("previousSessionDue", 0L),
+            currentSessionPaid = doc.getSafeLong("currentSessionPaid", 0L)
         )
+    }
+
+    override suspend fun markStudentDroppedOut(
+        studentId: String,
+        dropoutDate: String,
+        reason: String
+    ): Result<Unit> {
+        return try {
+            val nowMs = System.currentTimeMillis()
+            val updates = mapOf(
+                "status" to com.soumit.technovision.data.model.StudentStatus.DROPPED_OUT.name,
+                "statusUpdatedAt" to nowMs,
+                "dropoutDate" to dropoutDate.trim(),
+                "dropoutReason" to reason.trim(),
+                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+            )
+            firestore.collection("students").document(studentId).update(updates).await()
+
+            val existing = db?.getStudent(studentId) ?: _studentsFlow.value.find { it.id == studentId }
+            if (existing != null) {
+                val updated = existing.copy(
+                    status = com.soumit.technovision.data.model.StudentStatus.DROPPED_OUT.name,
+                    statusUpdatedAt = nowMs,
+                    dropoutDate = dropoutDate.trim(),
+                    dropoutReason = reason.trim()
+                )
+                db?.upsertStudent(updated, nowMs)
+                _studentsFlow.value = _studentsFlow.value.map { if (it.id == studentId) updated else it }
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun reactivateStudent(studentId: String): Result<Unit> {
+        return try {
+            val nowMs = System.currentTimeMillis()
+            val updates = mapOf(
+                "status" to com.soumit.technovision.data.model.StudentStatus.ACTIVE.name,
+                "statusUpdatedAt" to nowMs,
+                "dropoutDate" to "",
+                "dropoutReason" to "",
+                "sessionEndDate" to "",
+                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+            )
+            firestore.collection("students").document(studentId).update(updates).await()
+
+            val existing = db?.getStudent(studentId) ?: _studentsFlow.value.find { it.id == studentId }
+            if (existing != null) {
+                val updated = existing.copy(
+                    status = com.soumit.technovision.data.model.StudentStatus.ACTIVE.name,
+                    statusUpdatedAt = nowMs,
+                    dropoutDate = "",
+                    dropoutReason = "",
+                    sessionEndDate = ""
+                )
+                db?.upsertStudent(updated, nowMs)
+                _studentsFlow.value = _studentsFlow.value.map { if (it.id == studentId) updated else it }
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun processSessionEndBatch(actions: List<SessionEndAction>): Result<Int> {
+        if (actions.isEmpty()) return Result.success(0)
+        return try {
+            val nowMs = System.currentTimeMillis()
+            val updatedMap = mutableMapOf<String, StudentModel>()
+
+            actions.chunked(450).forEach { chunk ->
+                val batch = firestore.batch()
+                chunk.forEach { action ->
+                    val ref = firestore.collection("students").document(action.student.id)
+                    when (action.outcome) {
+                        SessionEndOutcome.PROMOTE -> {
+                            batch.update(
+                                ref,
+                                mapOf(
+                                    "status" to com.soumit.technovision.data.model.StudentStatus.ACTIVE.name,
+                                    "statusUpdatedAt" to nowMs,
+                                    "studentClass" to action.nextClass.trim(),
+                                    "sessionYear" to action.nextSessionYear.trim(),
+                                    "previousSessionDue" to action.carryForwardDue,
+                                    "currentSessionPaid" to 0L,
+                                    "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                )
+                            )
+                            updatedMap[action.student.id] = action.student.copy(
+                                status = com.soumit.technovision.data.model.StudentStatus.ACTIVE.name,
+                                statusUpdatedAt = nowMs,
+                                studentClass = action.nextClass.trim(),
+                                sessionYear = action.nextSessionYear.trim(),
+                                previousSessionDue = action.carryForwardDue,
+                                currentSessionPaid = 0L
+                            )
+                        }
+                        SessionEndOutcome.COMPLETE -> {
+                            batch.update(
+                                ref,
+                                mapOf(
+                                    "status" to com.soumit.technovision.data.model.StudentStatus.COMPLETED.name,
+                                    "statusUpdatedAt" to nowMs,
+                                    "sessionEndDate" to action.sessionEndDate.trim(),
+                                    "previousSessionDue" to action.carryForwardDue,
+                                    "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                )
+                            )
+                            updatedMap[action.student.id] = action.student.copy(
+                                status = com.soumit.technovision.data.model.StudentStatus.COMPLETED.name,
+                                statusUpdatedAt = nowMs,
+                                sessionEndDate = action.sessionEndDate.trim(),
+                                previousSessionDue = action.carryForwardDue
+                            )
+                        }
+                    }
+                }
+                batch.commit().await()
+            }
+
+            updatedMap.values.forEach { updated ->
+                db?.upsertStudent(updated, nowMs)
+            }
+            _studentsFlow.value = _studentsFlow.value.map { updatedMap[it.id] ?: it }
+            Result.success(updatedMap.size)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     private fun parseWeeklySchedule(raw: Any?): Map<String, String> {

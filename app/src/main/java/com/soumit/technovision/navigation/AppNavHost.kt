@@ -48,6 +48,7 @@ import com.soumit.technovision.ui.screens.settings.SettingsScreen
 import com.soumit.technovision.ui.screens.staff.ManageStaffScreen
 import com.soumit.technovision.ui.screens.students.AddStudentScreen
 import com.soumit.technovision.ui.screens.students.AllStudentsScreen
+import com.soumit.technovision.ui.screens.students.SessionEndScreen
 import com.soumit.technovision.ui.screens.students.BirthdayCalendarScreen
 import com.soumit.technovision.ui.screens.students.StudentViewerScreen
 import com.soumit.technovision.ui.screens.students.UpdateDeleteStudentScreen
@@ -471,7 +472,16 @@ fun AppNavHost(
                 },
                 onNavigateToViewer = { studentId ->
                     navController.navigate(Screen.StudentViewer(studentId))
+                },
+                onNavigateToSessionEnd = {
+                    navController.navigate(Screen.SessionEnd)
                 }
+            )
+        }
+
+        composable<Screen.SessionEnd> {
+            SessionEndScreen(
+                onBack = { navController.popBackStack() }
             )
         }
 

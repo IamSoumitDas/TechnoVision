@@ -48,6 +48,9 @@ sealed interface Screen {
     data object AllStudents : Screen
 
     @Serializable
+    data object SessionEnd : Screen
+
+    @Serializable
     data class UpdateDeleteStudent(val studentId: String) : Screen
 
     @Serializable

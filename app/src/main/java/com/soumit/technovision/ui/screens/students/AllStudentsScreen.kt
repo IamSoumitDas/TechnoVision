@@ -63,6 +63,7 @@ fun AllStudentsScreen(
     onBack: () -> Unit,
     onNavigateToUpdateDelete: (String) -> Unit,
     onNavigateToViewer: (String) -> Unit,
+    onNavigateToSessionEnd: () -> Unit = {},
     viewModel: AllStudentsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -71,8 +72,10 @@ fun AllStudentsScreen(
         uiState = uiState,
         onSearchQueryChange = viewModel::onSearchQueryChanged,
         onClassFilterSelected = viewModel::onClassFilterSelected,
+        onStatusFilterSelected = viewModel::onStatusFilterSelected,
         onDuesOnlyToggled = viewModel::onDuesOnlyToggled,
         onSortOptionSelected = viewModel::onSortOptionSelected,
+        onNavigateToSessionEnd = onNavigateToSessionEnd,
         onRefresh = viewModel::refresh,
         onBack = onBack,
         onNavigateToUpdateDelete = onNavigateToUpdateDelete,
@@ -127,12 +130,14 @@ fun AllStudentsContent(
     uiState: AllStudentsUiState,
     onSearchQueryChange: (String) -> Unit,
     onClassFilterSelected: (String) -> Unit = {},
+    onStatusFilterSelected: (com.soumit.technovision.data.model.StudentStatus) -> Unit = {},
     onDuesOnlyToggled: (Boolean) -> Unit = {},
     onSortOptionSelected: (StudentSortOption) -> Unit = {},
     onRefresh: () -> Unit = {},
     onBack: () -> Unit,
     onNavigateToUpdateDelete: (String) -> Unit,
-    onNavigateToViewer: (String) -> Unit
+    onNavigateToViewer: (String) -> Unit,
+    onNavigateToSessionEnd: () -> Unit = {}
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val uiConfig = LocalDeviceUiConfig.current
@@ -153,6 +158,9 @@ fun AllStudentsContent(
                     }
                 },
                 actions = {
+                    TextButton(onClick = onNavigateToSessionEnd) {
+                        Text("Session End")
+                    }
                     if (uiConfig.isTv) {
                         IconButton(
                             onClick = onRefresh,
@@ -247,6 +255,15 @@ fun AllStudentsContent(
                                 )
                             }
                         }
+                    }
+
+                    // Status Filter Chips
+                    com.soumit.technovision.data.model.StudentStatus.entries.forEach { status ->
+                        FilterChip(
+                            selected = uiState.selectedStatus == status,
+                            onClick = { onStatusFilterSelected(status) },
+                            label = { Text(status.label) }
+                        )
                     }
 
                     // Class Filter Chips

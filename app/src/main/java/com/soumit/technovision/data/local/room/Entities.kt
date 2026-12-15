@@ -48,6 +48,24 @@ data class StudentEntity(
     val admissionDate: String = "",
     @ColumnInfo(name = "total_paid", defaultValue = "0")
     val totalPaid: Long = 0L,
+    @ColumnInfo(name = "status", defaultValue = "'ACTIVE'")
+    val status: String = "ACTIVE",
+    @ColumnInfo(name = "status_updated_at", defaultValue = "0")
+    val statusUpdatedAt: Long = 0L,
+    @ColumnInfo(name = "session_cycle", defaultValue = "'APR_MAR'")
+    val sessionCycle: String = "APR_MAR",
+    @ColumnInfo(name = "session_year", defaultValue = "''")
+    val sessionYear: String = "",
+    @ColumnInfo(name = "dropout_date", defaultValue = "''")
+    val dropoutDate: String = "",
+    @ColumnInfo(name = "dropout_reason", defaultValue = "''")
+    val dropoutReason: String = "",
+    @ColumnInfo(name = "session_end_date", defaultValue = "''")
+    val sessionEndDate: String = "",
+    @ColumnInfo(name = "previous_session_due", defaultValue = "0")
+    val previousSessionDue: Long = 0L,
+    @ColumnInfo(name = "current_session_paid", defaultValue = "0")
+    val currentSessionPaid: Long = 0L,
     @ColumnInfo(name = "data_json", defaultValue = "''")
     val dataJson: String = "",
     @ColumnInfo(name = "updated_at")

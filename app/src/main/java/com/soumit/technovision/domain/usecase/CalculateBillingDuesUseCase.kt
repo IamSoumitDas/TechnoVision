@@ -41,12 +41,14 @@ class CalculateBillingDuesUseCase {
             memoCache[cacheKey]?.let { return it }
         }
 
-        val (months, expected) = BillingUtils.calculateBillingMonths(
+        val (rawMonths, _) = BillingUtils.calculateBillingMonths(
             admissionDateStr = cleanAdmissionDate,
             installment = monthlyInstallment,
             currentYear = resolvedYear,
             currentMonth = resolvedMonth
         )
+        val months = minOf(rawMonths, BillingUtils.MAX_SESSION_BILLABLE_MONTHS)
+        val expected = months * monthlyInstallment
         val balance = (expected - totalPaid).coerceAtLeast(0L)
         val result = BillingDues(
             billableMonths = months,

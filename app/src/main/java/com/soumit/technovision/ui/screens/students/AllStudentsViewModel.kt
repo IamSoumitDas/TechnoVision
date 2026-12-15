@@ -33,6 +33,7 @@ data class AllStudentsUiState(
     val outstandingBalances: Map<String, Long> = emptyMap(),
     val searchQuery: String = "",
     val selectedClassFilter: String = "All",
+    val selectedStatus: com.soumit.technovision.data.model.StudentStatus = com.soumit.technovision.data.model.StudentStatus.ACTIVE,
     val duesOnlyFilter: Boolean = false,
     val sortOption: StudentSortOption = StudentSortOption.NAME_ASC,
     val isLoading: Boolean = true,
@@ -157,7 +158,7 @@ class AllStudentsViewModel @Inject constructor(
                         students = students,
                         outstandingBalances = balances,
                         filteredStudents = filterStudentsList(
-                            list = students,
+                            list = students.filter { it.status == current.selectedStatus.name },
                             query = current.searchQuery,
                             classFilter = current.selectedClassFilter,
                             duesOnly = current.duesOnlyFilter,
@@ -191,6 +192,11 @@ class AllStudentsViewModel @Inject constructor(
         reapplyFilters()
     }
 
+    fun onStatusFilterSelected(status: com.soumit.technovision.data.model.StudentStatus) {
+        _uiState.update { it.copy(selectedStatus = status) }
+        reapplyFilters()
+    }
+
     private fun reapplyFilters() {
         searchJob?.cancel()
         searchJob = viewModelScope.launch(defaultDispatcher) {
@@ -199,7 +205,7 @@ class AllStudentsViewModel @Inject constructor(
                 delay(150L)
             }
             val filtered = filterStudentsList(
-                list = state.students,
+                list = state.students.filter { it.status == state.selectedStatus.name },
                 query = state.searchQuery,
                 classFilter = state.selectedClassFilter,
                 duesOnly = state.duesOnlyFilter,

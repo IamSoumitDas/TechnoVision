@@ -32,10 +32,12 @@ data class StudentViewerUiState(
     val expectedTotalFees: Long = 0L,
     val userRole: String = "",
     val isLoading: Boolean = true,
+    val isUpdatingStatus: Boolean = false,
+    val statusMessage: String? = null,
     val errorMessage: String? = null
 ) {
     val outstandingDue: Long
-        get() = (expectedTotalFees - totalPaid).coerceAtLeast(0L)
+        get() = ((expectedTotalFees - totalPaid).coerceAtLeast(0L) + (student?.previousSessionDue ?: 0L))
 
     val canEditStudent: Boolean
         get() = userRole.equals("owner", ignoreCase = true) ||
@@ -86,10 +88,7 @@ class StudentViewerViewModel @Inject constructor(
                 feeRepository.getPaymentsForStudentStream(studentId)
             ) { student, payments ->
                 if (student != null) {
-                    val (months, expected) = BillingUtils.calculateBillingMonths(
-                        student.admissionDate,
-                        student.monthlyInstallment
-                    )
+                    val sessionDues = BillingUtils.calculateSessionDues(student)
                     val sortedPayments = payments.sortedByDescending { it.timestamp?.seconds ?: 0L }
                     val paid = sortedPayments.sumOf { it.amountPaid }
                     StudentViewerUiState(
@@ -97,8 +96,8 @@ class StudentViewerViewModel @Inject constructor(
                         weeklySchedule = student.weeklySchedule,
                         paymentHistory = sortedPayments,
                         totalPaid = paid,
-                        calculatedMonthsDue = months,
-                        expectedTotalFees = expected,
+                        calculatedMonthsDue = sessionDues.billableMonths,
+                        expectedTotalFees = sessionDues.expectedSessionFee,
                         isLoading = false
                     )
                 } else {
@@ -113,9 +112,45 @@ class StudentViewerViewModel @Inject constructor(
                 _uiState.update { it.copy(isLoading = false, errorMessage = error.localizedMessage) }
             }.collect { newState ->
                 _uiState.update { current ->
-                    newState.copy(userRole = current.userRole)
+                    newState.copy(
+                        userRole = current.userRole,
+                        isUpdatingStatus = current.isUpdatingStatus,
+                        statusMessage = current.statusMessage
+                    )
                 }
             }
         }
+    }
+
+    fun markDroppedOut(dropoutDate: String, reason: String) {
+        if (studentId.isBlank()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUpdatingStatus = true, statusMessage = null) }
+            val result = studentRepository.markStudentDroppedOut(studentId, dropoutDate, reason)
+            _uiState.update {
+                it.copy(
+                    isUpdatingStatus = false,
+                    statusMessage = if (result.isSuccess) "Student marked as Dropped Out" else result.exceptionOrNull()?.localizedMessage ?: "Failed to update status"
+                )
+            }
+        }
+    }
+
+    fun reactivateStudent() {
+        if (studentId.isBlank()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUpdatingStatus = true, statusMessage = null) }
+            val result = studentRepository.reactivateStudent(studentId)
+            _uiState.update {
+                it.copy(
+                    isUpdatingStatus = false,
+                    statusMessage = if (result.isSuccess) "Student reactivated" else result.exceptionOrNull()?.localizedMessage ?: "Failed to reactivate"
+                )
+            }
+        }
+    }
+
+    fun clearStatusMessage() {
+        _uiState.update { it.copy(statusMessage = null) }
     }
 }
