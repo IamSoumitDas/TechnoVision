@@ -17,11 +17,13 @@ import androidx.compose.ui.unit.dp
 import com.soumit.technovision.data.model.EnquiryModel
 import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
+import com.soumit.technovision.ui.screens.calls.BulkImportPreview
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BulkImportBottomSheet(
+    onPreviewNumbers: (String) -> BulkImportPreview = { BulkImportPreview(0, 0, 0) },
     onDismiss: () -> Unit,
     onImport: (rawText: String, source: String, date: String) -> Unit
 ) {
@@ -92,11 +94,12 @@ fun BulkImportBottomSheet(
                     .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
             )
 
-            // Detected count badge
-            if (parsedCount > 0) {
+            // Detected count & duplicate/invalid preview
+            val preview = remember(rawText) { onPreviewNumbers(rawText) }
+            if (parsedCount > 0 || preview.duplicateCount > 0 || preview.invalidCount > 0) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
@@ -105,7 +108,11 @@ fun BulkImportBottomSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "$parsedCount numbers found",
+                        text = buildString {
+                            append("${preview.validCount.takeIf { it > 0 } ?: parsedCount} valid")
+                            if (preview.duplicateCount > 0) append(" • ${preview.duplicateCount} duplicate")
+                            if (preview.invalidCount > 0) append(" • ${preview.invalidCount} invalid")
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary

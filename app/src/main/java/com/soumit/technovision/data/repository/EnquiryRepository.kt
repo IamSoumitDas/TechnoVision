@@ -32,6 +32,8 @@ interface EnquiryRepository {
         updateEnquiryClass: String? = null
     ): Result<String>
     suspend fun saveBulkEnquiries(enquiries: List<EnquiryModel>): Result<Int>
+    suspend fun hardDeleteEnquiries(enquiryIds: List<String>): Result<Int> = Result.success(0)
+    suspend fun hardDeleteCallLogs(callLogIds: List<String>): Result<Int> = Result.success(0)
     suspend fun findEnquiryByPhone(phone: String, excludeId: String? = null): EnquiryModel?
 }
 
@@ -192,6 +194,61 @@ class FirestoreEnquiryRepository(
             Log.w(TAG, "Offline deletion for enquiry $enquiryId", e)
         }
         return Result.success(Unit)
+    }
+
+    override suspend fun hardDeleteEnquiries(enquiryIds: List<String>): Result<Int> {
+        if (enquiryIds.isEmpty()) return Result.success(0)
+        val now = System.currentTimeMillis()
+        enquiryIds.forEach { id ->
+            enquiryDao.markDeleted(id, now)
+        }
+        return try {
+            enquiryIds.chunked(500).forEach { chunk ->
+                val batch = firestore.batch()
+                chunk.forEach { id ->
+                    batch.delete(firestore.collection(ENQUIRIES_COLLECTION).document(id))
+                }
+                val task = batch.commit()
+                if (isNetworkOnline()) {
+                    kotlinx.coroutines.withTimeoutOrNull(3000L) { task.await() }
+                }
+            }
+            auditLogRepository?.log(
+                action = "BULK_DELETE_ENQUIRIES",
+                details = "Permanently deleted ${enquiryIds.size} enquiries from Firestore"
+            )
+            Result.success(enquiryIds.size)
+        } catch (e: Exception) {
+            Log.w(TAG, "Offline or partial hard delete for enquiries", e)
+            Result.success(enquiryIds.size)
+        }
+    }
+
+    override suspend fun hardDeleteCallLogs(callLogIds: List<String>): Result<Int> {
+        if (callLogIds.isEmpty()) return Result.success(0)
+        callLogIds.forEach { id ->
+            callLogDao.markDeleted(id)
+        }
+        return try {
+            callLogIds.chunked(500).forEach { chunk ->
+                val batch = firestore.batch()
+                chunk.forEach { id ->
+                    batch.delete(firestore.collection(CALL_LOGS_COLLECTION).document(id))
+                }
+                val task = batch.commit()
+                if (isNetworkOnline()) {
+                    kotlinx.coroutines.withTimeoutOrNull(3000L) { task.await() }
+                }
+            }
+            auditLogRepository?.log(
+                action = "BULK_DELETE_CALL_LOGS",
+                details = "Permanently deleted ${callLogIds.size} call logs from Firestore"
+            )
+            Result.success(callLogIds.size)
+        } catch (e: Exception) {
+            Log.w(TAG, "Offline or partial hard delete for call logs", e)
+            Result.success(callLogIds.size)
+        }
     }
 
     override suspend fun markEnquiryAdmitted(enquiryId: String, studentId: String): Result<Unit> {

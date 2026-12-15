@@ -1,8 +1,12 @@
 package com.soumit.technovision.ui.screens.calls
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -48,7 +52,9 @@ import com.soumit.technovision.ui.screens.calls.components.CallLoggerBottomSheet
 import com.soumit.technovision.ui.screens.calls.components.EnquiryCard
 import com.soumit.technovision.ui.screens.calls.components.PostCallPromptBottomSheet
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,9 +122,38 @@ fun CallsScreen(
             safeOpenWhatsApp(context, phone)
         },
         onDismissPostCallPrompt = viewModel::dismissPostCallPrompt,
-        onQuickLogCall = viewModel::quickLogCall,
+        onQuickLogCall = { outcome ->
+            val prevId = uiState.pendingPostCallLead?.id
+            viewModel.quickLogCall(outcome)
+            if (uiState.isQueueMode) {
+                val nextLead = viewModel.getNextQueueLead(prevId)
+                if (nextLead != null) {
+                    if (uiConfig.hasTelephony) {
+                        viewModel.onInitiatedCall(nextLead)
+                    }
+                    safeDialPhone(context, nextLead.phone)
+                } else {
+                    viewModel.stopCallingQueue()
+                }
+            }
+        },
         onOpenCallLoggerFromPrompt = viewModel::openCallLoggerFromPrompt,
-        onEnrollStudent = onEnrollStudent
+        onEnrollStudent = onEnrollStudent,
+        onToggleSelectionMode = viewModel::toggleSelectionMode,
+        onExitSelectionMode = viewModel::exitSelectionMode,
+        onToggleItemSelection = viewModel::toggleItemSelection,
+        onSelectAll = viewModel::selectAllInCurrentTab,
+        onDeleteSelected = viewModel::deleteSelectedItems,
+        onPreviewBulkNumbers = viewModel::previewBulkNumbers,
+        onStartCallingQueue = {
+            viewModel.startCallingQueue()?.let { lead ->
+                if (uiConfig.hasTelephony) {
+                    viewModel.onInitiatedCall(lead)
+                }
+                safeDialPhone(context, lead.phone)
+            }
+        },
+        onStopCallingQueue = viewModel::stopCallingQueue
     )
 }
 
@@ -148,32 +183,131 @@ fun CallsContent(
     onDismissPostCallPrompt: () -> Unit,
     onQuickLogCall: (outcome: String) -> Unit,
     onOpenCallLoggerFromPrompt: () -> Unit,
-    onEnrollStudent: (name: String, phone: String, course: String, enquiryId: String?) -> Unit
+    onEnrollStudent: (name: String, phone: String, course: String, enquiryId: String?) -> Unit,
+    onToggleSelectionMode: () -> Unit = {},
+    onExitSelectionMode: () -> Unit = {},
+    onToggleItemSelection: (String) -> Unit = {},
+    onSelectAll: () -> Unit = {},
+    onDeleteSelected: () -> Unit = {},
+    onPreviewBulkNumbers: (String) -> BulkImportPreview = { BulkImportPreview(0, 0, 0) },
+    onStartCallingQueue: () -> Unit = {},
+    onStopCallingQueue: () -> Unit = {}
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    var showBulkDeleteConfirm by remember { mutableStateOf(false) }
+
+    if (showBulkDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showBulkDeleteConfirm = false },
+            title = { Text("Delete ${uiState.selectedIds.size} item(s)?") },
+            text = {
+                Text("This will permanently remove the selected items from Firestore. This action cannot be undone.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showBulkDeleteConfirm = false
+                        onDeleteSelected()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkDeleteConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text("Calls") },
+                title = {
+                    if (uiState.isSelectionMode) {
+                        Text("${uiState.selectedIds.size} selected")
+                    } else {
+                        Text("Calls")
+                    }
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
+                    if (uiState.isSelectionMode) {
+                        IconButton(onClick = onExitSelectionMode) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Cancel Selection"
+                            )
+                        }
+                    } else {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back"
+                            )
+                        }
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = onOpenBulkImport,
-                        modifier = Modifier.tvFocusHighlight(shape = CircleShape)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
-                            contentDescription = "Import Numbers"
-                        )
+                    if (uiState.isSelectionMode) {
+                        IconButton(
+                            onClick = onSelectAll,
+                            modifier = Modifier.tvFocusHighlight(shape = CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SelectAll,
+                                contentDescription = "Select All"
+                            )
+                        }
+                        IconButton(
+                            onClick = { showBulkDeleteConfirm = true },
+                            enabled = uiState.selectedIds.isNotEmpty(),
+                            modifier = Modifier.tvFocusHighlight(shape = CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Delete Selected",
+                                tint = if (uiState.selectedIds.isNotEmpty()) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                }
+                            )
+                        }
+                    } else {
+                        if (uiState.selectedTab == 0) {
+                            IconButton(
+                                onClick = if (uiState.isQueueMode) onStopCallingQueue else onStartCallingQueue,
+                                modifier = Modifier.tvFocusHighlight(shape = CircleShape)
+                            ) {
+                                Icon(
+                                    imageVector = if (uiState.isQueueMode) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                    contentDescription = if (uiState.isQueueMode) "Stop Calling Queue" else "Start Calling Queue"
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onToggleSelectionMode,
+                            modifier = Modifier.tvFocusHighlight(shape = CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Checklist,
+                                contentDescription = "Select Items"
+                            )
+                        }
+                        IconButton(
+                            onClick = onOpenBulkImport,
+                            modifier = Modifier.tvFocusHighlight(shape = CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                contentDescription = "Import Numbers"
+                            )
+                        }
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -216,6 +350,9 @@ fun CallsContent(
                 .padding(innerPadding)
                 .adaptiveScreenPadding(compactHorizontal = 0.dp, compactVertical = 0.dp)
         ) {
+            if (uiState.isLoading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
             val allCount = uiState.enquiries.count { !it.isDeleted }
             val followUpsLabel = if (uiState.dueTodayOrOverdueCount > 0) {
                 "Follow-ups (${uiState.dueTodayOrOverdueCount})"
@@ -254,12 +391,14 @@ fun CallsContent(
                         onEnrollClick = { enquiry ->
                             val cleanName = if (enquiry.isNamePending) "" else enquiry.name
                             onEnrollStudent(cleanName, enquiry.phone, enquiry.courseOrClass, enquiry.id)
-                        }
+                        },
+                        onToggleSelection = onToggleItemSelection
                     )
                 }
                 1 -> {
                     FollowUpsTabContent(
                         uiState = uiState,
+                        onSearchChange = onSearchChange,
                         onCallClick = onDialLead,
                         onWhatsAppClick = onWhatsAppPhone,
                         onLogCallClick = onOpenCallLogger,
@@ -268,12 +407,18 @@ fun CallsContent(
                         onEnrollClick = { enquiry ->
                             val cleanName = if (enquiry.isNamePending) "" else enquiry.name
                             onEnrollStudent(cleanName, enquiry.phone, enquiry.courseOrClass, enquiry.id)
-                        }
+                        },
+                        onToggleSelection = onToggleItemSelection
                     )
                 }
                 2 -> {
                     CallLogsTabContent(
-                        callLogs = uiState.callLogs.filter { !it.isDeleted },
+                        callLogs = uiState.filteredCallLogs,
+                        searchQuery = uiState.searchQuery,
+                        onSearchChange = onSearchChange,
+                        isSelectionMode = uiState.isSelectionMode,
+                        selectedIds = uiState.selectedIds,
+                        onToggleSelection = onToggleItemSelection,
                         onLogNewCallClick = { onOpenCallLogger(null) }
                     )
                 }
@@ -305,6 +450,7 @@ fun CallsContent(
     // Quick Import Numbers Modal Sheet
     if (uiState.isBulkImportOpen) {
         BulkImportBottomSheet(
+            onPreviewNumbers = onPreviewBulkNumbers,
             onDismiss = onCloseBulkImport,
             onImport = onImportBulkNumbers
         )
@@ -331,7 +477,8 @@ private fun EnquiriesTabContent(
     onLogCallClick: (EnquiryModel) -> Unit,
     onEditClick: (EnquiryModel) -> Unit,
     onDeleteClick: (EnquiryModel) -> Unit,
-    onEnrollClick: (EnquiryModel) -> Unit
+    onEnrollClick: (EnquiryModel) -> Unit,
+    onToggleSelection: (String) -> Unit = {}
 ) {
     val uiConfig = LocalDeviceUiConfig.current
     val gridState = rememberLazyGridState()
@@ -369,7 +516,10 @@ private fun EnquiriesTabContent(
                 FilterChip(
                     selected = uiState.selectedStatusFilter == status,
                     onClick = { onStatusFilterSelect(status) },
-                    label = { Text(status) },
+                    label = {
+                        val count = uiState.statusCounts[status] ?: 0
+                        Text(if (count > 0) "$status ($count)" else status)
+                    },
                     modifier = Modifier.tvFocusHighlight()
                 )
             }
@@ -412,19 +562,24 @@ private fun EnquiriesTabContent(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(enquiries, key = { it.id }) { enquiry ->
-                    EnquiryCard(
-                        enquiry = enquiry,
-                        todayDate = uiState.todayDateString,
-                        onCallClick = { onCallClick(enquiry) },
-                        onWhatsAppClick = { onWhatsAppClick(enquiry.phone) },
-                        onLogCallClick = { onLogCallClick(enquiry) },
-                        onEditClick = { onEditClick(enquiry) },
-                        onDeleteClick = { onDeleteClick(enquiry) },
-                        onEnrollClick = { onEnrollClick(enquiry) },
-                        modifier = Modifier
-                            .animateItem()
-                            .tvFocusHighlight()
-                    )
+                    SelectableItemContainer(
+                        isSelectionMode = uiState.isSelectionMode,
+                        isSelected = enquiry.id in uiState.selectedIds,
+                        onToggle = { onToggleSelection(enquiry.id) },
+                        modifier = Modifier.animateItem()
+                    ) {
+                        EnquiryCard(
+                            enquiry = enquiry,
+                            todayDate = uiState.todayDateString,
+                            onCallClick = { onCallClick(enquiry) },
+                            onWhatsAppClick = { onWhatsAppClick(enquiry.phone) },
+                            onLogCallClick = { onLogCallClick(enquiry) },
+                            onEditClick = { onEditClick(enquiry) },
+                            onDeleteClick = { onDeleteClick(enquiry) },
+                            onEnrollClick = { onEnrollClick(enquiry) },
+                            modifier = Modifier.tvFocusHighlight()
+                        )
+                    }
                 }
             }
         }
@@ -434,17 +589,28 @@ private fun EnquiriesTabContent(
 @Composable
 private fun FollowUpsTabContent(
     uiState: CallsUiState,
+    onSearchChange: (String) -> Unit = {},
     onCallClick: (EnquiryModel) -> Unit,
     onWhatsAppClick: (String) -> Unit,
     onLogCallClick: (EnquiryModel) -> Unit,
     onEditClick: (EnquiryModel) -> Unit,
     onDeleteClick: (EnquiryModel) -> Unit,
-    onEnrollClick: (EnquiryModel) -> Unit
+    onEnrollClick: (EnquiryModel) -> Unit,
+    onToggleSelection: (String) -> Unit = {}
 ) {
     val uiConfig = LocalDeviceUiConfig.current
+    val innerHorizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp
     val gridState = rememberLazyGridState()
-    val followUps = uiState.followUpsDueList
-    if (followUps.isEmpty()) {
+    val followUps = uiState.filteredFollowUpsDueList
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        TabSearchBar(
+            query = uiState.searchQuery,
+            onQueryChange = onSearchChange,
+            placeholder = "Search follow-ups...",
+            modifier = Modifier.padding(horizontal = innerHorizontal, vertical = 4.dp)
+        )
+        if (followUps.isEmpty()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -468,6 +634,14 @@ private fun FollowUpsTabContent(
         }
     } else {
         val innerHorizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp
+        val today = uiState.todayDateString
+        val grouped = remember(followUps, today) {
+            listOf(
+                "Overdue" to followUps.filter { it.nextFollowUpDate < today },
+                "Due Today" to followUps.filter { it.nextFollowUpDate == today },
+                "Upcoming" to followUps.filter { it.nextFollowUpDate > today }
+            ).filter { it.second.isNotEmpty() }
+        }
         LazyVerticalGrid(
             columns = if (uiConfig.isMediumOrWider) {
                 GridCells.Adaptive(uiConfig.gridMinCellWidth)
@@ -485,21 +659,32 @@ private fun FollowUpsTabContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(followUps, key = { it.id }) { enquiry ->
-                EnquiryCard(
-                    enquiry = enquiry,
-                    todayDate = uiState.todayDateString,
-                    onCallClick = { onCallClick(enquiry) },
-                    onWhatsAppClick = { onWhatsAppClick(enquiry.phone) },
-                    onLogCallClick = { onLogCallClick(enquiry) },
-                    onEditClick = { onEditClick(enquiry) },
-                    onDeleteClick = { onDeleteClick(enquiry) },
-                    onEnrollClick = { onEnrollClick(enquiry) },
-                    modifier = Modifier
-                        .animateItem()
-                        .tvFocusHighlight()
-                )
+            grouped.forEach { (sectionTitle, sectionItems) ->
+                item(key = "header_$sectionTitle", span = { GridItemSpan(maxLineSpan) }) {
+                    SectionHeader(title = "$sectionTitle (${sectionItems.size})")
+                }
+                items(sectionItems, key = { it.id }) { enquiry ->
+                    SelectableItemContainer(
+                        isSelectionMode = uiState.isSelectionMode,
+                        isSelected = enquiry.id in uiState.selectedIds,
+                        onToggle = { onToggleSelection(enquiry.id) },
+                        modifier = Modifier.animateItem()
+                    ) {
+                        EnquiryCard(
+                            enquiry = enquiry,
+                            todayDate = uiState.todayDateString,
+                            onCallClick = { onCallClick(enquiry) },
+                            onWhatsAppClick = { onWhatsAppClick(enquiry.phone) },
+                            onLogCallClick = { onLogCallClick(enquiry) },
+                            onEditClick = { onEditClick(enquiry) },
+                            onDeleteClick = { onDeleteClick(enquiry) },
+                            onEnrollClick = { onEnrollClick(enquiry) },
+                            modifier = Modifier.tvFocusHighlight()
+                        )
+                    }
+                }
             }
+        }
         }
     }
 }
@@ -507,11 +692,24 @@ private fun FollowUpsTabContent(
 @Composable
 private fun CallLogsTabContent(
     callLogs: List<CallLogModel>,
+    searchQuery: String = "",
+    onSearchChange: (String) -> Unit = {},
+    isSelectionMode: Boolean = false,
+    selectedIds: Set<String> = emptySet(),
+    onToggleSelection: (String) -> Unit = {},
     onLogNewCallClick: () -> Unit
 ) {
     val uiConfig = LocalDeviceUiConfig.current
+    val innerHorizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp
     val gridState = rememberLazyGridState()
-    if (callLogs.isEmpty()) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        TabSearchBar(
+            query = searchQuery,
+            onQueryChange = onSearchChange,
+            placeholder = "Search call logs...",
+            modifier = Modifier.padding(horizontal = innerHorizontal, vertical = 4.dp)
+        )
+        if (callLogs.isEmpty()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -542,6 +740,22 @@ private fun CallLogsTabContent(
         }
     } else {
         val innerHorizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp
+        val today = remember { LocalDate.now() }
+        val yesterday = remember { today.minusDays(1) }
+        val groupedLogs = remember(callLogs, today, yesterday) {
+            val zone = ZoneId.systemDefault()
+            listOf(
+                "Today" to callLogs.filter {
+                    Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() == today
+                },
+                "Yesterday" to callLogs.filter {
+                    Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() == yesterday
+                },
+                "Older" to callLogs.filter {
+                    Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() < yesterday
+                }
+            ).filter { it.second.isNotEmpty() }
+        }
         LazyVerticalGrid(
             columns = if (uiConfig.isMediumOrWider) {
                 GridCells.Adaptive(uiConfig.gridMinCellWidth)
@@ -559,13 +773,97 @@ private fun CallLogsTabContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(callLogs, key = { it.id }) { call ->
-                CallLogCard(
-                    call = call,
-                    modifier = Modifier
-                        .animateItem()
-                        .tvFocusHighlight()
-                )
+            groupedLogs.forEach { (sectionTitle, sectionLogs) ->
+                item(key = "header_$sectionTitle", span = { GridItemSpan(maxLineSpan) }) {
+                    SectionHeader(title = "$sectionTitle (${sectionLogs.size})")
+                }
+                items(sectionLogs, key = { it.id }) { call ->
+                    SelectableItemContainer(
+                        isSelectionMode = isSelectionMode,
+                        isSelected = call.id in selectedIds,
+                        onToggle = { onToggleSelection(call.id) },
+                        modifier = Modifier.animateItem()
+                    ) {
+                        CallLogCard(
+                            call = call,
+                            modifier = Modifier.tvFocusHighlight()
+                        )
+                    }
+                }
+            }
+        }
+        }
+    }
+}
+
+@Composable
+private fun TabSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text(placeholder) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(Icons.Default.Close, contentDescription = "Clear")
+                }
+            }
+        },
+        singleLine = true,
+        modifier = modifier
+            .fillMaxWidth()
+            .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
+    )
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SelectableItemContainer(
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    if (!isSelectionMode) {
+        Box(
+            modifier = modifier.combinedClickable(
+                onClick = {},
+                onLongClick = onToggle
+            )
+        ) {
+            content()
+        }
+    } else {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Checkbox(
+                checked = isSelected,
+                onCheckedChange = { onToggle() }
+            )
+            Box(modifier = Modifier.weight(1f)) {
+                content()
             }
         }
     }

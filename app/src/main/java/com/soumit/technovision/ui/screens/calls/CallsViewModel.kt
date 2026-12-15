@@ -38,6 +38,11 @@ data class CallsUiState(
     val isPostCallPromptVisible: Boolean = false,
     // Bulk Import state
     val isBulkImportOpen: Boolean = false,
+    // Selection mode state
+    val isSelectionMode: Boolean = false,
+    val selectedIds: Set<String> = emptySet(),
+    // Calling queue mode
+    val isQueueMode: Boolean = false,
     // Current user context
     val currentStaffName: String = "Staff"
 ) {
@@ -87,7 +92,48 @@ data class CallsUiState(
                 Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).toLocalDate() == today
             }
         }
+
+    val statusCounts: Map<String, Int>
+        get() {
+            val active = enquiries.filter { !it.isDeleted }
+            val counts = mutableMapOf("All" to active.size)
+            active.forEach { e ->
+                counts[e.status] = (counts[e.status] ?: 0) + 1
+            }
+            return counts
+        }
+
+    val filteredFollowUpsDueList: List<EnquiryModel>
+        get() {
+            if (searchQuery.isBlank()) return followUpsDueList
+            val q = searchQuery.trim().lowercase()
+            return followUpsDueList.filter {
+                it.name.lowercase().contains(q) ||
+                it.phone.contains(q) ||
+                it.courseOrClass.lowercase().contains(q) ||
+                it.notes.lowercase().contains(q)
+            }
+        }
+
+    val filteredCallLogs: List<CallLogModel>
+        get() {
+            val active = callLogs.filter { !it.isDeleted }
+            if (searchQuery.isBlank()) return active
+            val q = searchQuery.trim().lowercase()
+            return active.filter {
+                it.enquiryName.lowercase().contains(q) ||
+                it.phone.contains(q) ||
+                it.outcome.lowercase().contains(q) ||
+                it.notes.lowercase().contains(q)
+            }
+        }
 }
+
+data class BulkImportPreview(
+    val validCount: Int,
+    val duplicateCount: Int,
+    val invalidCount: Int
+)
 
 @HiltViewModel
 class CallsViewModel @Inject constructor(
@@ -125,7 +171,136 @@ class CallsViewModel @Inject constructor(
     }
 
     fun selectTab(index: Int) {
-        _uiState.update { it.copy(selectedTab = index) }
+        _uiState.update {
+            it.copy(
+                selectedTab = index,
+                isSelectionMode = false,
+                selectedIds = emptySet()
+            )
+        }
+    }
+
+    fun toggleSelectionMode() {
+        _uiState.update {
+            val next = !it.isSelectionMode
+            it.copy(
+                isSelectionMode = next,
+                selectedIds = if (next) it.selectedIds else emptySet()
+            )
+        }
+    }
+
+    fun exitSelectionMode() {
+        _uiState.update { it.copy(isSelectionMode = false, selectedIds = emptySet()) }
+    }
+
+    fun toggleItemSelection(id: String) {
+        _uiState.update { state ->
+            val updated = if (id in state.selectedIds) {
+                state.selectedIds - id
+            } else {
+                state.selectedIds + id
+            }
+            state.copy(isSelectionMode = true, selectedIds = updated)
+        }
+    }
+
+    fun selectAllInCurrentTab() {
+        _uiState.update { state ->
+            val currentIds = when (state.selectedTab) {
+                0 -> state.filteredEnquiries.map { it.id }
+                1 -> state.filteredFollowUpsDueList.map { it.id }
+                else -> state.filteredCallLogs.map { it.id }
+            }.toSet()
+
+            val allSelected = currentIds.isNotEmpty() && state.selectedIds.containsAll(currentIds)
+            state.copy(
+                isSelectionMode = true,
+                selectedIds = if (allSelected) emptySet() else currentIds
+            )
+        }
+    }
+
+    fun deleteSelectedItems() {
+        val state = _uiState.value
+        val ids = state.selectedIds.toList()
+        if (ids.isEmpty()) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            val result = if (state.selectedTab == 2) {
+                enquiryRepository.hardDeleteCallLogs(ids)
+            } else {
+                enquiryRepository.hardDeleteEnquiries(ids)
+            }
+            result.onSuccess { count ->
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isSelectionMode = false,
+                        selectedIds = emptySet(),
+                        successMessage = "Permanently deleted $count item(s) from Firestore"
+                    )
+                }
+            }.onFailure { e ->
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = "Delete failed: ${e.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun startCallingQueue(): EnquiryModel? {
+        val next = getNextQueueLead(excludeId = null)
+        if (next != null) {
+            _uiState.update { it.copy(isQueueMode = true) }
+        } else {
+            _uiState.update { it.copy(errorMessage = "No uncalled 'New' leads in current list") }
+        }
+        return next
+    }
+
+    fun stopCallingQueue() {
+        _uiState.update { it.copy(isQueueMode = false) }
+    }
+
+    fun getNextQueueLead(excludeId: String?): EnquiryModel? {
+        val list = _uiState.value.filteredEnquiries
+        return list.firstOrNull {
+            it.id != excludeId && it.status.equals("New", ignoreCase = true)
+        } ?: list.firstOrNull { it.id != excludeId }
+    }
+
+    fun previewBulkNumbers(rawText: String): BulkImportPreview {
+        val lines = rawText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.isEmpty()) return BulkImportPreview(0, 0, 0)
+        val existingPhones = _uiState.value.enquiries
+            .filter { !it.isDeleted }
+            .map { it.phone.filter { ch -> ch.isDigit() }.takeLast(10) }
+            .toSet()
+
+        var valid = 0
+        var duplicate = 0
+        var invalid = 0
+        val seenInBatch = mutableSetOf<String>()
+
+        for (line in lines) {
+            val digits = line.filter { it.isDigit() }
+            if (digits.length < 10) {
+                invalid++
+            } else {
+                val normalized = digits.takeLast(10)
+                if (normalized in existingPhones || !seenInBatch.add(normalized)) {
+                    duplicate++
+                } else {
+                    valid++
+                }
+            }
+        }
+        return BulkImportPreview(valid, duplicate, invalid)
     }
 
     fun setSearchQuery(query: String) {
