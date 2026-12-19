@@ -156,6 +156,45 @@ fun AttendanceRecordContent(
         }
     }
 
+    val groupedLogRecords = remember(filteredLogRecords, uiState.selectedYear, uiState.selectedMonth) {
+        val dateFormat = SimpleDateFormat("dd MMM yyyy • EEE", Locale.getDefault())
+        filteredLogRecords
+            .groupBy { record ->
+                val parsed = AttendanceUtils.parseRecordDate(record.date)
+                when {
+                    parsed != null -> Triple(parsed.first, parsed.second, parsed.third)
+                    record.timestamp != null -> {
+                        val c = Calendar.getInstance().apply { time = record.timestamp.toDate() }
+                        Triple(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH))
+                    }
+                    else -> null
+                }
+            }
+            .entries
+            .sortedByDescending { (ymd, _) ->
+                if (ymd != null) ymd.first * 10000 + ymd.second * 100 + ymd.third else Int.MIN_VALUE
+            }
+            .map { (ymd, records) ->
+                val label = if (ymd != null) {
+                    val cal = Calendar.getInstance().apply {
+                        set(Calendar.YEAR, ymd.first)
+                        set(Calendar.MONTH, ymd.second)
+                        set(Calendar.DAY_OF_MONTH, ymd.third)
+                    }
+                    dateFormat.format(cal.time)
+                } else {
+                    records.firstOrNull()?.date?.ifBlank { "Unknown Date" } ?: "Unknown Date"
+                }
+                val key = ymd?.let { "${it.first}-${it.second}-${it.third}" } ?: "unknown-$label"
+                AttendanceDateGroup(
+                    key = key,
+                    dateLabel = label,
+                    dayInMonth = if (ymd != null && ymd.first == uiState.selectedYear && ymd.second == uiState.selectedMonth) ymd.third else null,
+                    records = records
+                )
+            }
+    }
+
     val selectedMonthDisplayName = remember(uiState.selectedYear, uiState.selectedMonth) {
         val cal = Calendar.getInstance().apply {
             set(Calendar.YEAR, uiState.selectedYear)
@@ -521,13 +560,14 @@ fun AttendanceRecordContent(
                                     }
                                 }
                             } else {
-                                items(filteredLogRecords, key = { it.id }, contentType = { "attendance_record" }) { record ->
-                                    val resolvedName = uiState.userMap[record.teacherId]
-                                        ?: uiState.userMap[record.teacherName]
-                                        ?: record.teacherName.ifBlank { "Faculty Member" }
-                                    AttendanceLogCard(
-                                        record = record,
-                                        resolvedTeacherName = resolvedName,
+                                items(
+                                    items = groupedLogRecords,
+                                    key = { it.key },
+                                    span = { GridItemSpan(maxLineSpan) },
+                                    contentType = { "attendance_date_group" }
+                                ) { group ->
+                                    DateAttendanceGroupCard(
+                                        group = group,
                                         userMap = uiState.userMap,
                                         onDaySelected = { selectedDayInMonth = it },
                                         modifier = Modifier
@@ -609,13 +649,14 @@ fun AttendanceRecordContent(
                         }
                     }
                 } else {
-                    items(filteredLogRecords, key = { it.id }, contentType = { "attendance_record" }) { record ->
-                        val resolvedName = uiState.userMap[record.teacherId]
-                            ?: uiState.userMap[record.teacherName]
-                            ?: record.teacherName.ifBlank { "Faculty Member" }
-                        AttendanceLogCard(
-                            record = record,
-                            resolvedTeacherName = resolvedName,
+                    items(
+                        items = groupedLogRecords,
+                        key = { it.key },
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = { "attendance_date_group" }
+                    ) { group ->
+                        DateAttendanceGroupCard(
+                            group = group,
                             userMap = uiState.userMap,
                             onDaySelected = { selectedDayInMonth = it },
                             modifier = Modifier
@@ -696,7 +737,7 @@ fun MonthNavigatorCard(
 }
 
 @Composable
-private fun attendanceStatusColor(status: String): Color {
+internal fun attendanceStatusColor(status: String): Color {
     val isDark = isSystemInDarkTheme()
     return when {
         status.equals("Verified", ignoreCase = true) -> if (isDark) Color(0xFF66BB6A) else Color(0xFF2E7D32)
@@ -947,6 +988,70 @@ fun AttendanceRecordScreenPreview() {
     }
 }
 
+@Preview(name = "18 Nov 2026 - Light", showBackground = true)
+@Preview(name = "18 Nov 2026 - Dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Composable
+fun AttendanceRecordNov18Preview() {
+    val now = Timestamp(Date())
+    val nov18Requests = PreviewData.teacherAttendanceRequests + listOf(
+        TeacherAttendanceRequestModel(
+            id = "nov18_1",
+            teacherId = "staff_faculty_01",
+            teacherName = "Soumit Das",
+            date = "18-11-2026",
+            timeSlot = "9:00 AM - 11:00 AM",
+            status = "Verified",
+            verifiedBy = "Bishal Sha",
+            timestamp = now
+        ),
+        TeacherAttendanceRequestModel(
+            id = "nov18_2",
+            teacherId = "staff_faculty_01",
+            teacherName = "Soumit Das",
+            date = "18-11-2026",
+            timeSlot = "4:00 PM - 6:00 PM",
+            status = "Verified",
+            verifiedBy = "Bishal Sha",
+            timestamp = now
+        ),
+        TeacherAttendanceRequestModel(
+            id = "nov18_3",
+            teacherId = "staff_faculty_02",
+            teacherName = "Rinki Das",
+            date = "18-11-2026",
+            timeSlot = "11:00 AM - 1:00 PM",
+            status = "Pending",
+            timestamp = now
+        ),
+        TeacherAttendanceRequestModel(
+            id = "nov18_4",
+            teacherId = "staff_faculty_03",
+            teacherName = "Dr. Subhashis Chatterjee",
+            date = "18-11-2026",
+            timeSlot = "2:00 PM - 4:00 PM",
+            status = "Rejected",
+            rejectedBy = "Bishal Sha",
+            timestamp = now
+        )
+    )
+    TechnoVisionTheme {
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
+            AttendanceRecordContent(
+                uiState = AttendanceRecordUiState(
+                    requests = nov18Requests,
+                    userMap = PreviewData.userMap,
+                    selectedYear = 2026,
+                    selectedMonth = Calendar.NOVEMBER,
+                    isLoading = false
+                ),
+                onBack = {},
+                onMonthChanged = { _, _ -> },
+                initialSelectedDayInMonth = 18
+            )
+        }
+    }
+}
+
 @Preview(name = "Filtered State - Light", showBackground = true)
 @Preview(name = "Filtered State - Dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
@@ -1084,6 +1189,342 @@ fun AttendanceLogCardVariantsPreview() {
                     resolvedTeacherName = "Dr. Subhashis Chatterjee Roy Choudhury",
                     userMap = PreviewData.userMap,
                     onDaySelected = null
+                )
+            }
+        }
+    }
+}
+
+private data class AttendanceDateGroup(
+    val key: String,
+    val dateLabel: String,
+    val dayInMonth: Int?,
+    val records: List<TeacherAttendanceRequestModel>
+)
+
+internal fun parseTimeSlotStartMinutes(timeSlot: String): Int {
+    val startPart = timeSlot.substringBefore("-").trim()
+    val match = Regex("""^(\d{1,2}):(\d{2})\s*(AM|PM)$""", RegexOption.IGNORE_CASE).find(startPart)
+        ?: return Int.MAX_VALUE
+    var hour = match.groupValues[1].toIntOrNull() ?: return Int.MAX_VALUE
+    val minute = match.groupValues[2].toIntOrNull() ?: return Int.MAX_VALUE
+    val isPm = match.groupValues[3].equals("PM", ignoreCase = true)
+    if (isPm && hour < 12) hour += 12
+    if (!isPm && hour == 12) hour = 0
+    return hour * 60 + minute
+}
+
+@Composable
+private fun DateAttendanceGroupCard(
+    group: AttendanceDateGroup,
+    userMap: Map<String, String>,
+    onDaySelected: ((Int) -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    val verifiedCount = group.records.count { it.status.equals("Verified", ignoreCase = true) }
+    val pendingCount = group.records.count { it.status.equals("Pending", ignoreCase = true) }
+    val rejectedCount = group.records.count { it.status.equals("Rejected", ignoreCase = true) }
+
+    val teacherGroups = remember(group.records, userMap) {
+        group.records
+            .groupBy { record ->
+                userMap[record.teacherId]
+                    ?: userMap[record.teacherName]
+                    ?: record.teacherName.ifBlank { "Faculty Member" }
+            }
+            .entries
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.key })
+            .map { (teacherName, sessions) ->
+                teacherName to sessions.sortedWith(
+                    compareBy<TeacherAttendanceRequestModel> { parseTimeSlotStartMinutes(it.timeSlot) }
+                        .thenBy { it.timestamp?.seconds ?: Long.MAX_VALUE }
+                        .thenBy { it.timeSlot }
+                )
+            }
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (onDaySelected != null && group.dayInMonth != null) {
+                            Modifier.clickable { onDaySelected(group.dayInMonth) }
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = group.dateLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = buildString {
+                            append("${group.records.size} ${if (group.records.size == 1) "session" else "sessions"}")
+                            if (verifiedCount > 0) append(" • $verifiedCount Verified")
+                            if (pendingCount > 0) append(" • $pendingCount Pending")
+                            if (rejectedCount > 0) append(" • $rejectedCount Rejected")
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+            teacherGroups.forEachIndexed { index, (teacherName, sessions) ->
+                TeacherDayGroupSection(
+                    teacherName = teacherName,
+                    sessions = sessions,
+                    userMap = userMap
+                )
+                if (index < teacherGroups.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeacherDayGroupSection(
+    teacherName: String,
+    sessions: List<TeacherAttendanceRequestModel>,
+    userMap: Map<String, String>
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = teacherName,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (sessions.size > 1) {
+                Text(
+                    text = "• ${sessions.size} sessions",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        sessions.forEach { record ->
+            AttendanceSessionInlineRow(
+                record = record,
+                userMap = userMap
+            )
+        }
+    }
+}
+
+@Composable
+private fun AttendanceSessionInlineRow(
+    record: TeacherAttendanceRequestModel,
+    userMap: Map<String, String>
+) {
+    val isVerified = record.status.equals("Verified", ignoreCase = true)
+    val isRejected = record.status.equals("Rejected", ignoreCase = true)
+    val statusColor = attendanceStatusColor(record.status)
+
+    val metadataText = remember(record.status, record.verifiedBy, record.rejectedBy, record.timestamp, userMap) {
+        val loggedTime = if (isVerified) {
+            null
+        } else {
+            record.timestamp?.let {
+                SimpleDateFormat("h:mm a", Locale.getDefault()).format(it.toDate())
+            }
+        }
+        val actionText = when {
+            isVerified && record.verifiedBy.isNotBlank() -> {
+                val admin = AttendanceUtils.resolveAdminName(record.verifiedBy, userMap)
+                "Verified by $admin"
+            }
+            isRejected && record.rejectedBy.isNotBlank() -> {
+                val admin = AttendanceUtils.resolveAdminName(record.rejectedBy, userMap)
+                "Rejected by $admin"
+            }
+            else -> null
+        }
+        when {
+            actionText != null && loggedTime != null -> "$actionText • Logged $loggedTime"
+            actionText != null -> actionText
+            loggedTime != null -> "Logged $loggedTime"
+            !isVerified && !isRejected -> "Awaiting verification"
+            else -> null
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = record.timeSlot,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false
+        )
+        if (metadataText != null) {
+            Text(
+                text = metadataText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f)
+            )
+        } else {
+            Spacer(modifier = Modifier.weight(1f))
+        }
+        Surface(
+            color = statusColor.copy(alpha = 0.14f),
+            shape = RoundedCornerShape(999.dp)
+        ) {
+            Text(
+                text = record.status,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = statusColor,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+            )
+        }
+    }
+}
+
+@Preview(name = "Date Group Card - Light", showBackground = true)
+@Preview(name = "Date Group Card - Dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Composable
+fun DateAttendanceGroupCardPreview() {
+    val sampleGroup = AttendanceDateGroup(
+        key = "2026-10-18",
+        dateLabel = "18 Nov 2026 • Wed",
+        dayInMonth = 18,
+        records = listOf(
+            TeacherAttendanceRequestModel(
+                id = "opt_1",
+                teacherId = "staff_faculty_01",
+                teacherName = "Soumit Das",
+                date = "18-11-2026",
+                timeSlot = "9:00 AM - 11:00 AM",
+                status = "Verified",
+                verifiedBy = "Bishal Sha",
+                timestamp = Timestamp(Date())
+            ),
+            TeacherAttendanceRequestModel(
+                id = "opt_1b",
+                teacherId = "staff_faculty_01",
+                teacherName = "Soumit Das",
+                date = "18-11-2026",
+                timeSlot = "4:00 PM - 6:00 PM",
+                status = "Verified",
+                verifiedBy = "Bishal Sha",
+                timestamp = Timestamp(Date())
+            ),
+            TeacherAttendanceRequestModel(
+                id = "opt_2",
+                teacherId = "staff_faculty_02",
+                teacherName = "Rinki Das",
+                date = "18-11-2026",
+                timeSlot = "11:00 AM - 1:00 PM",
+                status = "Pending",
+                timestamp = Timestamp(Date())
+            ),
+            TeacherAttendanceRequestModel(
+                id = "opt_3",
+                teacherId = "staff_faculty_03",
+                teacherName = "Dr. Subhashis Chatterjee",
+                date = "18-11-2026",
+                timeSlot = "2:00 PM - 4:00 PM",
+                status = "Rejected",
+                rejectedBy = "Bishal Sha",
+                timestamp = Timestamp(Date())
+            )
+        )
+    )
+    val sampleGroupPrev = AttendanceDateGroup(
+        key = "2026-10-17",
+        dateLabel = "17 Nov 2026 • Tue",
+        dayInMonth = 17,
+        records = listOf(
+            TeacherAttendanceRequestModel(
+                id = "opt_4",
+                teacherId = "staff_faculty_02",
+                teacherName = "Rinki Das",
+                date = "17-11-2026",
+                timeSlot = "10:00 AM - 12:00 PM",
+                status = "Verified",
+                verifiedBy = "Bishal Sha",
+                timestamp = Timestamp(Date())
+            ),
+            TeacherAttendanceRequestModel(
+                id = "opt_5",
+                teacherId = "staff_faculty_02",
+                teacherName = "Rinki Das",
+                date = "17-11-2026",
+                timeSlot = "2:00 PM - 4:00 PM",
+                status = "Pending",
+                timestamp = Timestamp(Date())
+            ),
+            TeacherAttendanceRequestModel(
+                id = "opt_6",
+                teacherId = "staff_faculty_01",
+                teacherName = "Soumit Das",
+                date = "17-11-2026",
+                timeSlot = "4:00 PM - 6:00 PM",
+                status = "Verified",
+                verifiedBy = "Bishal Sha",
+                timestamp = Timestamp(Date())
+            )
+        )
+    )
+    TechnoVisionTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                DateAttendanceGroupCard(
+                    group = sampleGroup,
+                    userMap = PreviewData.userMap,
+                    onDaySelected = {}
+                )
+                DateAttendanceGroupCard(
+                    group = sampleGroupPrev,
+                    userMap = PreviewData.userMap,
+                    onDaySelected = {}
                 )
             }
         }

@@ -6,10 +6,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -18,9 +20,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -35,6 +40,9 @@ import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.AttendanceUtils
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 internal fun resolveAdminName(
     rawName: String,
@@ -87,6 +95,40 @@ fun VerifyAttendanceContent(
             "Rejected" -> uiState.requests.filter { it.status.trim().equals("Rejected", ignoreCase = true) }
             else -> uiState.requests
         }
+    }
+
+    val groupedRequests = remember(filteredRequests) {
+        val dateFormat = SimpleDateFormat("dd MMM yyyy • EEE", Locale.getDefault())
+        filteredRequests
+            .groupBy { record ->
+                val parsed = AttendanceUtils.parseRecordDate(record.date)
+                when {
+                    parsed != null -> Triple(parsed.first, parsed.second, parsed.third)
+                    record.timestamp != null -> {
+                        val c = Calendar.getInstance().apply { time = record.timestamp.toDate() }
+                        Triple(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH))
+                    }
+                    else -> null
+                }
+            }
+            .entries
+            .sortedByDescending { (ymd, _) ->
+                if (ymd != null) ymd.first * 10000 + ymd.second * 100 + ymd.third else Int.MIN_VALUE
+            }
+            .map { (ymd, records) ->
+                val label = if (ymd != null) {
+                    val cal = Calendar.getInstance().apply {
+                        set(Calendar.YEAR, ymd.first)
+                        set(Calendar.MONTH, ymd.second)
+                        set(Calendar.DAY_OF_MONTH, ymd.third)
+                    }
+                    dateFormat.format(cal.time)
+                } else {
+                    records.firstOrNull()?.date?.ifBlank { "Unknown Date" } ?: "Unknown Date"
+                }
+                val key = ymd?.let { "${it.first}-${it.second}-${it.third}" } ?: "unknown-$label"
+                VerifyDateGroup(key = key, dateLabel = label, records = records)
+            }
     }
 
     val pendingCount = uiState.pendingRequests.size
@@ -169,11 +211,33 @@ fun VerifyAttendanceContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 filterOptions.forEach { filter ->
+                    val isSelected = selectedFilter == filter
+                    val chipColor = attendanceStatusColor(filter)
+                    val isStatusChip = filter != "All"
                     FilterChip(
-                        selected = selectedFilter == filter,
+                        selected = isSelected,
                         onClick = { selectedFilter = filter },
-                        label = { Text(filter) },
-                        modifier = Modifier.tvFocusHighlight()
+                        label = {
+                            Text(
+                                text = filter,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
+                        modifier = Modifier.tvFocusHighlight(),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = if (isStatusChip) chipColor.copy(alpha = 0.06f) else Color.Transparent,
+                            labelColor = if (isStatusChip) chipColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                            selectedContainerColor = chipColor.copy(alpha = 0.14f),
+                            selectedLabelColor = chipColor
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = if (isStatusChip) chipColor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant,
+                            selectedBorderColor = chipColor.copy(alpha = 0.55f),
+                            borderWidth = 1.dp,
+                            selectedBorderWidth = 1.dp
+                        )
                     )
                 }
             }
@@ -182,7 +246,7 @@ fun VerifyAttendanceContent(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     LoadingIndicator()
                 }
-            } else if (filteredRequests.isEmpty()) {
+            } else if (groupedRequests.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = if (selectedFilter == "All") "No attendance requests logged" else "No $selectedFilter requests",
@@ -202,13 +266,18 @@ fun VerifyAttendanceContent(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(filteredRequests, key = { it.id }, contentType = { "verification_request" }) { request ->
-                        AdminVerifyRequestCard(
-                            request = request,
+                    items(
+                        items = groupedRequests,
+                        key = { it.key },
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = { "verification_date_group" }
+                    ) { group ->
+                        VerifyDateGroupCard(
+                            group = group,
                             userMap = uiState.userMap,
                             isOnline = uiState.isOnline,
-                            onVerify = { onVerify(request) },
-                            onReject = { onReject(request) },
+                            onVerify = onVerify,
+                            onReject = onReject,
                             modifier = Modifier
                                 .animateItem()
                                 .tvFocusHighlight()
@@ -414,6 +483,362 @@ fun AdminVerifyRequestCard(
     }
 }
 
+private data class VerifyDateGroup(
+    val key: String,
+    val dateLabel: String,
+    val records: List<TeacherAttendanceRequestModel>
+)
+
+@Composable
+private fun VerifyDateGroupCard(
+    group: VerifyDateGroup,
+    userMap: Map<String, String>,
+    isOnline: Boolean,
+    onVerify: (TeacherAttendanceRequestModel) -> Unit,
+    onReject: (TeacherAttendanceRequestModel) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val verifiedCount = group.records.count { it.status.trim().equals("Verified", ignoreCase = true) }
+    val pendingCount = group.records.count { it.status.trim().equals("Pending", ignoreCase = true) }
+    val rejectedCount = group.records.count { it.status.trim().equals("Rejected", ignoreCase = true) }
+
+    val teacherGroups = remember(group.records, userMap) {
+        group.records
+            .groupBy { record ->
+                userMap[record.teacherId]
+                    ?: userMap[record.teacherName]
+                    ?: record.teacherName.ifBlank { "Faculty Member" }
+            }
+            .entries
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.key })
+            .map { (teacherName, sessions) ->
+                teacherName to sessions.sortedWith(
+                    compareBy<TeacherAttendanceRequestModel> { parseTimeSlotStartMinutes(it.timeSlot) }
+                        .thenBy { it.timestamp?.seconds ?: Long.MAX_VALUE }
+                        .thenBy { it.timeSlot }
+                )
+            }
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = group.dateLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = buildString {
+                            append("${group.records.size} ${if (group.records.size == 1) "session" else "sessions"}")
+                            if (verifiedCount > 0) append(" • $verifiedCount Verified")
+                            if (pendingCount > 0) append(" • $pendingCount Pending")
+                            if (rejectedCount > 0) append(" • $rejectedCount Rejected")
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+            teacherGroups.forEachIndexed { index, (teacherName, sessions) ->
+                VerifyTeacherGroupSection(
+                    teacherName = teacherName,
+                    sessions = sessions,
+                    userMap = userMap,
+                    isOnline = isOnline,
+                    onVerify = onVerify,
+                    onReject = onReject
+                )
+                if (index < teacherGroups.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VerifyTeacherGroupSection(
+    teacherName: String,
+    sessions: List<TeacherAttendanceRequestModel>,
+    userMap: Map<String, String>,
+    isOnline: Boolean,
+    onVerify: (TeacherAttendanceRequestModel) -> Unit,
+    onReject: (TeacherAttendanceRequestModel) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = teacherName,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (sessions.size > 1) {
+                Text(
+                    text = "• ${sessions.size} sessions",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        sessions.forEach { request ->
+            VerifySessionInlineRow(
+                request = request,
+                userMap = userMap,
+                isOnline = isOnline,
+                onVerify = { onVerify(request) },
+                onReject = { onReject(request) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun VerifySessionInlineRow(
+    request: TeacherAttendanceRequestModel,
+    userMap: Map<String, String>,
+    isOnline: Boolean,
+    onVerify: () -> Unit,
+    onReject: () -> Unit
+) {
+    val isVerified = request.status.trim().equals("Verified", ignoreCase = true)
+    val isRejected = request.status.trim().equals("Rejected", ignoreCase = true)
+    val isPending = request.status.trim().equals("Pending", ignoreCase = true) || (!isVerified && !isRejected)
+    val statusColor = attendanceStatusColor(request.status)
+    var showRejectDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showRejectDialog) {
+        AlertDialog(
+            onDismissRequest = { showRejectDialog = false },
+            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Reject Attendance Request?") },
+            text = {
+                Text(
+                    "Reject attendance request for " +
+                            "${request.teacherName.ifBlank { "this faculty member" }} for slot " +
+                            "${request.timeSlot} on ${request.date}?\n\n" +
+                            "This releases the time slot so it can be requested again."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRejectDialog = false
+                        onReject()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Reject Request")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRejectDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    val metadataText = remember(request.status, request.verifiedBy, request.rejectedBy, request.timestamp, userMap) {
+        val loggedTime = if (isVerified) {
+            null
+        } else {
+            request.timestamp?.let {
+                SimpleDateFormat("h:mm a", Locale.getDefault()).format(it.toDate())
+            }
+        }
+        val actionText = when {
+            isVerified && request.verifiedBy.isNotBlank() -> {
+                val admin = resolveAdminName(request.verifiedBy, userMap)
+                "Verified by $admin"
+            }
+            isRejected && request.rejectedBy.isNotBlank() -> {
+                val admin = resolveAdminName(request.rejectedBy, userMap)
+                "Rejected by $admin"
+            }
+            else -> null
+        }
+        when {
+            actionText != null && loggedTime != null -> "$actionText • Logged $loggedTime"
+            actionText != null -> actionText
+            loggedTime != null -> "Logged $loggedTime"
+            isPending -> "Awaiting verification"
+            else -> null
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = request.timeSlot,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
+            )
+            if (metadataText != null) {
+                Text(
+                    text = metadataText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+            Surface(
+                color = statusColor.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(999.dp)
+            ) {
+                Text(
+                    text = request.status,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = statusColor,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                )
+            }
+        }
+
+        if (isPending) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+            ) {
+                OutlinedButton(
+                    onClick = { showRejectDialog = true },
+                    enabled = isOnline,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .height(32.dp)
+                        .tvFocusHighlight(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
+                ) {
+                    Text("Reject", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = onVerify,
+                    enabled = isOnline,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .height(32.dp)
+                        .tvFocusHighlight(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Text("Verify", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+private fun sampleVerifyPreviewRequests(): List<TeacherAttendanceRequestModel> {
+    val now = com.google.firebase.Timestamp(java.util.Date())
+    return com.soumit.technovision.ui.common.PreviewData.teacherAttendanceRequests + listOf(
+        TeacherAttendanceRequestModel(
+            id = "vp_1",
+            teacherId = "staff_faculty_01",
+            teacherName = "Soumit Das",
+            date = "18-11-2026",
+            timeSlot = "9:00 AM - 11:00 AM",
+            status = "Verified",
+            verifiedBy = "Bishal Sha",
+            timestamp = now
+        ),
+        TeacherAttendanceRequestModel(
+            id = "vp_2",
+            teacherId = "staff_faculty_01",
+            teacherName = "Soumit Das",
+            date = "18-11-2026",
+            timeSlot = "4:00 PM - 6:00 PM",
+            status = "Pending",
+            timestamp = now
+        ),
+        TeacherAttendanceRequestModel(
+            id = "vp_3",
+            teacherId = "staff_faculty_02",
+            teacherName = "Rinki Das",
+            date = "18-11-2026",
+            timeSlot = "11:00 AM - 1:00 PM",
+            status = "Pending",
+            timestamp = now
+        ),
+        TeacherAttendanceRequestModel(
+            id = "vp_4",
+            teacherId = "staff_faculty_03",
+            teacherName = "Dr. Subhashis Chatterjee",
+            date = "18-11-2026",
+            timeSlot = "2:00 PM - 4:00 PM",
+            status = "Rejected",
+            rejectedBy = "Bishal Sha",
+            timestamp = now
+        ),
+        TeacherAttendanceRequestModel(
+            id = "vp_5",
+            teacherId = "staff_faculty_02",
+            teacherName = "Rinki Das",
+            date = "17-11-2026",
+            timeSlot = "10:00 AM - 12:00 PM",
+            status = "Verified",
+            verifiedBy = "Bishal Sha",
+            timestamp = now
+        ),
+        TeacherAttendanceRequestModel(
+            id = "vp_6",
+            teacherId = "staff_faculty_02",
+            teacherName = "Rinki Das",
+            date = "17-11-2026",
+            timeSlot = "2:00 PM - 4:00 PM",
+            status = "Pending",
+            timestamp = now
+        )
+    )
+}
+
 @Preview(name = "Light Mode", showBackground = true)
 @TabletAndTvLightPreviews
 @Composable
@@ -422,7 +847,7 @@ fun VerifyAttendanceScreenPreviewLight() {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
             VerifyAttendanceContent(
                 uiState = VerifyAttendanceUiState(
-                    requests = com.soumit.technovision.ui.common.PreviewData.teacherAttendanceRequests,
+                    requests = sampleVerifyPreviewRequests(),
                     userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
                     currentAdminName = com.soumit.technovision.ui.common.PreviewData.ownerStaff.fullName,
                     isLoading = false
@@ -444,7 +869,7 @@ fun VerifyAttendanceScreenPreviewDark() {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
             VerifyAttendanceContent(
                 uiState = VerifyAttendanceUiState(
-                    requests = com.soumit.technovision.ui.common.PreviewData.teacherAttendanceRequests,
+                    requests = sampleVerifyPreviewRequests(),
                     userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
                     currentAdminName = com.soumit.technovision.ui.common.PreviewData.ownerStaff.fullName,
                     isLoading = false
