@@ -34,8 +34,6 @@ import com.soumit.technovision.data.model.AppUpdateInfo
 import com.soumit.technovision.data.model.DownloadStatus
 import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
-import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
-import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.TechnoVisionLogo
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.tvFocusHighlight
@@ -663,10 +661,8 @@ private fun UpdateErrorPreview() {
 }
 
 @Preview(name = "3. Up To Date", showBackground = true)
-@TabletAndTvLightPreviews
-@TabletAndTvDarkPreviews
 @Composable
-private fun UpdateUpToDatePreview() {
+internal fun UpdateUpToDatePreview() {
     TechnoVisionTheme {
         PreviewAdaptiveNavScaffold {
             UpdateContent(
@@ -684,10 +680,8 @@ private fun UpdateUpToDatePreview() {
 }
 
 @Preview(name = "4. Update Available", showBackground = true)
-@TabletAndTvLightPreviews
-@TabletAndTvDarkPreviews
 @Composable
-private fun UpdateAvailablePreview() {
+internal fun UpdateAvailablePreview() {
     TechnoVisionTheme {
         PreviewAdaptiveNavScaffold {
             UpdateContent(
@@ -705,10 +699,8 @@ private fun UpdateAvailablePreview() {
 }
 
 @Preview(name = "5. Downloading", showBackground = true)
-@TabletAndTvLightPreviews
-@TabletAndTvDarkPreviews
 @Composable
-private fun UpdateDownloadingPreview() {
+internal fun UpdateDownloadingPreview() {
     TechnoVisionTheme {
         PreviewAdaptiveNavScaffold {
             UpdateContent(
@@ -793,10 +785,8 @@ private fun UpdateDownloadFailedPreview() {
 }
 
 @Preview(name = "9. Startup Update Required (Forced)", showBackground = true)
-@TabletAndTvLightPreviews
-@TabletAndTvDarkPreviews
 @Composable
-private fun StartupUpdateRequiredPreview() {
+internal fun StartupUpdateRequiredPreview() {
     TechnoVisionTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             UpdateContent(

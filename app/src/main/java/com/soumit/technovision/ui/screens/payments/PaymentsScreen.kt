@@ -33,8 +33,6 @@ import com.soumit.technovision.ui.common.AdaptiveTwoPaneLayout
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
-import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
-import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.safeOpenWhatsApp
 import com.soumit.technovision.ui.common.tvFocusHighlight
@@ -460,7 +458,8 @@ fun PaymentsContent(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .tvFocusHighlight(),
-                                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                                             ) {
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -486,15 +485,24 @@ fun PaymentsContent(
                                                             )
                                                         }
                                                     }
+                                                    val due = com.soumit.technovision.util.BillingUtils.calculateSessionDues(student).totalDue
                                                     Surface(
-                                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                                        color = if (due > 0L) {
+                                                            MaterialTheme.colorScheme.errorContainer
+                                                        } else {
+                                                            MaterialTheme.colorScheme.primaryContainer
+                                                        },
                                                         shape = MaterialTheme.shapes.small
                                                     ) {
                                                         Text(
-                                                            text = "₹${student.monthlyInstallment}/mo",
+                                                            text = if (due > 0L) "Due: ₹$due" else "Settled",
                                                             style = MaterialTheme.typography.labelSmall,
                                                             fontWeight = FontWeight.Bold,
-                                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                            color = if (due > 0L) {
+                                                                MaterialTheme.colorScheme.onErrorContainer
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                                            },
                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                                         )
                                                     }
@@ -1023,7 +1031,6 @@ fun PaymentHistoryCard(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
-@TabletAndTvLightPreviews
 @Composable
 fun PaymentsScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -1059,7 +1066,6 @@ fun PaymentsScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@TabletAndTvDarkPreviews
 @Composable
 fun PaymentsScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
@@ -1072,6 +1078,70 @@ fun PaymentsScreenPreviewDark() {
                     totalPaid = 3500L,
                     amountPaid = "500",
                     paymentHistory = com.soumit.technovision.ui.common.PreviewData.feePayments,
+                    isLoadingStudents = false,
+                    currentUserRole = "owner"
+                ),
+                onBack = {},
+                onNavigateToGlobalHistory = {},
+                onSelectStudent = {},
+                onChangeStudent = {},
+                onSearchQueryChange = {},
+                onAmountChange = {},
+                onMethodChange = {},
+                onRemarksChange = {},
+                onPaymentDateChange = {},
+                onSetDatePickerVisible = {},
+                onSetMethodExpanded = {},
+                onSetPaymentToDelete = {},
+                onSubmitPayment = {},
+                onConfirmDeletePayment = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "Student Picker - Light", showBackground = true)
+@Composable
+fun PaymentsStudentPickerPreviewLight() {
+    TechnoVisionTheme(darkTheme = false) {
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.PAYMENTS) {
+            PaymentsContent(
+                uiState = PaymentsUiState(
+                    studentList = com.soumit.technovision.ui.common.PreviewData.students,
+                    filteredStudents = com.soumit.technovision.ui.common.PreviewData.students,
+                    selectedStudent = null,
+                    isLoadingStudents = false,
+                    currentUserRole = "owner"
+                ),
+                onBack = {},
+                onNavigateToGlobalHistory = {},
+                onSelectStudent = {},
+                onChangeStudent = {},
+                onSearchQueryChange = {},
+                onAmountChange = {},
+                onMethodChange = {},
+                onRemarksChange = {},
+                onPaymentDateChange = {},
+                onSetDatePickerVisible = {},
+                onSetMethodExpanded = {},
+                onSetPaymentToDelete = {},
+                onSubmitPayment = {},
+                onConfirmDeletePayment = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "Student Picker - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun PaymentsStudentPickerPreviewDark() {
+    TechnoVisionTheme(darkTheme = true) {
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.PAYMENTS) {
+            PaymentsContent(
+                uiState = PaymentsUiState(
+                    studentList = com.soumit.technovision.ui.common.PreviewData.students,
+                    filteredStudents = com.soumit.technovision.ui.common.PreviewData.students,
+                    selectedStudent = null,
                     isLoadingStudents = false,
                     currentUserRole = "owner"
                 ),

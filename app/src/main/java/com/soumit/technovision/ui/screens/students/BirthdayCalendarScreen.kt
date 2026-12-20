@@ -36,8 +36,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.ui.common.AdaptiveTwoPaneLayout
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
-import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
-import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.safeDialPhone
 import com.soumit.technovision.ui.common.safeOpenWhatsApp
@@ -1150,8 +1148,6 @@ private fun buildPreviewBirthdayUiState(
 }
 
 @Preview(name = "Birthday Calendar Preview", showBackground = true)
-@TabletAndTvLightPreviews
-@TabletAndTvDarkPreviews
 @Composable
 fun BirthdayCalendarPreview() {
     TechnoVisionTheme {
@@ -1175,8 +1171,6 @@ fun BirthdayCalendarPreview() {
 }
 
 @Preview(name = "Birthday Calendar Month View Preview", showBackground = true)
-@TabletAndTvLightPreviews
-@TabletAndTvDarkPreviews
 @Composable
 fun BirthdayCalendarMonthViewPreview() {
     TechnoVisionTheme {

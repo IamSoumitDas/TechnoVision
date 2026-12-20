@@ -38,8 +38,6 @@ import com.soumit.technovision.ui.common.ExpressiveConnectedButtonGroup
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
-import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
-import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.safeDialPhone
 import com.soumit.technovision.ui.common.safeOpenWhatsApp
@@ -943,7 +941,6 @@ private val sampleCallLogs = listOf(
 )
 
 @Preview(name = "Calls - Light Mode", showBackground = true)
-@TabletAndTvLightPreviews
 @Composable
 fun CallsScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -983,7 +980,6 @@ fun CallsScreenPreviewLight() {
 }
 
 @Preview(name = "Calls - Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@TabletAndTvDarkPreviews
 @Composable
 fun CallsScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

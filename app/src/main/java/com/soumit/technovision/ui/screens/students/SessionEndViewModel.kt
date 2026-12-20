@@ -178,7 +178,7 @@ class SessionEndViewModel @Inject constructor(
                 outcome = outcome,
                 nextClass = item.nextClass.ifBlank { item.student.studentClass },
                 nextSessionYear = nextYearTrimmed,
-                sessionStartDate = if (outcome != SessionEndOutcome.COMPLETE) nextSessionStartDate else "",
+                sessionStartDate = if (outcome == SessionEndOutcome.PROMOTE_CONTINUING || outcome == SessionEndOutcome.PROMOTE_WITH_BREAK) nextSessionStartDate else "",
                 sessionEndDate = today,
                 carryForwardDue = item.dues.totalDue
             )
@@ -193,9 +193,10 @@ class SessionEndViewModel @Inject constructor(
                 val continuing = actions.count { it.outcome == SessionEndOutcome.PROMOTE_CONTINUING }
                 val withBreak = actions.count { it.outcome == SessionEndOutcome.PROMOTE_WITH_BREAK }
                 val completed = actions.count { it.outcome == SessionEndOutcome.COMPLETE }
+                val droppedOut = actions.count { it.outcome == SessionEndOutcome.DROP_OUT }
                 auditLogRepository.log(
                     action = "Session End Completed",
-                    details = "${state.selectedSchool.name}: $count updated ($continuing continuing 12m, $withBreak exam break 11m, $completed completed) → $nextYearTrimmed"
+                    details = "${state.selectedSchool.name}: $count updated ($continuing continuing 12m, $withBreak exam break 11m, $completed completed, $droppedOut dropped out) → $nextYearTrimmed"
                 )
             }
             _uiState.update {

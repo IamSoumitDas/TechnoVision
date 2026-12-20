@@ -27,7 +27,8 @@ import kotlinx.coroutines.tasks.await
 enum class SessionEndOutcome {
     PROMOTE_CONTINUING,
     PROMOTE_WITH_BREAK,
-    COMPLETE
+    COMPLETE,
+    DROP_OUT
 }
 
 data class SessionEndAction(
@@ -434,8 +435,8 @@ class FirestoreStudentRepository(
                         "schoolId" to action.student.schoolId,
                         "studentClass" to action.student.studentClass,
                         "outcome" to action.outcome.name,
-                        "nextClass" to if (action.outcome != SessionEndOutcome.COMPLETE) action.nextClass.trim() else "",
-                        "nextSessionYear" to if (action.outcome != SessionEndOutcome.COMPLETE) action.nextSessionYear.trim() else "",
+                        "nextClass" to if (action.outcome == SessionEndOutcome.PROMOTE_CONTINUING || action.outcome == SessionEndOutcome.PROMOTE_WITH_BREAK) action.nextClass.trim() else "",
+                        "nextSessionYear" to if (action.outcome == SessionEndOutcome.PROMOTE_CONTINUING || action.outcome == SessionEndOutcome.PROMOTE_WITH_BREAK) action.nextSessionYear.trim() else "",
                         "carryForwardDue" to action.carryForwardDue,
                         "paidInSession" to action.student.currentSessionPaid,
                         "sessionEndDate" to action.sessionEndDate.trim(),
@@ -484,6 +485,24 @@ class FirestoreStudentRepository(
                                 status = com.soumit.technovision.data.model.StudentStatus.COMPLETED.name,
                                 statusUpdatedAt = nowMs,
                                 sessionEndDate = action.sessionEndDate.trim(),
+                                previousSessionDue = action.carryForwardDue
+                            )
+                        }
+                        SessionEndOutcome.DROP_OUT -> {
+                            batch.update(
+                                ref,
+                                mapOf(
+                                    "status" to com.soumit.technovision.data.model.StudentStatus.DROPPED_OUT.name,
+                                    "statusUpdatedAt" to nowMs,
+                                    "dropoutDate" to action.sessionEndDate.trim(),
+                                    "previousSessionDue" to action.carryForwardDue,
+                                    "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                )
+                            )
+                            updatedMap[action.student.id] = action.student.copy(
+                                status = com.soumit.technovision.data.model.StudentStatus.DROPPED_OUT.name,
+                                statusUpdatedAt = nowMs,
+                                dropoutDate = action.sessionEndDate.trim(),
                                 previousSessionDue = action.carryForwardDue
                             )
                         }

@@ -42,8 +42,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
-import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
-import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.AttendanceUtils
 
@@ -815,7 +813,6 @@ fun AttendanceStudentCard(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
-@TabletAndTvLightPreviews
 @Composable
 fun TakeAttendanceScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -844,7 +841,6 @@ fun TakeAttendanceScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@TabletAndTvDarkPreviews
 @Composable
 fun TakeAttendanceScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

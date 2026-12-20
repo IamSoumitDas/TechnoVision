@@ -30,8 +30,6 @@ import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewData
 import com.soumit.technovision.ui.common.PreviewNavTab
-import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
-import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.TechnoVisionLogo
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.tvFocusHighlight
@@ -291,8 +289,6 @@ private fun PortalDashboardPreviewContainer(role: String) {
 
 @Preview(name = "Phone - Light", showBackground = true)
 @Preview(name = "Phone - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@TabletAndTvLightPreviews
-@TabletAndTvDarkPreviews
 @Composable
 fun PortalDashboardPreview() {
     TechnoVisionTheme {

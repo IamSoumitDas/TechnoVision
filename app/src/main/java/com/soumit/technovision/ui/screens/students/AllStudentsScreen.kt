@@ -28,8 +28,6 @@ import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
-import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
-import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
@@ -378,7 +376,6 @@ fun AllStudentsContent(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
-@TabletAndTvLightPreviews
 @Composable
 fun AllStudentsScreenPreviewLight() {
     val previewState = AllStudentsUiState(
@@ -401,7 +398,6 @@ fun AllStudentsScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@TabletAndTvDarkPreviews
 @Composable
 fun AllStudentsScreenPreviewDark() {
     val previewState = AllStudentsUiState(

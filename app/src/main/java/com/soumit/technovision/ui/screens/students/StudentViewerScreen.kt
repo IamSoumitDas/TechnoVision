@@ -31,8 +31,6 @@ import com.soumit.technovision.data.repository.SessionHistoryEntry
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
-import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
-import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.safeDialPhone
 import com.soumit.technovision.ui.common.safeOpenWhatsApp
@@ -985,8 +983,6 @@ private fun StudentPaymentHistoryCard(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
-@TabletAndTvLightPreviews
-@TabletAndTvDarkPreviews
 @Composable
 fun StudentViewerScreenPreview() {
     val sample = com.soumit.technovision.ui.common.PreviewData.sampleStudent

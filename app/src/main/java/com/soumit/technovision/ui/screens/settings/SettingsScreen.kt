@@ -46,8 +46,6 @@ import com.soumit.technovision.ui.common.ExpressiveConnectedButtonGroup
 import com.soumit.technovision.ui.common.OfflineWarningBanner
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
-import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
-import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.TechnoVisionLogo
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.tvFocusHighlight
@@ -698,9 +696,8 @@ private fun openNetworkModeSettings(context: Context) {
 }
 
 @Preview(name = "Settings Light", showBackground = true)
-@TabletAndTvLightPreviews
 @Composable
-private fun SettingsScreenPreviewLight() {
+internal fun SettingsScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false, dynamicColor = false) {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.SETTINGS, role = "owner") {
             SettingsContent(
@@ -727,9 +724,8 @@ private fun SettingsScreenPreviewLight() {
 }
 
 @Preview(name = "Settings Dark (Offline)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@TabletAndTvDarkPreviews
 @Composable
-private fun SettingsScreenPreviewDark() {
+internal fun SettingsScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true, dynamicColor = false, isOnline = false) {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.SETTINGS, role = "faculty") {
             SettingsContent(

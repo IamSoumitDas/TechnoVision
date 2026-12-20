@@ -22,8 +22,6 @@ import com.soumit.technovision.data.repository.SessionEndOutcome
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewData
 import com.soumit.technovision.ui.common.PreviewNavTab
-import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
-import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.SessionDuesSummary
 import java.util.Calendar
@@ -81,6 +79,7 @@ fun SessionEndContent(
         val continuingCount = uiState.items.count { it.selectedOutcome == SessionEndOutcome.PROMOTE_CONTINUING }
         val breakCount = uiState.items.count { it.selectedOutcome == SessionEndOutcome.PROMOTE_WITH_BREAK }
         val completeCount = uiState.items.count { it.selectedOutcome == SessionEndOutcome.COMPLETE }
+        val dropoutCount = uiState.items.count { it.selectedOutcome == SessionEndOutcome.DROP_OUT }
         val skipCount = uiState.items.count { it.selectedOutcome == null }
         val totalCarryForwardDue = uiState.items
             .filter { it.selectedOutcome != null }
@@ -99,6 +98,7 @@ fun SessionEndContent(
                         "• Continuing (12 mos): $continuingCount\n" +
                         "• Exam break (11 mos): $breakCount\n" +
                         "• Completing: $completeCount\n" +
+                        "• Dropping out: $dropoutCount\n" +
                         "• Skipping for now: $skipCount\n\n" +
                         "Unpaid dues carried forward: ₹$totalCarryForwardDue\n" +
                         "Past session records will be saved automatically.$warningLine"
@@ -135,30 +135,67 @@ fun SessionEndContent(
         },
         bottomBar = {
             if (uiState.items.isNotEmpty()) {
-                Surface(tonalElevation = 3.dp) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                val selectedItems = uiState.items.filter { it.selectedOutcome != null }
+                val selectedCount = selectedItems.size
+                val totalCarryForwardDue = selectedItems.sumOf { it.dues.totalDue }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = MaterialTheme.shapes.extraLarge,
+                        shadowElevation = 6.dp,
+                        border = androidx.compose.foundation.BorderStroke(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        val selectedCount = uiState.items.count { it.selectedOutcome != null }
-                        Text(
-                            text = "$selectedCount of ${uiState.items.size} selected",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Button(
-                            onClick = { showConfirmDialog = true },
-                            enabled = selectedCount > 0 && !uiState.isProcessing
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (uiState.isProcessing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "$selectedCount of ${uiState.items.size} selected",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
                                 )
-                            } else {
-                                Text("Run Session End")
+                                Text(
+                                    text = if (totalCarryForwardDue > 0L) {
+                                        "₹$totalCarryForwardDue carry forward"
+                                    } else {
+                                        "No dues to carry forward"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (totalCarryForwardDue > 0L) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                            Button(
+                                onClick = { showConfirmDialog = true },
+                                enabled = selectedCount > 0 && !uiState.isProcessing,
+                                shape = MaterialTheme.shapes.large,
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                            ) {
+                                if (uiState.isProcessing) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                } else {
+                                    Text("Run Session End")
+                                }
                             }
                         }
                     }
@@ -299,7 +336,11 @@ private fun SessionEndStudentCard(
     onSelectOutcome: (SessionEndOutcome?) -> Unit,
     onNextClassChange: (String) -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
         Column(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -315,8 +356,15 @@ private fun SessionEndStudentCard(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
+                    val isPromoting = item.selectedOutcome == SessionEndOutcome.PROMOTE_CONTINUING ||
+                        item.selectedOutcome == SessionEndOutcome.PROMOTE_WITH_BREAK
+                    val classText = if (isPromoting && item.nextClass.isNotBlank()) {
+                        "Class ${item.student.studentClass} → ${item.nextClass}"
+                    } else {
+                        "Class ${item.student.studentClass}"
+                    }
                     Text(
-                        text = "Class ${item.student.studentClass} • ${item.dues.billableMonths}/${item.maxBillableMonths} billable mos",
+                        text = "$classText • ${item.dues.billableMonths}/${item.maxBillableMonths} billable months",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -348,21 +396,14 @@ private fun SessionEndStudentCard(
                     label = { Text("Complete") }
                 )
                 FilterChip(
+                    selected = item.selectedOutcome == SessionEndOutcome.DROP_OUT,
+                    onClick = { onSelectOutcome(SessionEndOutcome.DROP_OUT) },
+                    label = { Text("Dropout") }
+                )
+                FilterChip(
                     selected = item.selectedOutcome == null,
                     onClick = { onSelectOutcome(null) },
                     label = { Text("Skip") }
-                )
-            }
-
-            if (item.selectedOutcome == SessionEndOutcome.PROMOTE_CONTINUING ||
-                item.selectedOutcome == SessionEndOutcome.PROMOTE_WITH_BREAK
-            ) {
-                OutlinedTextField(
-                    value = item.nextClass,
-                    onValueChange = onNextClassChange,
-                    label = { Text("Next Class") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -438,7 +479,6 @@ private fun sampleSessionEndPreviewState(): SessionEndUiState {
 }
 
 @Preview(name = "Light Mode", showBackground = true)
-@TabletAndTvLightPreviews
 @Composable
 fun SessionEndScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -459,7 +499,6 @@ fun SessionEndScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@TabletAndTvDarkPreviews
 @Composable
 fun SessionEndScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

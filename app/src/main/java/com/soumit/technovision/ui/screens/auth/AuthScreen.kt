@@ -33,8 +33,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.R
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
-import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
-import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.TechnoVisionLogo
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.tvFocusHighlight
@@ -240,7 +238,6 @@ fun AuthContent(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
-@TabletAndTvLightPreviews
 @Composable
 fun AuthScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -258,7 +255,6 @@ fun AuthScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@TabletAndTvDarkPreviews
 @Composable
 fun AuthScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

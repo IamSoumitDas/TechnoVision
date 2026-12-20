@@ -39,8 +39,6 @@ import com.soumit.technovision.ui.common.AdaptiveTwoPaneLayout
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
-import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
-import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
@@ -678,7 +676,6 @@ fun BatchAttendanceItemCard(
 }
 
 @Preview(name = "Light Mode", showBackground = true)
-@TabletAndTvLightPreviews
 @Composable
 fun AttendanceHistoryScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
@@ -699,7 +696,6 @@ fun AttendanceHistoryScreenPreviewLight() {
 }
 
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@TabletAndTvDarkPreviews
 @Composable
 fun AttendanceHistoryScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {

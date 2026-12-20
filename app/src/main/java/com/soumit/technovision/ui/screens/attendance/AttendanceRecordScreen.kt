@@ -42,8 +42,6 @@ import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewData
 import com.soumit.technovision.ui.common.PreviewNavTab
-import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
-import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
@@ -967,8 +965,6 @@ fun AttendanceLogCard(
 
 @Preview(name = "Populated - Light Mode", showBackground = true)
 @Preview(name = "Populated - Dark Mode", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
-@TabletAndTvLightPreviews
-@TabletAndTvDarkPreviews
 @Composable
 fun AttendanceRecordScreenPreview() {
     TechnoVisionTheme {
