@@ -22,6 +22,8 @@ data class StudentEntity(
     val fullName: String,
     @ColumnInfo(name = "student_class", defaultValue = "''")
     val studentClass: String = "",
+    @ColumnInfo(name = "school_id", defaultValue = "''")
+    val schoolId: String = "",
     @ColumnInfo(name = "school", defaultValue = "''")
     val school: String = "",
     @ColumnInfo(name = "dob", defaultValue = "''")
@@ -56,6 +58,8 @@ data class StudentEntity(
     val sessionCycle: String = "APR_MAR",
     @ColumnInfo(name = "session_year", defaultValue = "''")
     val sessionYear: String = "",
+    @ColumnInfo(name = "session_start_date", defaultValue = "''")
+    val sessionStartDate: String = "",
     @ColumnInfo(name = "dropout_date", defaultValue = "''")
     val dropoutDate: String = "",
     @ColumnInfo(name = "dropout_reason", defaultValue = "''")

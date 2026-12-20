@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.soumit.technovision.data.model.SessionCycle
 import com.soumit.technovision.data.model.StudentModel
+import com.soumit.technovision.data.model.resolveSchoolByName
 import com.soumit.technovision.data.repository.AuditLogRepository
 import com.soumit.technovision.data.repository.StudentRepository
 import com.soumit.technovision.navigation.Screen
@@ -62,6 +64,7 @@ class UpdateDeleteStudentViewModel @Inject constructor(
 
     private val studentId: String = savedStateHandle.get<String>("studentId")
         ?: runCatching { savedStateHandle.toRoute<Screen.UpdateDeleteStudent>().studentId }.getOrDefault("")
+    private var loadedStudent: StudentModel? = null
 
     private val _uiState = MutableStateFlow(UpdateDeleteStudentUiState(studentId = studentId))
     val uiState: StateFlow<UpdateDeleteStudentUiState> = _uiState.asStateFlow()
@@ -90,6 +93,7 @@ class UpdateDeleteStudentViewModel @Inject constructor(
             val result = studentRepository.getStudent(studentId)
             result.fold(
                 onSuccess = { student ->
+                    loadedStudent = student
                     val defaultSchedules = mapOf(
                         "Sunday" to "Off", "Monday" to "Off", "Tuesday" to "Off",
                         "Wednesday" to "Off", "Thursday" to "Off", "Friday" to "Off", "Saturday" to "Off"
@@ -171,11 +175,14 @@ class UpdateDeleteStudentViewModel @Inject constructor(
         }
 
         val cleanPhone = s.phone.replace(Regex("\\s+"), "")
-        val studentModel = StudentModel(
+        val resolvedSchool = resolveSchoolByName(s.selectedSchool)
+        val studentModel = (loadedStudent ?: StudentModel(id = studentId)).copy(
             id = studentId,
             fullName = s.fullName.trim(),
             studentClass = s.selectedClass.trim(),
+            schoolId = resolvedSchool?.id ?: loadedStudent?.schoolId.orEmpty(),
             school = s.selectedSchool.trim(),
+            sessionCycle = resolvedSchool?.sessionCycle ?: loadedStudent?.sessionCycle ?: SessionCycle.APR_MAR.name,
             dob = s.dob.trim(),
             gender = s.selectedGender.trim(),
             admissionDate = s.admissionDate.trim(),

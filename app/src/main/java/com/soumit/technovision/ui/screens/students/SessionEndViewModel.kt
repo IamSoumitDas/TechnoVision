@@ -2,13 +2,17 @@ package com.soumit.technovision.ui.screens.students
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.soumit.technovision.data.model.SessionCycle
+import com.soumit.technovision.data.model.DEFAULT_SCHOOLS
+import com.soumit.technovision.data.model.SchoolModel
 import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.data.model.StudentStatus
+import com.soumit.technovision.data.model.defaultNextSessionYear
+import com.soumit.technovision.data.repository.AuditLogRepository
 import com.soumit.technovision.data.repository.SessionEndAction
 import com.soumit.technovision.data.repository.SessionEndOutcome
 import com.soumit.technovision.data.repository.StudentRepository
 import com.soumit.technovision.util.BillingUtils
+import com.soumit.technovision.util.NetworkMonitor
 import com.soumit.technovision.util.SessionDuesSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,22 +27,29 @@ import javax.inject.Inject
 data class SessionEndStudentItem(
     val student: StudentModel,
     val dues: SessionDuesSummary,
-    val selectedOutcome: SessionEndOutcome? = SessionEndOutcome.PROMOTE,
+    val maxBillableMonths: Int = 12,
+    val selectedOutcome: SessionEndOutcome? = null,
     val nextClass: String = student.studentClass
 )
 
 data class SessionEndUiState(
-    val selectedCycle: SessionCycle = SessionCycle.APR_MAR,
+    val schools: List<SchoolModel> = DEFAULT_SCHOOLS,
+    val schoolActiveCounts: Map<String, Int> = emptyMap(),
+    val selectedSchool: SchoolModel = DEFAULT_SCHOOLS.first(),
     val nextSessionYear: String = "",
+    val alreadyEndedCount: Int = 0,
     val items: List<SessionEndStudentItem> = emptyList(),
     val isLoading: Boolean = true,
     val isProcessing: Boolean = false,
+    val isOnline: Boolean = true,
     val resultMessage: String? = null
 )
 
 @HiltViewModel
 class SessionEndViewModel @Inject constructor(
-    private val studentRepository: StudentRepository
+    private val studentRepository: StudentRepository,
+    private val auditLogRepository: AuditLogRepository,
+    private val networkMonitor: NetworkMonitor? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SessionEndUiState())
@@ -46,10 +57,27 @@ class SessionEndViewModel @Inject constructor(
 
     private var allActiveStudents: List<StudentModel> = emptyList()
 
+    private val romanClasses = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
+
     init {
-        val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-        _uiState.update { it.copy(nextSessionYear = "${currentYear + 1}") }
+        val cal = Calendar.getInstance()
+        val currentYear = cal.get(Calendar.YEAR)
+        val currentMonth = cal.get(Calendar.MONTH) + 1
+        val initialSchool = _uiState.value.selectedSchool
+        _uiState.update {
+            it.copy(nextSessionYear = initialSchool.cycleEnum.defaultNextSessionYear(currentYear, currentMonth))
+        }
         observeStudents()
+        observeNetwork()
+    }
+
+    private fun observeNetwork() {
+        if (networkMonitor == null) return
+        viewModelScope.launch {
+            networkMonitor.isOnline.collect { online ->
+                _uiState.update { it.copy(isOnline = online) }
+            }
+        }
     }
 
     private fun observeStudents() {
@@ -61,26 +89,35 @@ class SessionEndViewModel @Inject constructor(
         }
     }
 
-    fun selectCycle(cycle: SessionCycle) {
-        val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-        val defaultNextYear = if (cycle == SessionCycle.JAN_DEC) {
-            "${currentYear + 1}"
-        } else {
-            "${currentYear + 1}-${(currentYear + 2) % 100}"
-        }
-        _uiState.update { it.copy(selectedCycle = cycle, nextSessionYear = defaultNextYear) }
+    fun selectSchool(school: SchoolModel) {
+        val cal = Calendar.getInstance()
+        val currentYear = cal.get(Calendar.YEAR)
+        val currentMonth = cal.get(Calendar.MONTH) + 1
+        val defaultNextYear = school.cycleEnum.defaultNextSessionYear(currentYear, currentMonth)
+        _uiState.update { it.copy(selectedSchool = school, nextSessionYear = defaultNextYear) }
         rebuildItems()
     }
 
     fun updateNextSessionYear(year: String) {
-        _uiState.update { it.copy(nextSessionYear = year) }
+        val school = _uiState.value.selectedSchool
+        val alreadyEnded = allActiveStudents.count {
+            matchesSchool(it, school) && year.isNotBlank() && it.sessionYear.equals(year.trim(), ignoreCase = true)
+        }
+        _uiState.update { it.copy(nextSessionYear = year, alreadyEndedCount = alreadyEnded) }
     }
 
     fun setOutcomeForStudent(studentId: String, outcome: SessionEndOutcome?) {
+        val cap = maxMonthsFor(outcome)
         _uiState.update { state ->
             state.copy(
                 items = state.items.map { item ->
-                    if (item.student.id == studentId) item.copy(selectedOutcome = outcome) else item
+                    if (item.student.id == studentId) {
+                        item.copy(
+                            selectedOutcome = outcome,
+                            maxBillableMonths = cap,
+                            dues = BillingUtils.calculateSessionDues(item.student, maxBillableMonths = cap)
+                        )
+                    } else item
                 }
             )
         }
@@ -97,29 +134,51 @@ class SessionEndViewModel @Inject constructor(
     }
 
     fun setBulkOutcome(outcome: SessionEndOutcome?) {
+        val cap = maxMonthsFor(outcome)
         _uiState.update { state ->
-            state.copy(items = state.items.map { it.copy(selectedOutcome = outcome) })
+            state.copy(
+                items = state.items.map { item ->
+                    item.copy(
+                        selectedOutcome = outcome,
+                        maxBillableMonths = cap,
+                        dues = BillingUtils.calculateSessionDues(item.student, maxBillableMonths = cap)
+                    )
+                }
+            )
         }
     }
 
     fun executeSessionEnd() {
         val state = _uiState.value
-        val today = Calendar.getInstance().let { cal ->
-            String.format(
-                Locale.US,
-                "%04d-%02d-%02d",
-                cal.get(Calendar.YEAR),
-                cal.get(Calendar.MONTH) + 1,
-                cal.get(Calendar.DAY_OF_MONTH)
-            )
+        if (!state.isOnline) {
+            _uiState.update { it.copy(resultMessage = "Connect to the internet to run Session End.") }
+            return
         }
+        val nextYearTrimmed = state.nextSessionYear.trim()
+        if (nextYearTrimmed.isBlank()) {
+            _uiState.update { it.copy(resultMessage = "Please enter the next session year before continuing.") }
+            return
+        }
+        val cal = Calendar.getInstance()
+        val today = String.format(
+            Locale.US,
+            "%04d-%02d-%02d",
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH)
+        )
+        val startYear = Regex("\\d{4}").find(nextYearTrimmed)?.value?.toIntOrNull() ?: cal.get(Calendar.YEAR)
+        val startMonth = state.selectedSchool.cycleEnum.startMonth
+        val nextSessionStartDate = String.format(Locale.US, "%04d-%02d-01", startYear, startMonth)
+
         val actions = state.items.mapNotNull { item ->
             val outcome = item.selectedOutcome ?: return@mapNotNull null
             SessionEndAction(
                 student = item.student,
                 outcome = outcome,
                 nextClass = item.nextClass.ifBlank { item.student.studentClass },
-                nextSessionYear = state.nextSessionYear,
+                nextSessionYear = nextYearTrimmed,
+                sessionStartDate = if (outcome != SessionEndOutcome.COMPLETE) nextSessionStartDate else "",
                 sessionEndDate = today,
                 carryForwardDue = item.dues.totalDue
             )
@@ -129,13 +188,23 @@ class SessionEndViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true, resultMessage = null) }
             val result = studentRepository.processSessionEndBatch(actions)
+            if (result.isSuccess) {
+                val count = result.getOrDefault(0)
+                val continuing = actions.count { it.outcome == SessionEndOutcome.PROMOTE_CONTINUING }
+                val withBreak = actions.count { it.outcome == SessionEndOutcome.PROMOTE_WITH_BREAK }
+                val completed = actions.count { it.outcome == SessionEndOutcome.COMPLETE }
+                auditLogRepository.log(
+                    action = "Session End Completed",
+                    details = "${state.selectedSchool.name}: $count updated ($continuing continuing 12m, $withBreak exam break 11m, $completed completed) → $nextYearTrimmed"
+                )
+            }
             _uiState.update {
                 it.copy(
                     isProcessing = false,
                     resultMessage = if (result.isSuccess) {
-                        "Processed ${result.getOrDefault(0)} students for ${state.selectedCycle.label}"
+                        "Done! Updated ${result.getOrDefault(0)} students for ${state.selectedSchool.name}. Past session records have been saved."
                     } else {
-                        result.exceptionOrNull()?.localizedMessage ?: "Session end failed"
+                        result.exceptionOrNull()?.localizedMessage ?: "Couldn't finish session end. Please try again."
                     }
                 )
             }
@@ -146,24 +215,53 @@ class SessionEndViewModel @Inject constructor(
         _uiState.update { it.copy(resultMessage = null) }
     }
 
+    private fun maxMonthsFor(outcome: SessionEndOutcome?): Int = when (outcome) {
+        SessionEndOutcome.PROMOTE_WITH_BREAK -> BillingUtils.MAX_SESSION_BILLABLE_MONTHS // 11
+        else -> 12
+    }
+
+    private fun matchesSchool(student: StudentModel, school: SchoolModel): Boolean =
+        (student.schoolId.isNotBlank() && student.schoolId == school.id) ||
+            student.school.equals(school.name, ignoreCase = true)
+
     private fun rebuildItems() {
-        val cycle = _uiState.value.selectedCycle
+        val school = _uiState.value.selectedSchool
+        val counts = _uiState.value.schools.associate { s ->
+            s.id to allActiveStudents.count { matchesSchool(it, s) }
+        }
         val filtered = allActiveStudents
-            .filter { it.sessionCycle == cycle.name }
+            .filter { matchesSchool(it, school) }
             .map { student ->
-                val dues = BillingUtils.calculateSessionDues(student)
+                val dues = BillingUtils.calculateSessionDues(student, maxBillableMonths = 12)
                 SessionEndStudentItem(
                     student = student,
                     dues = dues,
-                    selectedOutcome = SessionEndOutcome.PROMOTE,
+                    maxBillableMonths = 12,
+                    selectedOutcome = null,
                     nextClass = suggestNextClass(student.studentClass)
                 )
             }
-        _uiState.update { it.copy(items = filtered, isLoading = false) }
+        val nextYear = _uiState.value.nextSessionYear.trim()
+        val alreadyEnded = filtered.count {
+            nextYear.isNotBlank() && it.student.sessionYear.equals(nextYear, ignoreCase = true)
+        }
+        _uiState.update {
+            it.copy(
+                schoolActiveCounts = counts,
+                alreadyEndedCount = alreadyEnded,
+                items = filtered,
+                isLoading = false
+            )
+        }
     }
 
     private fun suggestNextClass(currentClass: String): String {
-        val num = currentClass.filter { it.isDigit() }.toIntOrNull() ?: return currentClass
-        return currentClass.replace(num.toString(), (num + 1).toString())
+        val trimmed = currentClass.trim()
+        val romanIdx = romanClasses.indexOfFirst { it.equals(trimmed, ignoreCase = true) }
+        if (romanIdx != -1) {
+            return if (romanIdx < romanClasses.lastIndex) romanClasses[romanIdx + 1] else trimmed
+        }
+        val num = trimmed.filter { it.isDigit() }.toIntOrNull() ?: return currentClass
+        return trimmed.replace(num.toString(), (num + 1).toString())
     }
 }

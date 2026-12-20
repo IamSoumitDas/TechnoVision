@@ -1,38 +1,76 @@
 package com.soumit.technovision.ui.screens.students
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.soumit.technovision.data.model.SessionCycle
+import com.soumit.technovision.data.model.DEFAULT_SCHOOLS
+import com.soumit.technovision.data.model.SchoolModel
 import com.soumit.technovision.data.repository.SessionEndOutcome
-import com.soumit.technovision.util.BillingUtils
+import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
+import com.soumit.technovision.ui.common.PreviewData
+import com.soumit.technovision.ui.common.PreviewNavTab
+import com.soumit.technovision.ui.common.TabletAndTvDarkPreviews
+import com.soumit.technovision.ui.common.TabletAndTvLightPreviews
+import com.soumit.technovision.ui.theme.TechnoVisionTheme
+import com.soumit.technovision.util.SessionDuesSummary
+import java.util.Calendar
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SessionEndScreen(
     onBack: () -> Unit,
     viewModel: SessionEndViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    SessionEndContent(
+        uiState = uiState,
+        onBack = onBack,
+        onSelectSchool = viewModel::selectSchool,
+        onNextSessionYearChange = viewModel::updateNextSessionYear,
+        onSetBulkOutcome = viewModel::setBulkOutcome,
+        onSetOutcomeForStudent = viewModel::setOutcomeForStudent,
+        onSetNextClassForStudent = viewModel::setNextClassForStudent,
+        onExecuteSessionEnd = viewModel::executeSessionEnd,
+        onClearResultMessage = viewModel::clearResultMessage
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SessionEndContent(
+    uiState: SessionEndUiState,
+    onBack: () -> Unit,
+    onSelectSchool: (SchoolModel) -> Unit,
+    onNextSessionYearChange: (String) -> Unit,
+    onSetBulkOutcome: (SessionEndOutcome?) -> Unit,
+    onSetOutcomeForStudent: (String, SessionEndOutcome?) -> Unit,
+    onSetNextClassForStudent: (String, String) -> Unit,
+    onExecuteSessionEnd: () -> Unit,
+    onClearResultMessage: () -> Unit
+) {
     var showConfirmDialog by remember { mutableStateOf(false) }
+    var schoolExpanded by remember { mutableStateOf(false) }
 
     uiState.resultMessage?.let { msg ->
         AlertDialog(
-            onDismissRequest = { viewModel.clearResultMessage() },
+            onDismissRequest = onClearResultMessage,
             title = { Text("Session End") },
             text = { Text(msg) },
             confirmButton = {
-                TextButton(onClick = { viewModel.clearResultMessage() }) {
+                TextButton(onClick = onClearResultMessage) {
                     Text("OK")
                 }
             }
@@ -40,18 +78,37 @@ fun SessionEndScreen(
     }
 
     if (showConfirmDialog) {
-        val count = uiState.items.count { it.selectedOutcome != null }
+        val continuingCount = uiState.items.count { it.selectedOutcome == SessionEndOutcome.PROMOTE_CONTINUING }
+        val breakCount = uiState.items.count { it.selectedOutcome == SessionEndOutcome.PROMOTE_WITH_BREAK }
+        val completeCount = uiState.items.count { it.selectedOutcome == SessionEndOutcome.COMPLETE }
+        val skipCount = uiState.items.count { it.selectedOutcome == null }
+        val totalCarryForwardDue = uiState.items
+            .filter { it.selectedOutcome != null }
+            .sumOf { it.dues.totalDue }
         AlertDialog(
             onDismissRequest = { showConfirmDialog = false },
-            title = { Text("Confirm Session End") },
+            title = { Text("Wrap up ${uiState.selectedSchool.name}?") },
             text = {
-                Text("Process $count students in ${uiState.selectedCycle.label}? Unpaid dues will be carried forward automatically.")
+                val warningLine = if (uiState.alreadyEndedCount > 0) {
+                    "\n\nHeads up: ${uiState.alreadyEndedCount} student(s) are already in ${uiState.nextSessionYear}. Double-check so they aren't promoted twice."
+                } else {
+                    ""
+                }
+                Text(
+                    "Here's what will happen for ${uiState.selectedSchool.cycleEnum.label}:\n" +
+                        "• Continuing (12 mos): $continuingCount\n" +
+                        "• Exam break (11 mos): $breakCount\n" +
+                        "• Completing: $completeCount\n" +
+                        "• Skipping for now: $skipCount\n\n" +
+                        "Unpaid dues carried forward: ₹$totalCarryForwardDue\n" +
+                        "Past session records will be saved automatically.$warningLine"
+                )
             },
             confirmButton = {
                 Button(
                     onClick = {
                         showConfirmDialog = false
-                        viewModel.executeSessionEnd()
+                        onExecuteSessionEnd()
                     }
                 ) {
                     Text("Confirm")
@@ -68,7 +125,7 @@ fun SessionEndScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Session End & Promotion") },
+                title = { Text("Session End") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -116,22 +173,73 @@ fun SessionEndScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ExposedDropdownMenuBox(
+                expanded = schoolExpanded,
+                onExpandedChange = { schoolExpanded = !schoolExpanded },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                SessionCycle.entries.forEach { cycle ->
-                    FilterChip(
-                        selected = uiState.selectedCycle == cycle,
-                        onClick = { viewModel.selectCycle(cycle) },
-                        label = { Text(cycle.label) }
+                val selectedCount = uiState.schoolActiveCounts[uiState.selectedSchool.id] ?: 0
+                OutlinedTextField(
+                    value = "${uiState.selectedSchool.name} ($selectedCount active)",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("School (${uiState.selectedSchool.cycleEnum.label})") },
+                    leadingIcon = { Icon(Icons.Default.School, contentDescription = null) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = schoolExpanded) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+                )
+                ExposedDropdownMenu(
+                    expanded = schoolExpanded,
+                    onDismissRequest = { schoolExpanded = false }
+                ) {
+                    val currentMonth = Calendar.getInstance().get(Calendar.MONTH) + 1
+                    uiState.schools.forEach { school ->
+                        val activeCount = uiState.schoolActiveCounts[school.id] ?: 0
+                        val endingTag = if (school.isEndingSoon(currentMonth)) " • Ending soon" else ""
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(school.name)
+                                    Text(
+                                        text = "${school.cycleEnum.label} • $activeCount active$endingTag",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (school.isEndingSoon(currentMonth)) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    )
+                                }
+                            },
+                            onClick = {
+                                onSelectSchool(school)
+                                schoolExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            if (uiState.alreadyEndedCount > 0) {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "${uiState.alreadyEndedCount} student(s) in this school are already in ${uiState.nextSessionYear}. Double-check before running session end again.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(12.dp)
                     )
                 }
             }
 
             OutlinedTextField(
                 value = uiState.nextSessionYear,
-                onValueChange = { viewModel.updateNextSessionYear(it) },
+                onValueChange = onNextSessionYearChange,
                 label = { Text("Next Session Year (for Promoted)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -141,14 +249,14 @@ fun SessionEndScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                OutlinedButton(onClick = { viewModel.setBulkOutcome(SessionEndOutcome.PROMOTE) }) {
-                    Text("Promote All")
+                OutlinedButton(onClick = { onSetBulkOutcome(SessionEndOutcome.PROMOTE_CONTINUING) }) {
+                    Text("All 12m")
                 }
-                OutlinedButton(onClick = { viewModel.setBulkOutcome(SessionEndOutcome.COMPLETE) }) {
-                    Text("Complete All")
+                OutlinedButton(onClick = { onSetBulkOutcome(SessionEndOutcome.PROMOTE_WITH_BREAK) }) {
+                    Text("All 11m")
                 }
-                OutlinedButton(onClick = { viewModel.setBulkOutcome(null) }) {
-                    Text("Skip All")
+                OutlinedButton(onClick = { onSetBulkOutcome(null) }) {
+                    Text("Clear")
                 }
             }
 
@@ -159,7 +267,7 @@ fun SessionEndScreen(
             } else if (uiState.items.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "No active students in ${uiState.selectedCycle.label}",
+                        text = "No active students in ${uiState.selectedSchool.name}",
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
@@ -172,10 +280,10 @@ fun SessionEndScreen(
                         SessionEndStudentCard(
                             item = item,
                             onSelectOutcome = { outcome ->
-                                viewModel.setOutcomeForStudent(item.student.id, outcome)
+                                onSetOutcomeForStudent(item.student.id, outcome)
                             },
                             onNextClassChange = { nextClass ->
-                                viewModel.setNextClassForStudent(item.student.id, nextClass)
+                                onSetNextClassForStudent(item.student.id, nextClass)
                             }
                         )
                     }
@@ -208,7 +316,7 @@ private fun SessionEndStudentCard(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Class ${item.student.studentClass} • ${item.dues.billableMonths}/${BillingUtils.MAX_SESSION_BILLABLE_MONTHS} billable mos",
+                        text = "Class ${item.student.studentClass} • ${item.dues.billableMonths}/${item.maxBillableMonths} billable mos",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -220,11 +328,19 @@ private fun SessionEndStudentCard(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 FilterChip(
-                    selected = item.selectedOutcome == SessionEndOutcome.PROMOTE,
-                    onClick = { onSelectOutcome(SessionEndOutcome.PROMOTE) },
-                    label = { Text("Promote") }
+                    selected = item.selectedOutcome == SessionEndOutcome.PROMOTE_CONTINUING,
+                    onClick = { onSelectOutcome(SessionEndOutcome.PROMOTE_CONTINUING) },
+                    label = { Text("Continuing (12m)") }
+                )
+                FilterChip(
+                    selected = item.selectedOutcome == SessionEndOutcome.PROMOTE_WITH_BREAK,
+                    onClick = { onSelectOutcome(SessionEndOutcome.PROMOTE_WITH_BREAK) },
+                    label = { Text("Exam Break (11m)") }
                 )
                 FilterChip(
                     selected = item.selectedOutcome == SessionEndOutcome.COMPLETE,
@@ -238,7 +354,9 @@ private fun SessionEndStudentCard(
                 )
             }
 
-            if (item.selectedOutcome == SessionEndOutcome.PROMOTE) {
+            if (item.selectedOutcome == SessionEndOutcome.PROMOTE_CONTINUING ||
+                item.selectedOutcome == SessionEndOutcome.PROMOTE_WITH_BREAK
+            ) {
                 OutlinedTextField(
                     value = item.nextClass,
                     onValueChange = onNextClassChange,
@@ -247,6 +365,116 @@ private fun SessionEndStudentCard(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+        }
+    }
+}
+
+private fun sampleSessionEndPreviewState(): SessionEndUiState {
+    val school = DEFAULT_SCHOOLS.first()
+    val students = PreviewData.students.take(4)
+    val items = listOf(
+        SessionEndStudentItem(
+            student = students[0],
+            dues = SessionDuesSummary(
+                billableMonths = 11,
+                expectedSessionFee = 5500L,
+                paidInSession = 4500L,
+                currentSessionDue = 1000L,
+                previousSessionDue = 0L,
+                totalDue = 1000L
+            ),
+            selectedOutcome = SessionEndOutcome.PROMOTE_CONTINUING,
+            nextClass = "X"
+        ),
+        SessionEndStudentItem(
+            student = students[1],
+            dues = SessionDuesSummary(
+                billableMonths = 11,
+                expectedSessionFee = 5500L,
+                paidInSession = 5500L,
+                currentSessionDue = 0L,
+                previousSessionDue = 0L,
+                totalDue = 0L
+            ),
+            selectedOutcome = SessionEndOutcome.COMPLETE,
+            nextClass = students[1].studentClass
+        ),
+        SessionEndStudentItem(
+            student = students[2],
+            dues = SessionDuesSummary(
+                billableMonths = 8,
+                expectedSessionFee = 4000L,
+                paidInSession = 3000L,
+                currentSessionDue = 1000L,
+                previousSessionDue = 500L,
+                totalDue = 1500L
+            ),
+            selectedOutcome = null,
+            nextClass = students[2].studentClass
+        ),
+        SessionEndStudentItem(
+            student = students[3],
+            dues = SessionDuesSummary(
+                billableMonths = 11,
+                expectedSessionFee = 5500L,
+                paidInSession = 5500L,
+                currentSessionDue = 0L,
+                previousSessionDue = 0L,
+                totalDue = 0L
+            ),
+            selectedOutcome = SessionEndOutcome.PROMOTE_WITH_BREAK,
+            nextClass = "VIII"
+        )
+    )
+    return SessionEndUiState(
+        schools = DEFAULT_SCHOOLS,
+        schoolActiveCounts = DEFAULT_SCHOOLS.associate { it.id to if (it.id == school.id) items.size else 2 },
+        selectedSchool = school,
+        nextSessionYear = "2027-28",
+        alreadyEndedCount = 1,
+        items = items,
+        isLoading = false
+    )
+}
+
+@Preview(name = "Light Mode", showBackground = true)
+@TabletAndTvLightPreviews
+@Composable
+fun SessionEndScreenPreviewLight() {
+    TechnoVisionTheme(darkTheme = false) {
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.STUDENTS) {
+            SessionEndContent(
+                uiState = sampleSessionEndPreviewState(),
+                onBack = {},
+                onSelectSchool = {},
+                onNextSessionYearChange = {},
+                onSetBulkOutcome = {},
+                onSetOutcomeForStudent = { _, _ -> },
+                onSetNextClassForStudent = { _, _ -> },
+                onExecuteSessionEnd = {},
+                onClearResultMessage = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@TabletAndTvDarkPreviews
+@Composable
+fun SessionEndScreenPreviewDark() {
+    TechnoVisionTheme(darkTheme = true) {
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.STUDENTS) {
+            SessionEndContent(
+                uiState = sampleSessionEndPreviewState(),
+                onBack = {},
+                onSelectSchool = {},
+                onNextSessionYearChange = {},
+                onSetBulkOutcome = {},
+                onSetOutcomeForStudent = { _, _ -> },
+                onSetNextClassForStudent = { _, _ -> },
+                onExecuteSessionEnd = {},
+                onClearResultMessage = {}
+            )
         }
     }
 }

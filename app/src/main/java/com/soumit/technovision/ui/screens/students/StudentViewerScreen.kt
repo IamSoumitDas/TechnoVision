@@ -27,6 +27,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.firebase.Timestamp
 import com.soumit.technovision.data.model.FeePaymentModel
+import com.soumit.technovision.data.repository.SessionHistoryEntry
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
@@ -710,6 +711,9 @@ fun StudentViewerContent(
                     ) {
                         paymentStatusCard()
                         StudentPaymentHistoryCard(payments = uiState.paymentHistory)
+                        if (uiState.sessionHistory.isNotEmpty()) {
+                            StudentSessionHistoryCard(history = uiState.sessionHistory)
+                        }
                         Spacer(modifier = Modifier.height(72.dp))
                     }
                 }
@@ -725,10 +729,94 @@ fun StudentViewerContent(
                     identityCard()
                     paymentStatusCard()
                     StudentPaymentHistoryCard(payments = uiState.paymentHistory)
+                    if (uiState.sessionHistory.isNotEmpty()) {
+                        StudentSessionHistoryCard(history = uiState.sessionHistory)
+                    }
                     personalFamilyCard()
                     academicDetailsCard()
                     scheduleCard()
                     Spacer(modifier = Modifier.height(72.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudentSessionHistoryCard(
+    history: List<SessionHistoryEntry>,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.History,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Past Sessions",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Text(
+                    text = "${history.size} record${if (history.size == 1) "" else "s"}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+            history.forEachIndexed { index, entry ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                }
+                val outcomeLabel = when (entry.outcome) {
+                    "PROMOTE_CONTINUING" -> "Continuing (12m)"
+                    "PROMOTE_WITH_BREAK" -> "Exam Break (11m)"
+                    "COMPLETE" -> "Completed"
+                    else -> entry.outcome
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${entry.sessionYear.ifBlank { entry.sessionEndDate }} • Class ${entry.studentClass}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = outcomeLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Text(
+                        text = "Paid: ₹${entry.paidInSession} • Carried due: ₹${entry.carryForwardDue}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

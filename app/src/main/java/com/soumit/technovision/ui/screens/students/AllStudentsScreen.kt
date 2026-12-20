@@ -158,9 +158,6 @@ fun AllStudentsContent(
                     }
                 },
                 actions = {
-                    TextButton(onClick = onNavigateToSessionEnd) {
-                        Text("Session End")
-                    }
                     if (uiConfig.isTv) {
                         IconButton(
                             onClick = onRefresh,

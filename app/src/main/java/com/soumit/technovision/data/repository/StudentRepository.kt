@@ -25,7 +25,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 enum class SessionEndOutcome {
-    PROMOTE,
+    PROMOTE_CONTINUING,
+    PROMOTE_WITH_BREAK,
     COMPLETE
 }
 
@@ -34,8 +35,24 @@ data class SessionEndAction(
     val outcome: SessionEndOutcome,
     val nextClass: String = student.studentClass,
     val nextSessionYear: String = "",
+    val sessionStartDate: String = "",
     val sessionEndDate: String = "",
     val carryForwardDue: Long = 0L
+)
+
+data class SessionHistoryEntry(
+    val id: String = "",
+    val sessionYear: String = "",
+    val sessionCycle: String = "",
+    val school: String = "",
+    val studentClass: String = "",
+    val outcome: String = "",
+    val nextClass: String = "",
+    val nextSessionYear: String = "",
+    val carryForwardDue: Long = 0L,
+    val paidInSession: Long = 0L,
+    val sessionEndDate: String = "",
+    val endedAt: Long = 0L
 )
 
 interface StudentRepository {
@@ -49,6 +66,7 @@ interface StudentRepository {
     suspend fun markStudentDroppedOut(studentId: String, dropoutDate: String, reason: String): Result<Unit>
     suspend fun reactivateStudent(studentId: String): Result<Unit>
     suspend fun processSessionEndBatch(actions: List<SessionEndAction>): Result<Int>
+    suspend fun getSessionHistory(studentId: String): Result<List<SessionHistoryEntry>> = Result.success(emptyList())
     suspend fun prewarm(): Result<Unit> = Result.success(Unit)
 }
 
@@ -197,7 +215,9 @@ class FirestoreStudentRepository(
             val data = hashMapOf(
                 "fullName" to student.fullName.trim(),
                 "studentClass" to student.studentClass.trim(),
+                "schoolId" to student.schoolId.trim(),
                 "school" to student.school.trim(),
+                "sessionCycle" to student.sessionCycle,
                 "dob" to student.dob.trim(),
                 "gender" to student.gender.trim(),
                 "admissionDate" to student.admissionDate.trim(),
@@ -233,6 +253,7 @@ class FirestoreStudentRepository(
             val data = hashMapOf(
                 "fullName" to student.fullName.trim(),
                 "studentClass" to student.studentClass.trim(),
+                "schoolId" to student.schoolId.trim(),
                 "school" to student.school.trim(),
                 "dob" to student.dob.trim(),
                 "gender" to student.gender.trim(),
@@ -249,6 +270,7 @@ class FirestoreStudentRepository(
                 "statusUpdatedAt" to student.statusUpdatedAt,
                 "sessionCycle" to student.sessionCycle,
                 "sessionYear" to student.sessionYear.trim(),
+                "sessionStartDate" to student.sessionStartDate.trim(),
                 "dropoutDate" to student.dropoutDate.trim(),
                 "dropoutReason" to student.dropoutReason.trim(),
                 "sessionEndDate" to student.sessionEndDate.trim(),
@@ -302,6 +324,7 @@ class FirestoreStudentRepository(
             id = doc.id,
             fullName = doc.getString("fullName") ?: "",
             studentClass = doc.getString("studentClass") ?: "",
+            schoolId = doc.getString("schoolId") ?: "",
             school = doc.getString("school") ?: "",
             dob = doc.getString("dob") ?: "",
             gender = doc.getString("gender") ?: "",
@@ -319,6 +342,7 @@ class FirestoreStudentRepository(
             statusUpdatedAt = doc.getSafeLong("statusUpdatedAt", 0L),
             sessionCycle = doc.getString("sessionCycle") ?: com.soumit.technovision.data.model.SessionCycle.APR_MAR.name,
             sessionYear = doc.getString("sessionYear") ?: "",
+            sessionStartDate = doc.getString("sessionStartDate") ?: "",
             dropoutDate = doc.getString("dropoutDate") ?: "",
             dropoutReason = doc.getString("dropoutReason") ?: "",
             sessionEndDate = doc.getString("sessionEndDate") ?: "",
@@ -397,12 +421,31 @@ class FirestoreStudentRepository(
             val nowMs = System.currentTimeMillis()
             val updatedMap = mutableMapOf<String, StudentModel>()
 
-            actions.chunked(450).forEach { chunk ->
+            actions.chunked(220).forEach { chunk ->
                 val batch = firestore.batch()
                 chunk.forEach { action ->
                     val ref = firestore.collection("students").document(action.student.id)
+                    val snapshotId = "${action.student.sessionYear.ifBlank { action.sessionEndDate }}_${nowMs}"
+                    val historyRef = ref.collection("sessionHistory").document(snapshotId)
+                    val historyData = mapOf(
+                        "sessionYear" to action.student.sessionYear,
+                        "sessionCycle" to action.student.sessionCycle,
+                        "school" to action.student.school,
+                        "schoolId" to action.student.schoolId,
+                        "studentClass" to action.student.studentClass,
+                        "outcome" to action.outcome.name,
+                        "nextClass" to if (action.outcome != SessionEndOutcome.COMPLETE) action.nextClass.trim() else "",
+                        "nextSessionYear" to if (action.outcome != SessionEndOutcome.COMPLETE) action.nextSessionYear.trim() else "",
+                        "carryForwardDue" to action.carryForwardDue,
+                        "paidInSession" to action.student.currentSessionPaid,
+                        "sessionEndDate" to action.sessionEndDate.trim(),
+                        "endedAt" to nowMs
+                    )
+                    batch.set(historyRef, historyData)
+
                     when (action.outcome) {
-                        SessionEndOutcome.PROMOTE -> {
+                        SessionEndOutcome.PROMOTE_CONTINUING,
+                        SessionEndOutcome.PROMOTE_WITH_BREAK -> {
                             batch.update(
                                 ref,
                                 mapOf(
@@ -410,6 +453,7 @@ class FirestoreStudentRepository(
                                     "statusUpdatedAt" to nowMs,
                                     "studentClass" to action.nextClass.trim(),
                                     "sessionYear" to action.nextSessionYear.trim(),
+                                    "sessionStartDate" to action.sessionStartDate.trim(),
                                     "previousSessionDue" to action.carryForwardDue,
                                     "currentSessionPaid" to 0L,
                                     "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
@@ -420,6 +464,7 @@ class FirestoreStudentRepository(
                                 statusUpdatedAt = nowMs,
                                 studentClass = action.nextClass.trim(),
                                 sessionYear = action.nextSessionYear.trim(),
+                                sessionStartDate = action.sessionStartDate.trim(),
                                 previousSessionDue = action.carryForwardDue,
                                 currentSessionPaid = 0L
                             )
@@ -452,6 +497,37 @@ class FirestoreStudentRepository(
             }
             _studentsFlow.value = _studentsFlow.value.map { updatedMap[it.id] ?: it }
             Result.success(updatedMap.size)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun getSessionHistory(studentId: String): Result<List<SessionHistoryEntry>> {
+        if (studentId.isBlank()) return Result.success(emptyList())
+        return try {
+            val snap = firestore.collection("students")
+                .document(studentId)
+                .collection("sessionHistory")
+                .orderBy("endedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .get()
+                .await()
+            val list = snap.documents.map { doc ->
+                SessionHistoryEntry(
+                    id = doc.id,
+                    sessionYear = doc.getString("sessionYear") ?: "",
+                    sessionCycle = doc.getString("sessionCycle") ?: "",
+                    school = doc.getString("school") ?: "",
+                    studentClass = doc.getString("studentClass") ?: "",
+                    outcome = doc.getString("outcome") ?: "",
+                    nextClass = doc.getString("nextClass") ?: "",
+                    nextSessionYear = doc.getString("nextSessionYear") ?: "",
+                    carryForwardDue = doc.getSafeLong("carryForwardDue", 0L),
+                    paidInSession = doc.getSafeLong("paidInSession", 0L),
+                    sessionEndDate = doc.getString("sessionEndDate") ?: "",
+                    endedAt = doc.getSafeLong("endedAt", 0L)
+                )
+            }
+            Result.success(list)
         } catch (e: Exception) {
             Result.failure(e)
         }

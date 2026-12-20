@@ -68,6 +68,7 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
             id = entity.id,
             fullName = entity.fullName,
             studentClass = entity.studentClass,
+            schoolId = entity.schoolId,
             school = entity.school,
             dob = entity.dob,
             gender = entity.gender,
@@ -80,7 +81,17 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
             batchTimeSlot = entity.batchTimeSlot,
             weeklySchedule = schedule,
             admissionDate = entity.admissionDate,
-            totalPaid = entity.totalPaid
+            totalPaid = entity.totalPaid,
+            status = entity.status,
+            statusUpdatedAt = entity.statusUpdatedAt,
+            sessionCycle = entity.sessionCycle,
+            sessionYear = entity.sessionYear,
+            sessionStartDate = entity.sessionStartDate,
+            dropoutDate = entity.dropoutDate,
+            dropoutReason = entity.dropoutReason,
+            sessionEndDate = entity.sessionEndDate,
+            previousSessionDue = entity.previousSessionDue,
+            currentSessionPaid = entity.currentSessionPaid
         )
         studentCache[entity.id] = Pair(entity.updatedAt, student)
         return student
@@ -405,6 +416,7 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
             id = student.id,
             fullName = student.fullName,
             studentClass = student.studentClass,
+            schoolId = student.schoolId,
             school = student.school,
             dob = student.dob,
             gender = student.gender,
@@ -422,6 +434,7 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
             statusUpdatedAt = student.statusUpdatedAt,
             sessionCycle = student.sessionCycle,
             sessionYear = student.sessionYear,
+            sessionStartDate = student.sessionStartDate,
             dropoutDate = student.dropoutDate,
             dropoutReason = student.dropoutReason,
             sessionEndDate = student.sessionEndDate,

@@ -141,7 +141,8 @@ object BillingUtils {
     fun calculateSessionDues(
         student: StudentModel,
         currentYear: Int = -1,
-        currentMonth: Int = -1
+        currentMonth: Int = -1,
+        maxBillableMonths: Int = 12
     ): SessionDuesSummary {
         val endDateOverride = when (student.status) {
             StudentStatus.DROPPED_OUT.name -> parseYearMonth(student.dropoutDate)
@@ -152,12 +153,12 @@ object BillingUtils {
         val effectiveMonth = endDateOverride?.second ?: currentMonth
 
         val (rawMonths, _) = calculateBillingMonths(
-            admissionDateStr = student.admissionDate,
+            admissionDateStr = student.sessionStartDate.ifBlank { student.admissionDate },
             installment = student.monthlyInstallment,
             currentYear = effectiveYear,
             currentMonth = effectiveMonth
         )
-        val billableMonths = min(rawMonths, MAX_SESSION_BILLABLE_MONTHS)
+        val billableMonths = min(rawMonths, maxBillableMonths)
         val expectedSessionFee = billableMonths * student.monthlyInstallment
         val paidInSession = if (student.currentSessionPaid > 0L || student.sessionYear.isNotBlank()) {
             student.currentSessionPaid

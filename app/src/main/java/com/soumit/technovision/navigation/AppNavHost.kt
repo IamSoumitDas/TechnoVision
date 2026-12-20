@@ -297,7 +297,8 @@ fun AppNavHost(
                             PortalAction("Class Timings", "Timings and day assignments", Icons.Default.School) { navController.navigate(Screen.ClassTimings) },
                             PortalAction("Payments", "Record payments & dues", Icons.Default.Payment) { navController.navigate(Screen.Payments) },
                             PortalAction("Payment History", "View payment receipts", Icons.Default.History) { navController.navigate(Screen.PaymentHistory) },
-                            PortalAction("Birthday Calendar", "Upcoming student birthdays", Icons.Default.Cake) { navController.navigate(Screen.BirthdayCalendar) }
+                            PortalAction("Birthday Calendar", "Upcoming student birthdays", Icons.Default.Cake) { navController.navigate(Screen.BirthdayCalendar) },
+                            PortalAction("Session End", "Wrap up school sessions & promote", Icons.Default.School) { navController.navigate(Screen.SessionEnd) }
                         )
                     ),
                     PortalSectionModel(
@@ -376,7 +377,8 @@ fun AppNavHost(
                             PortalAction("Class Timings", "Timings and day assignments", Icons.Default.School) { navController.navigate(Screen.ClassTimings) },
                             PortalAction("Payments", "Record payments & dues", Icons.Default.Payment) { navController.navigate(Screen.Payments) },
                             PortalAction("Payment History", "View payment receipts", Icons.Default.History) { navController.navigate(Screen.PaymentHistory) },
-                            PortalAction("Birthday Calendar", "Upcoming student birthdays", Icons.Default.Cake) { navController.navigate(Screen.BirthdayCalendar) }
+                            PortalAction("Birthday Calendar", "Upcoming student birthdays", Icons.Default.Cake) { navController.navigate(Screen.BirthdayCalendar) },
+                            PortalAction("Session End", "Wrap up school sessions & promote", Icons.Default.School) { navController.navigate(Screen.SessionEnd) }
                         )
                     ),
                     PortalSectionModel(

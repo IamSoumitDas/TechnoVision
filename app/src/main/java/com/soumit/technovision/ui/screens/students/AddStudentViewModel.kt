@@ -2,7 +2,9 @@ package com.soumit.technovision.ui.screens.students
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.soumit.technovision.data.model.SessionCycle
 import com.soumit.technovision.data.model.StudentModel
+import com.soumit.technovision.data.model.resolveSchoolByName
 import com.soumit.technovision.data.repository.AuditLogRepository
 import com.soumit.technovision.data.repository.StudentRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -131,10 +133,13 @@ class AddStudentViewModel @Inject constructor(
         }
 
         val cleanPhone = s.phone.replace(Regex("\\s+"), "")
+        val resolvedSchool = resolveSchoolByName(s.selectedSchool)
         val studentModel = StudentModel(
             fullName = s.fullName.trim(),
             studentClass = s.selectedClass.trim(),
+            schoolId = resolvedSchool?.id ?: "",
             school = s.selectedSchool.trim(),
+            sessionCycle = resolvedSchool?.sessionCycle ?: SessionCycle.APR_MAR.name,
             dob = s.dob.trim(),
             gender = s.selectedGender.trim(),
             admissionDate = s.admissionDate.trim(),

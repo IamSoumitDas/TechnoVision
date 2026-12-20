@@ -8,6 +8,7 @@ import com.soumit.technovision.data.model.FeePaymentModel
 import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.data.repository.AuthRepository
 import com.soumit.technovision.data.repository.FeeRepository
+import com.soumit.technovision.data.repository.SessionHistoryEntry
 import com.soumit.technovision.data.repository.StudentRepository
 import com.soumit.technovision.navigation.Screen
 import com.soumit.technovision.util.BillingUtils
@@ -27,6 +28,7 @@ data class StudentViewerUiState(
     val student: StudentModel? = null,
     val weeklySchedule: Map<String, String> = emptyMap(),
     val paymentHistory: List<FeePaymentModel> = emptyList(),
+    val sessionHistory: List<SessionHistoryEntry> = emptyList(),
     val totalPaid: Long = 0L,
     val calculatedMonthsDue: Int = 0,
     val expectedTotalFees: Long = 0L,
@@ -63,6 +65,16 @@ class StudentViewerViewModel @Inject constructor(
     init {
         loadUserRole()
         loadStudentData()
+        loadSessionHistory()
+    }
+
+    private fun loadSessionHistory() {
+        if (studentId.isBlank()) return
+        viewModelScope.launch {
+            studentRepository.getSessionHistory(studentId).onSuccess { history ->
+                _uiState.update { it.copy(sessionHistory = history) }
+            }
+        }
     }
 
     private fun loadUserRole() {
@@ -113,6 +125,7 @@ class StudentViewerViewModel @Inject constructor(
             }.collect { newState ->
                 _uiState.update { current ->
                     newState.copy(
+                        sessionHistory = current.sessionHistory,
                         userRole = current.userRole,
                         isUpdatingStatus = current.isUpdatingStatus,
                         statusMessage = current.statusMessage

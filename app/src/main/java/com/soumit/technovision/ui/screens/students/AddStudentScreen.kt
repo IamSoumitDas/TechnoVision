@@ -21,6 +21,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.soumit.technovision.data.model.DEFAULT_SCHOOLS
 import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
@@ -73,7 +74,7 @@ fun AddStudentScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AddStudentContent(
     uiState: AddStudentUiState,
@@ -98,20 +99,7 @@ fun AddStudentContent(
     val classOptions = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
 
     var schoolExpanded by rememberSaveable { mutableStateOf(false) }
-    val schoolOptions = listOf(
-        "Mc William High School (HS)",
-        "Balika Siksha Mandir (HS)",
-        "Alipurduar Girls High School",
-        "Gobinda High School (HS)",
-        "Newtown Girls High School",
-        "Railway Higher Secondary School",
-        "Kendriya Vidyalaya",
-        "St. Xavier's School",
-        "Stepping Stone Model School",
-        "Little Flowers English School",
-        "Techno India Group Public School",
-        "Sukanta High School"
-    )
+    val schoolOptions = remember { DEFAULT_SCHOOLS.map { it.name } }
 
     var genderExpanded by rememberSaveable { mutableStateOf(false) }
     val genderOptions = listOf("Male", "Female", "Other")
