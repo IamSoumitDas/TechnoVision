@@ -60,6 +60,9 @@ class ComprehensiveStressAndFuzzingTest {
             students.removeAll { it.id == studentId }
             return Result.success(Unit)
         }
+        override suspend fun markStudentDroppedOut(studentId: String, dropoutDate: String, reason: String): Result<Unit> = Result.success(Unit)
+        override suspend fun reactivateStudent(studentId: String): Result<Unit> = Result.success(Unit)
+        override suspend fun processSessionEndBatch(actions: List<com.soumit.technovision.data.repository.SessionEndAction>): Result<Int> = Result.success(actions.size)
     }
 
     private class FakeStaffRepo(

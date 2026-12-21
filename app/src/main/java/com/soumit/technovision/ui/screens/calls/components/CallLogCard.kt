@@ -17,7 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.content.res.Configuration
+import androidx.compose.ui.tooling.preview.Preview
 import com.soumit.technovision.data.model.CallLogModel
+import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -121,6 +124,50 @@ fun CallLogCard(
                     )
                 }
             }
+        }
+    }
+}
+
+// -------------------------------------------------------------
+// Previews
+// -------------------------------------------------------------
+
+@Preview(name = "Call Log Card - Light", showBackground = true)
+@Composable
+fun CallLogCardPreviewLight() {
+    TechnoVisionTheme(darkTheme = false) {
+        Box(modifier = Modifier.padding(16.dp)) {
+            CallLogCard(
+                call = CallLogModel(
+                    id = "1",
+                    enquiryName = "Rahul Sharma",
+                    phone = "9876543210",
+                    callType = "Outgoing",
+                    outcome = "Answered",
+                    callerStaffName = "Soumit",
+                    notes = "Asked about Class 9 ICSE batch timings and fee structure."
+                )
+            )
+        }
+    }
+}
+
+@Preview(name = "Call Log Card - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun CallLogCardPreviewDark() {
+    TechnoVisionTheme(darkTheme = true) {
+        Box(modifier = Modifier.padding(16.dp)) {
+            CallLogCard(
+                call = CallLogModel(
+                    id = "2",
+                    enquiryName = "",
+                    phone = "9830012345",
+                    callType = "Missed",
+                    outcome = "No Answer",
+                    callerStaffName = "Priya",
+                    notes = ""
+                )
+            )
         }
     }
 }

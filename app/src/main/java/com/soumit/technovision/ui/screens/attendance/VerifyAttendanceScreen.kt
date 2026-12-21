@@ -35,7 +35,6 @@ import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.AttendanceUtils
 import java.text.SimpleDateFormat
@@ -130,7 +129,7 @@ fun VerifyAttendanceContent(
     }
 
     val pendingCount = uiState.pendingRequests.size
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -221,7 +220,7 @@ fun VerifyAttendanceContent(
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
                         },
-                        modifier = Modifier.tvFocusHighlight(),
+                        modifier = Modifier,
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = if (isStatusChip) chipColor.copy(alpha = 0.06f) else Color.Transparent,
                             labelColor = if (isStatusChip) chipColor else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -278,7 +277,6 @@ fun VerifyAttendanceContent(
                             onReject = onReject,
                             modifier = Modifier
                                 .animateItem()
-                                .tvFocusHighlight()
                         )
                     }
                 }
@@ -426,8 +424,7 @@ fun AdminVerifyRequestCard(
                             onClick = { showRejectDialog = true },
                             enabled = isOnline,
                             modifier = Modifier
-                                .weight(1f)
-                                .tvFocusHighlight(),
+                                .weight(1f),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             ),
@@ -442,7 +439,6 @@ fun AdminVerifyRequestCard(
                             enabled = isOnline,
                             modifier = Modifier
                                 .weight(1.5f)
-                                .tvFocusHighlight()
                         ) {
                             if (!isOnline) {
                                 Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.size(16.dp).padding(end = 4.dp))
@@ -751,8 +747,7 @@ private fun VerifySessionInlineRow(
                     enabled = isOnline,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     modifier = Modifier
-                        .height(32.dp)
-                        .tvFocusHighlight(),
+                        .height(32.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
                 ) {
@@ -763,8 +758,7 @@ private fun VerifySessionInlineRow(
                     enabled = isOnline,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     modifier = Modifier
-                        .height(32.dp)
-                        .tvFocusHighlight(),
+                        .height(32.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
                     Text("Verify", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)

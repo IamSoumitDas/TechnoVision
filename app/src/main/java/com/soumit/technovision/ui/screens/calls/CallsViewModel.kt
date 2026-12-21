@@ -17,6 +17,21 @@ import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 
+enum class CallStateFilter(val label: String) {
+    ALL("All"),
+    NOT_CALLED("Not Called"),
+    CALLED("Called"),
+    ANSWERED("Answered"),
+    NOT_ANSWERED("Not Answered"),
+    DO_NOT_CALL("Don't Call")
+}
+
+data class FolderSummary(
+    val name: String,
+    val totalCount: Int,
+    val calledCount: Int
+)
+
 data class CallsUiState(
     val selectedTab: Int = 0, // 0: Enquiries, 1: Follow-ups Due, 2: Call Log
     val searchQuery: String = "",
@@ -41,6 +56,10 @@ data class CallsUiState(
     // Selection mode state
     val isSelectionMode: Boolean = false,
     val selectedIds: Set<String> = emptySet(),
+    // Folder filter state ("All" or a custom folder/school name, with blank defaulting to "General")
+    val selectedFolderFilter: String = "All",
+    // Predefined call-state chip filter inside a folder
+    val selectedCallStateFilter: CallStateFilter = CallStateFilter.ALL,
     // Calling queue mode
     val isQueueMode: Boolean = false,
     // Current user context
@@ -48,9 +67,95 @@ data class CallsUiState(
 ) {
     val todayDateString: String = LocalDate.now().toString()
 
+    private val latestCallByEnquiryId: Map<String, CallLogModel>
+        get() = callLogs
+            .filter { !it.isDeleted && it.enquiryId.isNotBlank() }
+            .groupBy { it.enquiryId }
+            .mapValues { (_, logs) -> logs.maxBy { it.timestamp } }
+
+    private fun matchesCallState(enquiry: EnquiryModel, filter: CallStateFilter, latestMap: Map<String, CallLogModel>): Boolean {
+        val latest = latestMap[enquiry.id]
+        return when (filter) {
+            CallStateFilter.ALL -> true
+            CallStateFilter.NOT_CALLED -> latest == null
+            CallStateFilter.CALLED -> latest != null
+            CallStateFilter.ANSWERED -> latest?.outcome in listOf(
+                "Answered", "Callback Requested", "Admission Query", "Visiting Center"
+            )
+            CallStateFilter.NOT_ANSWERED -> latest?.outcome == "No Answer"
+            CallStateFilter.DO_NOT_CALL ->
+                enquiry.status.equals("Do Not Call", ignoreCase = true) ||
+                latest?.outcome.equals("Not Interested", ignoreCase = true)
+        }
+    }
+
+    val folderSummaries: List<FolderSummary>
+        get() {
+            val active = enquiries.filter { !it.isDeleted }
+            val latestMap = latestCallByEnquiryId
+            val grouped = active.groupBy { it.resolvedFolderName }
+            return grouped.entries
+                .sortedWith(
+                    compareBy<Map.Entry<String, List<EnquiryModel>>> {
+                        it.key.equals(EnquiryModel.DEFAULT_FOLDER_NAME, ignoreCase = true)
+                    }.thenBy { it.key.lowercase() }
+                )
+                .map { (name, items) ->
+                    FolderSummary(
+                        name = name,
+                        totalCount = items.size,
+                        calledCount = items.count { latestMap.containsKey(it.id) }
+                    )
+                }
+        }
+
+    val callStateCounts: Map<CallStateFilter, Int>
+        get() {
+            val latestMap = latestCallByEnquiryId
+            val scoped = enquiries.filter { !it.isDeleted }.filter {
+                if (selectedFolderFilter == "All") {
+                    true
+                } else {
+                    it.resolvedFolderName.equals(selectedFolderFilter, ignoreCase = true)
+                }
+            }
+            return CallStateFilter.entries.associateWith { filter ->
+                scoped.count { matchesCallState(it, filter, latestMap) }
+            }
+        }
+
+    val folderNames: List<String>
+        get() = enquiries
+            .filter { !it.isDeleted }
+            .map { it.resolvedFolderName }
+            .distinct()
+            .sortedWith(
+                compareBy<String> {
+                    it.equals(EnquiryModel.DEFAULT_FOLDER_NAME, ignoreCase = true)
+                }.thenBy { it.lowercase() }
+            )
+
+    val folderCounts: Map<String, Int>
+        get() {
+            val active = enquiries.filter { !it.isDeleted }
+            val counts = mutableMapOf("All" to active.size)
+            active.forEach { e ->
+                val f = e.resolvedFolderName
+                counts[f] = (counts[f] ?: 0) + 1
+            }
+            return counts
+        }
+
     val filteredEnquiries: List<EnquiryModel>
         get() {
+            val latestMap = latestCallByEnquiryId
             var list = enquiries.filter { !it.isDeleted }
+            if (selectedFolderFilter != "All") {
+                list = list.filter { it.resolvedFolderName.equals(selectedFolderFilter, ignoreCase = true) }
+            }
+            if (selectedCallStateFilter != CallStateFilter.ALL) {
+                list = list.filter { matchesCallState(it, selectedCallStateFilter, latestMap) }
+            }
             if (selectedStatusFilter != "All") {
                 list = list.filter { it.status.equals(selectedStatusFilter, ignoreCase = true) }
             }
@@ -60,7 +165,8 @@ data class CallsUiState(
                     it.name.lowercase().contains(q) ||
                     it.phone.contains(q) ||
                     it.courseOrClass.lowercase().contains(q) ||
-                    it.notes.lowercase().contains(q)
+                    it.notes.lowercase().contains(q) ||
+                    it.folderName.lowercase().contains(q)
                 }
             }
             return list
@@ -132,7 +238,8 @@ data class CallsUiState(
 data class BulkImportPreview(
     val validCount: Int,
     val duplicateCount: Int,
-    val invalidCount: Int
+    val invalidCount: Int,
+    val duplicateFolders: Map<String, Int> = emptyMap()
 )
 
 @HiltViewModel
@@ -253,6 +360,50 @@ class CallsViewModel @Inject constructor(
         }
     }
 
+    fun selectFolderFilter(folder: String) {
+        _uiState.update {
+            it.copy(
+                selectedFolderFilter = folder,
+                selectedCallStateFilter = CallStateFilter.ALL
+            )
+        }
+    }
+
+    fun selectCallStateFilter(filter: CallStateFilter) {
+        _uiState.update { it.copy(selectedCallStateFilter = filter) }
+    }
+
+    fun moveSelectedToFolder(folderName: String) {
+        val state = _uiState.value
+        val ids = state.selectedIds
+        if (ids.isEmpty() || state.selectedTab == 2) return
+        val cleanFolder = folderName.trim()
+        if (cleanFolder.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Please enter a folder / school name") }
+            return
+        }
+
+        val targets = state.enquiries.filter { it.id in ids && !it.isDeleted }
+        if (targets.isEmpty()) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            var movedCount = 0
+            targets.forEach { enquiry ->
+                val result = enquiryRepository.saveEnquiry(enquiry.copy(folderName = cleanFolder))
+                if (result.isSuccess) movedCount++
+            }
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    isSelectionMode = false,
+                    selectedIds = emptySet(),
+                    successMessage = "Moved $movedCount contact(s) to \"$cleanFolder\""
+                )
+            }
+        }
+    }
+
     fun startCallingQueue(): EnquiryModel? {
         val next = getNextQueueLead(excludeId = null)
         if (next != null) {
@@ -275,32 +426,46 @@ class CallsViewModel @Inject constructor(
     }
 
     fun previewBulkNumbers(rawText: String): BulkImportPreview {
-        val lines = rawText.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        if (lines.isEmpty()) return BulkImportPreview(0, 0, 0)
-        val existingPhones = _uiState.value.enquiries
+        val tokens = rawText
+            .split("\n", ",", ";", "\t", " ", "|")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (tokens.isEmpty()) return BulkImportPreview(0, 0, 0)
+
+        val existingPhoneToFolder = _uiState.value.enquiries
             .filter { !it.isDeleted }
-            .map { it.phone.filter { ch -> ch.isDigit() }.takeLast(10) }
-            .toSet()
+            .associate {
+                it.phone.filter { ch -> ch.isDigit() }.takeLast(10) to it.resolvedFolderName
+            }
 
         var valid = 0
         var duplicate = 0
         var invalid = 0
         val seenInBatch = mutableSetOf<String>()
+        val duplicateFolders = mutableMapOf<String, Int>()
 
-        for (line in lines) {
-            val digits = line.filter { it.isDigit() }
+        for (token in tokens) {
+            val digits = token.filter { it.isDigit() }
             if (digits.length < 10) {
                 invalid++
             } else {
                 val normalized = digits.takeLast(10)
-                if (normalized in existingPhones || !seenInBatch.add(normalized)) {
-                    duplicate++
+                if (normalized.first() !in '6'..'9') {
+                    invalid++
                 } else {
-                    valid++
+                    val existingFolder = existingPhoneToFolder[normalized]
+                    if (existingFolder != null) {
+                        duplicate++
+                        duplicateFolders[existingFolder] = (duplicateFolders[existingFolder] ?: 0) + 1
+                    } else if (!seenInBatch.add(normalized)) {
+                        duplicate++
+                    } else {
+                        valid++
+                    }
                 }
             }
         }
-        return BulkImportPreview(valid, duplicate, invalid)
+        return BulkImportPreview(valid, duplicate, invalid, duplicateFolders)
     }
 
     fun setSearchQuery(query: String) {
@@ -349,7 +514,9 @@ class CallsViewModel @Inject constructor(
                 val match = enquiryRepository.findEnquiryByPhone(phone, excludeId = currentEditingId)
                 if (match != null) {
                     _uiState.update {
-                        it.copy(duplicatePhoneWarning = "Number already saved for ${match.name}")
+                        it.copy(
+                            duplicatePhoneWarning = "Number already saved for ${match.name} in \"${match.resolvedFolderName}\""
+                        )
                     }
                 } else {
                     _uiState.update { it.copy(duplicatePhoneWarning = null) }
@@ -367,7 +534,8 @@ class CallsViewModel @Inject constructor(
         status: String,
         leadSource: String,
         nextFollowUpDate: String,
-        notes: String
+        notes: String,
+        folderName: String = EnquiryModel.DEFAULT_FOLDER_NAME
     ) {
         if (_uiState.value.isLoading) return
         val digits = phone.filter { it.isDigit() }
@@ -376,8 +544,8 @@ class CallsViewModel @Inject constructor(
             return
         }
         val cleanPhone = digits.takeLast(10)
-
         val effectiveName = name.trim().ifBlank { "New Enquiry" }
+        val effectiveFolder = folderName.trim().ifBlank { EnquiryModel.DEFAULT_FOLDER_NAME }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
@@ -389,7 +557,8 @@ class CallsViewModel @Inject constructor(
                 status = status,
                 leadSource = leadSource,
                 nextFollowUpDate = nextFollowUpDate.trim(),
-                notes = notes.trim()
+                notes = notes.trim(),
+                folderName = effectiveFolder
             ) ?: EnquiryModel(
                 name = effectiveName,
                 phone = cleanPhone,
@@ -397,7 +566,8 @@ class CallsViewModel @Inject constructor(
                 status = status,
                 leadSource = leadSource,
                 nextFollowUpDate = nextFollowUpDate.trim(),
-                notes = notes.trim()
+                notes = notes.trim(),
+                folderName = effectiveFolder
             )
 
             val result = enquiryRepository.saveEnquiry(model)
@@ -516,8 +686,17 @@ class CallsViewModel @Inject constructor(
     fun importBulkPhoneNumbers(
         rawText: String,
         leadSource: String,
-        defaultFollowUpDate: String = ""
+        defaultFollowUpDate: String = "",
+        folderName: String = ""
     ) {
+        val cleanFolder = folderName.trim()
+        if (cleanFolder.isBlank()) {
+            _uiState.update {
+                it.copy(errorMessage = "Please enter a folder / school name before importing")
+            }
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
@@ -545,21 +724,39 @@ class CallsViewModel @Inject constructor(
                 return@launch
             }
 
-            // Check existing numbers
-            val currentPhones = _uiState.value.enquiries
+            // Check existing numbers across all folders
+            val existingPhoneToFolder = _uiState.value.enquiries
                 .filter { !it.isDeleted }
-                .map { it.phone.filter { ch -> ch.isDigit() }.takeLast(10) }
-                .toSet()
+                .associate {
+                    it.phone.filter { ch -> ch.isDigit() }.takeLast(10) to it.resolvedFolderName
+                }
 
-            val newNumbers = candidateNumbers.filter { it !in currentPhones }
-            val duplicateCount = candidateNumbers.size - newNumbers.size
+            val newNumbers = mutableListOf<String>()
+            val duplicateByFolder = mutableMapOf<String, Int>()
+            for (phone in candidateNumbers) {
+                val existingFolder = existingPhoneToFolder[phone]
+                if (existingFolder != null) {
+                    duplicateByFolder[existingFolder] = (duplicateByFolder[existingFolder] ?: 0) + 1
+                } else {
+                    newNumbers.add(phone)
+                }
+            }
+            val duplicateCount = duplicateByFolder.values.sum()
+            val duplicateSummary = duplicateByFolder.entries
+                .sortedByDescending { it.value }
+                .joinToString(", ") { "${it.key}: ${it.value}" }
 
             if (newNumbers.isEmpty()) {
+                val msg = if (duplicateSummary.isNotBlank()) {
+                    "All numbers already exist ($duplicateSummary)"
+                } else {
+                    "All numbers are already saved in enquiries"
+                }
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isBulkImportOpen = false,
-                        errorMessage = "All numbers are already saved in enquiries"
+                        errorMessage = msg
                     )
                 }
                 return@launch
@@ -573,7 +770,8 @@ class CallsViewModel @Inject constructor(
                     status = "New",
                     leadSource = leadSource.ifBlank { "Management" },
                     nextFollowUpDate = defaultFollowUpDate,
-                    notes = "Imported from phone list"
+                    notes = "Imported from phone list",
+                    folderName = cleanFolder
                 )
             }
 
@@ -581,9 +779,9 @@ class CallsViewModel @Inject constructor(
             if (result.isSuccess) {
                 val addedCount = result.getOrNull() ?: newEnquiries.size
                 val msg = if (duplicateCount > 0) {
-                    "$addedCount numbers imported ($duplicateCount existing skipped)"
+                    "$addedCount imported to \"$cleanFolder\" ($duplicateCount skipped — already in $duplicateSummary)"
                 } else {
-                    "$addedCount numbers imported"
+                    "$addedCount numbers imported to \"$cleanFolder\""
                 }
                 _uiState.update {
                     it.copy(

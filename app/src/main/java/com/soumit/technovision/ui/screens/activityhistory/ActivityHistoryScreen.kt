@@ -27,7 +27,6 @@ import com.soumit.technovision.data.model.LogModel
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.text.SimpleDateFormat
 import java.util.*
@@ -183,7 +182,7 @@ fun ActivityHistoryContent(
         }
     }
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -224,7 +223,7 @@ fun ActivityHistoryContent(
                         onShowAllHistoryChanged(false)
                         onCustomDateSelected(null)
                     },
-                    modifier = Modifier.tvFocusHighlight(),
+                    modifier = Modifier,
                     label = { Text("Today ($todayLogsCount)") },
                     leadingIcon = {
                         Icon(
@@ -241,7 +240,7 @@ fun ActivityHistoryContent(
                         onShowAllHistoryChanged(true)
                         onCustomDateSelected(null)
                     },
-                    modifier = Modifier.tvFocusHighlight(),
+                    modifier = Modifier,
                     label = { Text("All History") },
                     leadingIcon = {
                         Icon(
@@ -256,7 +255,7 @@ fun ActivityHistoryContent(
                     InputChip(
                         selected = true,
                         onClick = { showDatePicker = true },
-                        modifier = Modifier.tvFocusHighlight(),
+                        modifier = Modifier,
                         label = { Text(uiState.selectedCustomDate) },
                         leadingIcon = {
                             Icon(
@@ -282,7 +281,7 @@ fun ActivityHistoryContent(
                     OutlinedButton(
                         onClick = { showDatePicker = true },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.tvFocusHighlight()
+                        modifier = Modifier
                     ) {
                         Icon(
                             Icons.Default.DateRange,
@@ -313,7 +312,7 @@ fun ActivityHistoryContent(
                             selected = uiState.selectedTimeSlot == slot,
                             onClick = { onTimeSlotSelected(slot) },
                             label = { Text(slot, style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.tvFocusHighlight()
+                            modifier = Modifier
                         )
                     }
                 }
@@ -330,7 +329,7 @@ fun ActivityHistoryContent(
                         selected = uiState.selectedCategory == category,
                         onClick = { onCategorySelected(category) },
                         label = { Text(category) },
-                        modifier = Modifier.tvFocusHighlight()
+                        modifier = Modifier
                     )
                 }
             }
@@ -486,7 +485,6 @@ fun ActivityHistoryContent(
                                     userMap = uiState.userMap,
                                     modifier = Modifier
                                         .animateItem()
-                                        .tvFocusHighlight()
                                 )
                             }
                         }
@@ -497,7 +495,6 @@ fun ActivityHistoryContent(
                                 userMap = uiState.userMap,
                                 modifier = Modifier
                                     .animateItem()
-                                    .tvFocusHighlight()
                             )
                         }
 
@@ -507,8 +504,7 @@ fun ActivityHistoryContent(
                                     onClick = { onShowAllHistoryChanged(true) },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 8.dp)
-                                        .tvFocusHighlight(),
+                                        .padding(vertical = 8.dp),
                                     colors = CardDefaults.outlinedCardColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                                     )

@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,8 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.soumit.technovision.data.model.EnquiryModel
-import com.soumit.technovision.ui.common.tvFocusHighlight
-import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -24,6 +23,8 @@ import java.time.ZoneId
 fun AddEditEnquiryBottomSheet(
     editingEnquiry: EnquiryModel?,
     duplicateWarning: String?,
+    existingFolders: List<String> = emptyList(),
+    defaultFolder: String = EnquiryModel.DEFAULT_FOLDER_NAME,
     onPhoneChange: (String) -> Unit,
     onDismiss: () -> Unit,
     onSave: (
@@ -33,7 +34,8 @@ fun AddEditEnquiryBottomSheet(
         status: String,
         source: String,
         date: String,
-        notes: String
+        notes: String,
+        folderName: String
     ) -> Unit
 ) {
     var name by rememberSaveable(editingEnquiry?.id) { mutableStateOf(editingEnquiry?.name ?: "") }
@@ -43,6 +45,12 @@ fun AddEditEnquiryBottomSheet(
     var source by rememberSaveable(editingEnquiry?.id) { mutableStateOf(editingEnquiry?.leadSource ?: "Walk-in") }
     var followUpDate by rememberSaveable(editingEnquiry?.id) { mutableStateOf(editingEnquiry?.nextFollowUpDate ?: "") }
     var notes by rememberSaveable(editingEnquiry?.id) { mutableStateOf(editingEnquiry?.notes ?: "") }
+    var folderName by rememberSaveable(editingEnquiry?.id, defaultFolder) {
+        mutableStateOf(
+            editingEnquiry?.resolvedFolderName
+                ?: defaultFolder.trim().ifBlank { EnquiryModel.DEFAULT_FOLDER_NAME }
+        )
+    }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
 
     val datePickerState = rememberDatePickerState(
@@ -76,7 +84,6 @@ fun AddEditEnquiryBottomSheet(
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .tvTextFieldKeyHandling()
             )
 
             // Phone
@@ -93,7 +100,6 @@ fun AddEditEnquiryBottomSheet(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .tvTextFieldKeyHandling()
                 )
                 if (duplicateWarning != null) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -115,7 +121,6 @@ fun AddEditEnquiryBottomSheet(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .tvTextFieldKeyHandling()
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
@@ -231,8 +236,40 @@ fun AddEditEnquiryBottomSheet(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .tvTextFieldKeyHandling()
                 )
+            }
+
+            // Folder / School Name (Required)
+            Column {
+                OutlinedTextField(
+                    value = folderName,
+                    onValueChange = { folderName = it },
+                    label = { Text("Folder / School Name *") },
+                    placeholder = { Text("e.g. St. Xavier's High School") },
+                    leadingIcon = {
+                        Icon(Icons.Default.Folder, contentDescription = null)
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                )
+                if (existingFolders.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        existingFolders.forEach { existing ->
+                            FilterChip(
+                                selected = folderName.trim().equals(existing, ignoreCase = true),
+                                onClick = { folderName = existing },
+                                label = { Text(existing) }
+                            )
+                        }
+                    }
+                }
             }
 
             // Notes
@@ -244,19 +281,26 @@ fun AddEditEnquiryBottomSheet(
                 minLines = 3,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
             )
 
             // Save Button
             Button(
                 onClick = {
-                    onSave(name, phone, course, status, source, followUpDate, notes)
+                    onSave(
+                        name,
+                        phone,
+                        course,
+                        status,
+                        source,
+                        followUpDate,
+                        notes,
+                        folderName.trim().ifBlank { EnquiryModel.DEFAULT_FOLDER_NAME }
+                    )
                 },
-                enabled = phone.filter { it.isDigit() }.length >= 10,
+                enabled = phone.filter { it.isDigit() }.length >= 10 && folderName.isNotBlank(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
-                    .tvFocusHighlight()
             ) {
                 Text(if (editingEnquiry == null) "Save Enquiry" else "Update Enquiry")
             }

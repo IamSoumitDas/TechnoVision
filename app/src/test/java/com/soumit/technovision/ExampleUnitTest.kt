@@ -329,6 +329,9 @@ class ExampleUnitTest {
             override suspend fun enrollStudent(student: com.soumit.technovision.data.model.StudentModel) = Result.success("id")
             override suspend fun updateStudent(student: com.soumit.technovision.data.model.StudentModel) = Result.success(Unit)
             override suspend fun deleteStudent(studentId: String, fullName: String) = Result.success(Unit)
+            override suspend fun markStudentDroppedOut(studentId: String, dropoutDate: String, reason: String) = Result.success(Unit)
+            override suspend fun reactivateStudent(studentId: String) = Result.success(Unit)
+            override suspend fun processSessionEndBatch(actions: List<com.soumit.technovision.data.repository.SessionEndAction>) = Result.success(actions.size)
         }
         val fakeAttRepo = object : com.soumit.technovision.data.repository.AttendanceRepository {
             override fun getAttendanceRecordsStream() = kotlinx.coroutines.flow.flowOf(emptyList<com.soumit.technovision.data.model.AttendanceRecordModel>())

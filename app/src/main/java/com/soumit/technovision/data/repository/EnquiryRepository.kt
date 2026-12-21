@@ -65,7 +65,8 @@ class FirestoreEnquiryRepository(
                     createdAt = entity.createdAt,
                     updatedAt = entity.updatedAt,
                     isDeleted = entity.isDeleted == 1,
-                    convertedStudentId = entity.convertedStudentId
+                    convertedStudentId = entity.convertedStudentId,
+                    folderName = entity.folderName
                 )
             }
         }
@@ -132,7 +133,8 @@ class FirestoreEnquiryRepository(
             createdAt = updatedEnquiry.createdAt,
             updatedAt = updatedEnquiry.updatedAt,
             isDeleted = if (updatedEnquiry.isDeleted) 1 else 0,
-            convertedStudentId = updatedEnquiry.convertedStudentId
+            convertedStudentId = updatedEnquiry.convertedStudentId,
+            folderName = updatedEnquiry.folderName
         )
 
         // 1. Save to Room immediately
@@ -152,7 +154,8 @@ class FirestoreEnquiryRepository(
                 "createdAt" to if (enquiry.id.isBlank()) FieldValue.serverTimestamp() else Timestamp(Date(updatedEnquiry.createdAt)),
                 "updatedAt" to FieldValue.serverTimestamp(),
                 "isDeleted" to updatedEnquiry.isDeleted,
-                "convertedStudentId" to updatedEnquiry.convertedStudentId
+                "convertedStudentId" to updatedEnquiry.convertedStudentId,
+                "folderName" to updatedEnquiry.folderName
             )
             val task = firestore.collection(ENQUIRIES_COLLECTION).document(enquiryId).set(map)
             if (isNetworkOnline()) {
@@ -308,7 +311,8 @@ class FirestoreEnquiryRepository(
                 createdAt = if (enquiry.createdAt > 0L) enquiry.createdAt else now,
                 updatedAt = now,
                 isDeleted = 0,
-                convertedStudentId = null
+                convertedStudentId = null,
+                folderName = enquiry.folderName
             )
         }
 
@@ -334,7 +338,8 @@ class FirestoreEnquiryRepository(
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp(),
                         "isDeleted" to false,
-                        "convertedStudentId" to null
+                        "convertedStudentId" to null,
+                        "folderName" to entity.folderName
                     )
                     batch.set(docRef, map)
                 }
@@ -489,7 +494,8 @@ class FirestoreEnquiryRepository(
             createdAt = matchedEntity.createdAt,
             updatedAt = matchedEntity.updatedAt,
             isDeleted = matchedEntity.isDeleted == 1,
-            convertedStudentId = matchedEntity.convertedStudentId
+            convertedStudentId = matchedEntity.convertedStudentId,
+            folderName = matchedEntity.folderName
         )
     }
 }

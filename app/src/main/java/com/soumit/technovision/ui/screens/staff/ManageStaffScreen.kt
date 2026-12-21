@@ -36,8 +36,6 @@ import com.soumit.technovision.data.model.StaffModel
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
-import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 
 @Composable
@@ -105,7 +103,7 @@ fun ManageStaffContent(
     val roleOptions = listOf("faculty", "receptionist")
 
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val uiConfig = LocalDeviceUiConfig.current
     val gridState = rememberLazyGridState()
 
@@ -132,7 +130,7 @@ fun ManageStaffContent(
                 FloatingActionButton(
                     onClick = { showAddDialog = true },
                     shape = FloatingActionButtonDefaults.shape,
-                    modifier = Modifier.tvFocusHighlight()
+                    modifier = Modifier
                 ) {
                     Icon(Icons.Default.PersonAdd, contentDescription = "Add Staff")
                 }
@@ -199,7 +197,6 @@ fun ManageStaffContent(
                             },
                             modifier = Modifier
                                 .animateItem()
-                                .tvFocusHighlight()
                         )
                     }
                 }
@@ -251,7 +248,6 @@ fun ManageStaffContent(
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .tvTextFieldKeyHandling()
                     )
 
                     OutlinedTextField(
@@ -262,7 +258,6 @@ fun ManageStaffContent(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .tvTextFieldKeyHandling()
                     )
 
                     OutlinedTextField(
@@ -280,7 +275,6 @@ fun ManageStaffContent(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .tvTextFieldKeyHandling()
                     )
 
                     OutlinedTextField(
@@ -291,7 +285,6 @@ fun ManageStaffContent(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .tvTextFieldKeyHandling()
                     )
 
                     ExposedDropdownMenuBox(
@@ -307,7 +300,6 @@ fun ManageStaffContent(
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = roleExpanded) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .tvFocusHighlight()
                                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                         )
                         ExposedDropdownMenu(
@@ -373,7 +365,6 @@ fun ManageStaffContent(
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .tvTextFieldKeyHandling()
                     )
 
                     OutlinedTextField(
@@ -393,7 +384,6 @@ fun ManageStaffContent(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .tvTextFieldKeyHandling()
                     )
 
                     ExposedDropdownMenuBox(
@@ -409,7 +399,6 @@ fun ManageStaffContent(
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = editRoleExpanded) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .tvFocusHighlight()
                                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                         )
                         ExposedDropdownMenu(
@@ -509,7 +498,7 @@ fun StaffCard(
                 TextButton(
                     onClick = onEditClick,
                     enabled = isOnline,
-                    modifier = Modifier.tvFocusHighlight(shape = MaterialTheme.shapes.small)
+                    modifier = Modifier
                 ) {
                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -520,7 +509,7 @@ fun StaffCard(
                     onClick = onDeleteClick,
                     enabled = isOnline,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.tvFocusHighlight(shape = MaterialTheme.shapes.small)
+                    modifier = Modifier
                 ) {
                     Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))

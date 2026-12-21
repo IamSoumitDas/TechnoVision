@@ -33,7 +33,6 @@ import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.text.SimpleDateFormat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -99,7 +98,7 @@ fun GiveAttendanceContent(
     }
 
     val uiConfig = LocalDeviceUiConfig.current
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     val submitRequestCard: @Composable () -> Unit = {
         Card(
@@ -175,7 +174,6 @@ fun GiveAttendanceContent(
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = timeSlotExpanded) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .tvFocusHighlight()
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                     )
                     ExposedDropdownMenu(
@@ -203,7 +201,6 @@ fun GiveAttendanceContent(
                         onClick = onSubmitRequest,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .tvFocusHighlight()
                     ) {
                         if (!uiState.isOnline) {
                             Icon(Icons.Default.CloudQueue, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
@@ -338,7 +335,6 @@ fun GiveAttendanceContent(
                                         request = req,
                                         modifier = Modifier
                                             .animateItem()
-                                            .tvFocusHighlight()
                                     )
                                 }
                             }
@@ -402,7 +398,6 @@ fun GiveAttendanceContent(
                                 request = req,
                                 modifier = Modifier
                                     .animateItem()
-                                    .tvFocusHighlight()
                             )
                         }
                     }
@@ -507,7 +502,6 @@ fun MonthlyCalendarWidget(
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
-                                        .tvFocusHighlight(shape = CircleShape)
                                         .clip(CircleShape)
                                         .background(
                                             when {

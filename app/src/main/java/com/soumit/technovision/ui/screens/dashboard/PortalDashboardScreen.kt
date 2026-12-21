@@ -32,7 +32,6 @@ import com.soumit.technovision.ui.common.PreviewData
 import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TechnoVisionLogo
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 
 @Composable
@@ -70,7 +69,7 @@ fun PortalDashboardContent(
     } else {
         roleSubtitle.ifBlank { defaultSubtitle }
     }
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     val uiConfig = LocalDeviceUiConfig.current
     val firstActionFocusRequester = remember { FocusRequester() }
@@ -204,8 +203,7 @@ fun PortalActionCard(
         onClick = action.onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(cardHeight)
-            .tvFocusHighlight(shape = MaterialTheme.shapes.large),
+            .height(cardHeight),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)

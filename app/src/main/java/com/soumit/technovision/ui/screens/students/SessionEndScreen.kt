@@ -132,84 +132,19 @@ fun SessionEndContent(
                     }
                 }
             )
-        },
-        bottomBar = {
-            if (uiState.items.isNotEmpty()) {
-                val selectedItems = uiState.items.filter { it.selectedOutcome != null }
-                val selectedCount = selectedItems.size
-                val totalCarryForwardDue = selectedItems.sumOf { it.dues.totalDue }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = MaterialTheme.shapes.extraLarge,
-                        shadowElevation = 6.dp,
-                        border = androidx.compose.foundation.BorderStroke(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "$selectedCount of ${uiState.items.size} selected",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = if (totalCarryForwardDue > 0L) {
-                                        "₹$totalCarryForwardDue carry forward"
-                                    } else {
-                                        "No dues to carry forward"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (totalCarryForwardDue > 0L) {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                )
-                            }
-                            Button(
-                                onClick = { showConfirmDialog = true },
-                                enabled = selectedCount > 0 && !uiState.isProcessing,
-                                shape = MaterialTheme.shapes.large,
-                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
-                            ) {
-                                if (uiState.isProcessing) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                } else {
-                                    Text("Run Session End")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             ExposedDropdownMenuBox(
                 expanded = schoolExpanded,
                 onExpandedChange = { schoolExpanded = !schoolExpanded },
@@ -311,7 +246,7 @@ fun SessionEndContent(
             } else {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 16.dp)
+                    contentPadding = PaddingValues(bottom = 104.dp)
                 ) {
                     items(uiState.items, key = { it.student.id }) { item ->
                         SessionEndStudentCard(
@@ -323,6 +258,72 @@ fun SessionEndContent(
                                 onSetNextClassForStudent(item.student.id, nextClass)
                             }
                         )
+                    }
+                }
+            }
+        }
+
+            if (uiState.items.isNotEmpty()) {
+                val selectedItems = uiState.items.filter { it.selectedOutcome != null }
+                val selectedCount = selectedItems.size
+                val totalCarryForwardDue = selectedItems.sumOf { it.dues.totalDue }
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    shadowElevation = 6.dp,
+                    border = androidx.compose.foundation.BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "$selectedCount of ${uiState.items.size} selected",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = if (totalCarryForwardDue > 0L) {
+                                    "₹$totalCarryForwardDue carry forward"
+                                } else {
+                                    "No dues to carry forward"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (totalCarryForwardDue > 0L) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                        Button(
+                            onClick = { showConfirmDialog = true },
+                            enabled = selectedCount > 0 && !uiState.isProcessing,
+                            shape = MaterialTheme.shapes.large,
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                        ) {
+                            if (uiState.isProcessing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                            } else {
+                                Text("Run Session End")
+                            }
+                        }
                     }
                 }
             }

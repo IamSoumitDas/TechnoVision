@@ -48,7 +48,6 @@ import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TechnoVisionLogo
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -105,7 +104,7 @@ fun SettingsContent(
 ) {
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -550,7 +549,6 @@ private fun SettingsActionRow(
     val rowModifier = if (onClick != null) {
         Modifier
             .fillMaxWidth()
-            .tvFocusHighlight()
             .clickable(enabled = enabled, onClick = onClick)
             .padding(16.dp)
     } else {
@@ -604,7 +602,6 @@ private fun SettingsSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .tvFocusHighlight()
             .toggleable(
                 value = checked,
                 role = Role.Switch,

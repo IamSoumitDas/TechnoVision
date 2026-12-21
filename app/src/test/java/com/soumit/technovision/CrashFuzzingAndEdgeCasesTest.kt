@@ -359,6 +359,9 @@ class CrashFuzzingAndEdgeCasesTest {
         }
         override suspend fun updateStudent(student: StudentModel): Result<Unit> = Result.success(Unit)
         override suspend fun deleteStudent(studentId: String, fullName: String): Result<Unit> = Result.success(Unit)
+        override suspend fun markStudentDroppedOut(studentId: String, dropoutDate: String, reason: String): Result<Unit> = Result.success(Unit)
+        override suspend fun reactivateStudent(studentId: String): Result<Unit> = Result.success(Unit)
+        override suspend fun processSessionEndBatch(actions: List<com.soumit.technovision.data.repository.SessionEndAction>): Result<Int> = Result.success(actions.size)
     }
 
     private class TestAuditLogRepo : com.soumit.technovision.data.repository.AuditLogRepository {
@@ -688,6 +691,9 @@ class CrashFuzzingAndEdgeCasesTest {
                 override suspend fun enrollStudent(student: StudentModel) = Result.success("1")
                 override suspend fun updateStudent(student: StudentModel) = Result.success(Unit)
                 override suspend fun deleteStudent(studentId: String, fullName: String) = Result.success(Unit)
+                override suspend fun markStudentDroppedOut(studentId: String, dropoutDate: String, reason: String) = Result.success(Unit)
+                override suspend fun reactivateStudent(studentId: String) = Result.success(Unit)
+                override suspend fun processSessionEndBatch(actions: List<com.soumit.technovision.data.repository.SessionEndAction>) = Result.success(actions.size)
             }
 
             val staffRepo = object : com.soumit.technovision.data.repository.StaffRepository {
@@ -782,6 +788,9 @@ class CrashFuzzingAndEdgeCasesTest {
                 override suspend fun enrollStudent(student: StudentModel) = Result.success("newId")
                 override suspend fun updateStudent(student: StudentModel) = Result.success(Unit)
                 override suspend fun deleteStudent(studentId: String, fullName: String) = Result.success(Unit)
+                override suspend fun markStudentDroppedOut(studentId: String, dropoutDate: String, reason: String) = Result.success(Unit)
+                override suspend fun reactivateStudent(studentId: String) = Result.success(Unit)
+                override suspend fun processSessionEndBatch(actions: List<com.soumit.technovision.data.repository.SessionEndAction>) = Result.success(actions.size)
             }
 
             val staffRepo = object : com.soumit.technovision.data.repository.StaffRepository {

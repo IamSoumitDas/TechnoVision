@@ -27,7 +27,6 @@ import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.AttendanceUtils
 
@@ -57,7 +56,7 @@ fun ClassTimingsContent(
 
     val weekDays = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val uiConfig = LocalDeviceUiConfig.current
     val todayGridState = rememberLazyGridState()
     val weekGridState = rememberLazyGridState()
@@ -143,7 +142,6 @@ fun ClassTimingsContent(
                                     students = students,
                                     modifier = Modifier
                                         .animateItem()
-                                        .tvFocusHighlight()
                                 )
                             }
                         }
@@ -190,7 +188,6 @@ fun ClassTimingsContent(
                                     slotsWithStudents = slotList,
                                     modifier = Modifier
                                         .animateItem()
-                                        .tvFocusHighlight()
                                 )
                             }
                         }

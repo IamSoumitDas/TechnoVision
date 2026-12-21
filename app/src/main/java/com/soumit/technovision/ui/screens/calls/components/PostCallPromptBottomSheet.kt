@@ -20,7 +20,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.soumit.technovision.data.model.EnquiryModel
-import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -150,8 +149,7 @@ fun PostCallPromptBottomSheet(
                 OutlinedButton(
                     onClick = { onQuickLog("No Answer") },
                     modifier = Modifier
-                        .weight(1f)
-                        .tvFocusHighlight(shape = RoundedCornerShape(10.dp)),
+                        .weight(1f),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Icon(
@@ -166,8 +164,7 @@ fun PostCallPromptBottomSheet(
                 OutlinedButton(
                     onClick = { onQuickLog("Busy") },
                     modifier = Modifier
-                        .weight(1f)
-                        .tvFocusHighlight(shape = RoundedCornerShape(10.dp)),
+                        .weight(1f),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Icon(
@@ -186,8 +183,7 @@ fun PostCallPromptBottomSheet(
             Button(
                 onClick = onOpenFullLogger,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .tvFocusHighlight(shape = RoundedCornerShape(10.dp)),
+                    .fillMaxWidth(),
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Icon(

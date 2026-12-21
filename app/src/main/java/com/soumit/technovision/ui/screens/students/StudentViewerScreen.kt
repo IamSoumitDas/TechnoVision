@@ -34,7 +34,6 @@ import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.safeDialPhone
 import com.soumit.technovision.ui.common.safeOpenWhatsApp
-import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -99,7 +98,7 @@ fun StudentViewerContent(
     val calculatedMonthsDue = uiState.calculatedMonthsDue
     val weeklySchedule = uiState.weeklySchedule
     val uiConfig = LocalDeviceUiConfig.current
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     if (showDropoutDialog && student != null) {
         val today = remember {
@@ -218,7 +217,7 @@ fun StudentViewerContent(
                             shape = FloatingActionButtonDefaults.smallShape,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.tvFocusHighlight(shape = FloatingActionButtonDefaults.smallShape)
+                            modifier = Modifier
                         ) {
                             Icon(Icons.Default.Edit, contentDescription = "Edit Student")
                         }
@@ -229,7 +228,7 @@ fun StudentViewerContent(
                                 shape = FloatingActionButtonDefaults.smallShape,
                                 containerColor = MaterialTheme.colorScheme.errorContainer,
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.tvFocusHighlight(shape = FloatingActionButtonDefaults.smallShape)
+                                modifier = Modifier
                             ) {
                                 Icon(Icons.Default.PersonOff, contentDescription = "Mark Dropped Out")
                             }
@@ -239,7 +238,7 @@ fun StudentViewerContent(
                                 shape = FloatingActionButtonDefaults.smallShape,
                                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier.tvFocusHighlight(shape = FloatingActionButtonDefaults.smallShape)
+                                modifier = Modifier
                             ) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Reactivate Student")
                             }
@@ -252,7 +251,7 @@ fun StudentViewerContent(
                             shape = FloatingActionButtonDefaults.smallShape,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.tvFocusHighlight(shape = FloatingActionButtonDefaults.smallShape)
+                            modifier = Modifier
                         ) {
                             Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "WhatsApp")
                         }
@@ -264,7 +263,7 @@ fun StudentViewerContent(
                             shape = FloatingActionButtonDefaults.smallShape,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.tvFocusHighlight(shape = FloatingActionButtonDefaults.smallShape)
+                            modifier = Modifier
                         ) {
                             Icon(Icons.Default.PhoneAndroid, contentDescription = "Call Alt Phone")
                         }
@@ -276,7 +275,7 @@ fun StudentViewerContent(
                             shape = FloatingActionButtonDefaults.shape,
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.tvFocusHighlight(shape = FloatingActionButtonDefaults.shape)
+                            modifier = Modifier
                         ) {
                             Icon(
                                 Icons.Default.Call,
@@ -538,8 +537,7 @@ fun StudentViewerContent(
                             Button(
                                 onClick = onNavigateToFeeCollection,
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .tvFocusHighlight(),
+                                    .fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                             ) {
                                 Icon(Icons.Default.Payment, contentDescription = null, modifier = Modifier.size(18.dp))

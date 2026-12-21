@@ -43,7 +43,6 @@ import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewData
 import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.AttendanceUtils
 import java.text.SimpleDateFormat
@@ -204,7 +203,7 @@ fun AttendanceRecordContent(
 
     val isCurrentRealMonth = (uiState.selectedYear == todayYear && uiState.selectedMonth == todayMonth)
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -330,7 +329,6 @@ fun AttendanceRecordContent(
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .tvFocusHighlight(shape = RoundedCornerShape(12.dp))
                                 ) {
                                     Column(
                                         modifier = Modifier
@@ -433,7 +431,6 @@ fun AttendanceRecordContent(
                         FilterChip(
                             selected = isSelected,
                             onClick = { selectedStatusFilter = status },
-                            modifier = Modifier.tvFocusHighlight(),
                             label = {
                                 Text(
                                     text = status,
@@ -570,7 +567,6 @@ fun AttendanceRecordContent(
                                         onDaySelected = { selectedDayInMonth = it },
                                         modifier = Modifier
                                             .animateItem()
-                                            .tvFocusHighlight()
                                     )
                                 }
                             }
@@ -659,7 +655,6 @@ fun AttendanceRecordContent(
                             onDaySelected = { selectedDayInMonth = it },
                             modifier = Modifier
                                 .animateItem()
-                                .tvFocusHighlight()
                         )
                     }
                 }
@@ -770,17 +765,15 @@ fun AttendanceLogCard(
         }
         when {
             isVerified && record.verifiedBy.isNotBlank() -> {
-                val admin = AttendanceUtils.resolveAdminName(record.verifiedBy, userMap)
-                "Verified by $admin"
+                AttendanceUtils.resolveAdminName(record.verifiedBy, userMap)
             }
             isRejected && record.rejectedBy.isNotBlank() -> {
-                val admin = AttendanceUtils.resolveAdminName(record.rejectedBy, userMap)
-                "Rejected by $admin"
+                AttendanceUtils.resolveAdminName(record.rejectedBy, userMap)
             }
             !isVerified && !isRejected -> {
                 if (loggedTime != null) "Logged $loggedTime" else "Awaiting verification"
             }
-            else -> loggedTime?.let { "Logged $it" }
+            else -> null
         }
     }
 
@@ -1360,19 +1353,17 @@ private fun AttendanceSessionInlineRow(
         }
         val actionText = when {
             isVerified && record.verifiedBy.isNotBlank() -> {
-                val admin = AttendanceUtils.resolveAdminName(record.verifiedBy, userMap)
-                "Verified by $admin"
+                AttendanceUtils.resolveAdminName(record.verifiedBy, userMap)
             }
             isRejected && record.rejectedBy.isNotBlank() -> {
-                val admin = AttendanceUtils.resolveAdminName(record.rejectedBy, userMap)
-                "Rejected by $admin"
+                AttendanceUtils.resolveAdminName(record.rejectedBy, userMap)
             }
             else -> null
         }
         when {
-            actionText != null && loggedTime != null -> "$actionText • Logged $loggedTime"
+            actionText != null && !isRejected && loggedTime != null -> "$actionText • Logged $loggedTime"
             actionText != null -> actionText
-            loggedTime != null -> "Logged $loggedTime"
+            !isRejected && loggedTime != null -> "Logged $loggedTime"
             !isVerified && !isRejected -> "Awaiting verification"
             else -> null
         }

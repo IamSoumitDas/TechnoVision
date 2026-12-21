@@ -35,6 +35,9 @@ private class FakeStudentRepository(
     override suspend fun enrollStudent(student: StudentModel): Result<String> = Result.success(student.id)
     override suspend fun updateStudent(student: StudentModel): Result<Unit> = Result.success(Unit)
     override suspend fun deleteStudent(studentId: String, fullName: String): Result<Unit> = Result.success(Unit)
+    override suspend fun markStudentDroppedOut(studentId: String, dropoutDate: String, reason: String): Result<Unit> = Result.success(Unit)
+    override suspend fun reactivateStudent(studentId: String): Result<Unit> = Result.success(Unit)
+    override suspend fun processSessionEndBatch(actions: List<com.soumit.technovision.data.repository.SessionEndAction>): Result<Int> = Result.success(actions.size)
 }
 
 private class FakeFeeRepository(

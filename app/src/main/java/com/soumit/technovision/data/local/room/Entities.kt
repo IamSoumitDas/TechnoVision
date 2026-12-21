@@ -254,7 +254,9 @@ data class EnquiryEntity(
     @ColumnInfo(name = "is_deleted", defaultValue = "0")
     val isDeleted: Int = 0,
     @ColumnInfo(name = "converted_student_id")
-    val convertedStudentId: String? = null
+    val convertedStudentId: String? = null,
+    @ColumnInfo(name = "folder_name", defaultValue = "''")
+    val folderName: String = ""
 )
 
 @Entity(

@@ -29,8 +29,6 @@ import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
-import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.screens.students.components.StudentCard
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 
@@ -137,7 +135,7 @@ fun AllStudentsContent(
     onNavigateToViewer: (String) -> Unit,
     onNavigateToSessionEnd: () -> Unit = {}
 ) {
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val uiConfig = LocalDeviceUiConfig.current
     val gridState = rememberLazyGridState()
     var sortMenuExpanded by rememberSaveable { mutableStateOf(false) }
@@ -159,7 +157,7 @@ fun AllStudentsContent(
                     if (uiConfig.isTv) {
                         IconButton(
                             onClick = onRefresh,
-                            modifier = Modifier.tvFocusHighlight(shape = CircleShape)
+                            modifier = Modifier
                         ) {
                             Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                         }
@@ -202,7 +200,6 @@ fun AllStudentsContent(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
                 )
 
                 // Quick Filter Chips Bar
@@ -217,7 +214,7 @@ fun AllStudentsContent(
                     FilterChip(
                         selected = uiState.duesOnlyFilter,
                         onClick = { onDuesOnlyToggled(!uiState.duesOnlyFilter) },
-                        modifier = Modifier.tvFocusHighlight(),
+                        modifier = Modifier,
                         label = { Text("⚠️ Dues Pending") },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
@@ -230,7 +227,7 @@ fun AllStudentsContent(
                         FilterChip(
                             selected = uiState.sortOption != StudentSortOption.NAME_ASC,
                             onClick = { sortMenuExpanded = true },
-                            modifier = Modifier.tvFocusHighlight(),
+                            modifier = Modifier,
                             label = { Text("Sort: ${uiState.sortOption.displayName}") },
                             trailingIcon = {
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -267,7 +264,7 @@ fun AllStudentsContent(
                         FilterChip(
                             selected = isSelected,
                             onClick = { onClassFilterSelected(className) },
-                            modifier = Modifier.tvFocusHighlight(),
+                            modifier = Modifier,
                             label = { Text(if (className == "All") "All Classes" else "Class $className") }
                         )
                     }

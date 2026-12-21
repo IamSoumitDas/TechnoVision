@@ -24,8 +24,6 @@ import androidx.compose.material.icons.filled.WifiOff
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.OfflineWarningBanner
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
-import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -114,7 +112,7 @@ fun TakeAttendanceContent(
         }
     }
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -210,7 +208,6 @@ fun TakeAttendanceContent(
                                 enabled = uiState.isOnline,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .tvFocusHighlight()
                             ) {
                                 if (!uiState.isOnline) {
                                     Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
@@ -261,7 +258,6 @@ fun TakeAttendanceContent(
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = timeSlotExpanded) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .tvFocusHighlight()
                         .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                 )
                 ExposedDropdownMenu(
@@ -380,7 +376,7 @@ fun TakeAttendanceContent(
                 if (totalActiveStudents > 0 && !uiState.isAttendanceLocked) {
                     TextButton(
                         onClick = { onSetAllAttendance(!allActivePresent) },
-                        modifier = Modifier.tvFocusHighlight(shape = MaterialTheme.shapes.small)
+                        modifier = Modifier
                     ) {
                         Text(if (allActivePresent) "Unmark All" else "Mark All Present")
                     }
@@ -433,7 +429,6 @@ fun TakeAttendanceContent(
                                 onToggle = onToggle,
                                 modifier = Modifier
                                     .animateItem()
-                                    .tvFocusHighlight()
                             )
                         }
                     } else {
@@ -505,7 +500,6 @@ fun TakeAttendanceContent(
                                 onRemove = onRemove,
                                 modifier = Modifier
                                     .animateItem()
-                                    .tvFocusHighlight()
                             )
                         }
                     }
@@ -519,8 +513,7 @@ fun TakeAttendanceContent(
                                     onClick = { onSetSearchExpanded(true) },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 4.dp)
-                                        .tvFocusHighlight(),
+                                        .padding(vertical = 4.dp),
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -592,7 +585,6 @@ fun TakeAttendanceContent(
                                             singleLine = true,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
                                         )
 
                                         if (searchCandidates.isEmpty()) {
@@ -663,8 +655,7 @@ fun SearchStudentResultItem(
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
-            .fillMaxWidth()
-            .tvFocusHighlight(shape = RoundedCornerShape(8.dp)),
+            .fillMaxWidth(),
         tonalElevation = 1.dp
     ) {
         Row(

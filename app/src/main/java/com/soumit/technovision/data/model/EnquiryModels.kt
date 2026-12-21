@@ -12,7 +12,8 @@ data class EnquiryModel(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false,
-    val convertedStudentId: String? = null
+    val convertedStudentId: String? = null,
+    val folderName: String = ""
 ) {
     val isNamePending: Boolean
         get() = name.isBlank() || name.equals("New Enquiry", ignoreCase = true) || name.equals("Unknown", ignoreCase = true)
@@ -20,14 +21,20 @@ data class EnquiryModel(
     val displayName: String
         get() = if (isNamePending) phone else name
 
+    val resolvedFolderName: String
+        get() = folderName.trim().ifBlank { DEFAULT_FOLDER_NAME }
+
     companion object {
+        const val DEFAULT_FOLDER_NAME = "General"
+
         val STATUS_OPTIONS = listOf(
             "New",
             "Contacted",
             "Visiting/Demo",
             "Interested",
             "Admitted",
-            "Closed"
+            "Closed",
+            "Do Not Call"
         )
 
         val SOURCE_OPTIONS = listOf(

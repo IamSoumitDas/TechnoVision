@@ -971,7 +971,8 @@ class DeltaSyncManager(
             createdAt = createdAt,
             updatedAt = updatedAt,
             isDeleted = if (doc.getBoolean("isDeleted") == true) 1 else 0,
-            convertedStudentId = doc.getString("convertedStudentId")
+            convertedStudentId = doc.getString("convertedStudentId"),
+            folderName = doc.getString("folderName") ?: ""
         )
     }
 

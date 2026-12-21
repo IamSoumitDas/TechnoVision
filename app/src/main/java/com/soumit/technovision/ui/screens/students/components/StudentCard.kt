@@ -14,8 +14,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.remember
 import com.soumit.technovision.R
 import com.soumit.technovision.data.model.StudentModel
-import com.soumit.technovision.ui.common.tvFocusHighlight
-
 @Composable
 fun StudentCard(
     student: StudentModel,
@@ -36,8 +34,7 @@ fun StudentCard(
     Card(
         onClick = onCardClicked,
         modifier = modifier
-            .fillMaxWidth()
-            .tvFocusHighlight(shape = MaterialTheme.shapes.medium),
+            .fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
@@ -109,7 +106,6 @@ fun StudentCard(
                         onClick = onEditSelected,
                         modifier = Modifier
                             .size(32.dp)
-                            .tvFocusHighlight(shape = CircleShape)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Edit,

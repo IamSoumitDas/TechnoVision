@@ -35,8 +35,6 @@ import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.safeOpenWhatsApp
-import com.soumit.technovision.ui.common.tvFocusHighlight
-import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.text.SimpleDateFormat
 import java.util.*
@@ -350,7 +348,7 @@ fun PaymentsContent(
         )
     }
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val uiConfig = LocalDeviceUiConfig.current
 
     Scaffold(
@@ -426,7 +424,6 @@ fun PaymentsContent(
                                     singleLine = true,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
                                 )
 
                                 if (uiState.filteredStudents.isEmpty()) {
@@ -456,8 +453,7 @@ fun PaymentsContent(
                                             Card(
                                                 onClick = { onSelectStudent(student) },
                                                 modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .tvFocusHighlight(),
+                                                    .fillMaxWidth(),
                                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                                             ) {
@@ -574,7 +570,7 @@ fun PaymentsContent(
                                     OutlinedButton(
                                         onClick = onChangeStudent,
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                        modifier = Modifier.tvFocusHighlight()
+                                        modifier = Modifier
                                     ) {
                                         Text("Change")
                                     }
@@ -653,7 +649,6 @@ fun PaymentsContent(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .tvTextFieldKeyHandling()
                                 )
 
                                 Row(
@@ -691,7 +686,6 @@ fun PaymentsContent(
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .tvFocusHighlight()
                                     .clickable { onSetDatePickerVisible(true) }
                             )
 
@@ -708,7 +702,6 @@ fun PaymentsContent(
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = uiState.methodExpanded) },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .tvFocusHighlight()
                                         .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                                 )
                                 ExposedDropdownMenu(
@@ -730,7 +723,6 @@ fun PaymentsContent(
                                 label = { Text("Remarks / Receipt Notes (Optional)") },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
                             )
 
                             Spacer(modifier = Modifier.height(4.dp))
@@ -748,7 +740,6 @@ fun PaymentsContent(
                                     enabled = uiState.isOnline && uiState.amountPaid.isNotBlank(),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .tvFocusHighlight()
                                 ) {
                                     if (!uiState.isOnline) {
                                         Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
@@ -785,7 +776,7 @@ fun PaymentsContent(
                                         showStudentName = false,
                                         canDelete = canDelete,
                                         onDeleteClick = { onSetPaymentToDelete(payment) },
-                                        modifier = Modifier.tvFocusHighlight()
+                                        modifier = Modifier
                                     )
                                 }
                             }

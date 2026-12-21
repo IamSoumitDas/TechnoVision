@@ -35,8 +35,6 @@ import com.soumit.technovision.R
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.TechnoVisionLogo
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
-import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 
 @Composable
@@ -135,7 +133,6 @@ fun AuthContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(emailFocusRequester)
-                        .tvTextFieldKeyHandling(moveFocusNextOnEnter = true)
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -164,7 +161,6 @@ fun AuthContent(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .tvTextFieldKeyHandling(onEnterSubmit = onLogin)
                 )
 
                 // Forgot Password Button Aligned to the Right
@@ -176,7 +172,7 @@ fun AuthContent(
                 ) {
                     TextButton(
                         onClick = onForgotPassword,
-                        modifier = Modifier.tvFocusHighlight(shape = MaterialTheme.shapes.small)
+                        modifier = Modifier
                     ) {
                         Text(
                             text = stringResource(R.string.auth_forgot_password),
@@ -205,7 +201,6 @@ fun AuthContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
-                            .tvFocusHighlight(shape = MaterialTheme.shapes.medium)
                     ) {
                         Text(
                             text = stringResource(R.string.auth_login_button),

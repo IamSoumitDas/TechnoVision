@@ -30,8 +30,6 @@ import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
-import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -170,7 +168,7 @@ fun UpdateDeleteStudentContent(
         "No active batch slots assigned"
     }
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -227,7 +225,6 @@ fun UpdateDeleteStudentContent(
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .tvTextFieldKeyHandling()
                             )
 
                             ExposedDropdownMenuBox(
@@ -267,7 +264,6 @@ fun UpdateDeleteStudentContent(
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .tvTextFieldKeyHandling()
                             )
 
                             OutlinedTextField(
@@ -278,7 +274,6 @@ fun UpdateDeleteStudentContent(
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .tvTextFieldKeyHandling()
                             )
                         }
                     }
@@ -362,7 +357,6 @@ fun UpdateDeleteStudentContent(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .tvFocusHighlight()
                                     .clickable { activeDatePickerField = "dob" }
                             ) {
                                 OutlinedTextField(
@@ -387,7 +381,6 @@ fun UpdateDeleteStudentContent(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .tvFocusHighlight()
                                     .clickable { activeDatePickerField = "admission" }
                             ) {
                                 OutlinedTextField(
@@ -427,8 +420,7 @@ fun UpdateDeleteStudentContent(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { isScheduleExpanded = !isScheduleExpanded }
-                                    .tvFocusHighlight(),
+                                    .clickable { isScheduleExpanded = !isScheduleExpanded },
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -527,7 +519,6 @@ fun UpdateDeleteStudentContent(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .tvTextFieldKeyHandling()
                             )
 
                             OutlinedTextField(
@@ -539,7 +530,6 @@ fun UpdateDeleteStudentContent(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .tvTextFieldKeyHandling()
                             )
 
                             OutlinedTextField(
@@ -551,7 +541,6 @@ fun UpdateDeleteStudentContent(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
                             )
                         }
                     }
@@ -612,7 +601,6 @@ fun UpdateDeleteStudentContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
-                                .tvFocusHighlight()
                         ) {
                             if (!uiState.isOnline) {
                                 Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -639,7 +627,6 @@ fun UpdateDeleteStudentContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
-                                .tvFocusHighlight()
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))

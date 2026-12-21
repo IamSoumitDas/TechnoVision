@@ -67,7 +67,6 @@ fun ExpressiveConnectedButtonGroup(
                         onCheckedChange = { onSelectedIndexChange(index) },
                         modifier = Modifier
                             .weight(1f)
-                            .tvFocusHighlight(shape = MaterialTheme.shapes.small)
                             .animateWidth(
                                 interactionSource = interactionSource,
                                 compressionLimit = 10.dp,

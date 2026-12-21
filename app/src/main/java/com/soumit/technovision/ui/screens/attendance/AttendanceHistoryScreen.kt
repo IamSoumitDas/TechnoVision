@@ -40,8 +40,6 @@ import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
-import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.AttendanceUtils
 import java.time.LocalDate
@@ -94,7 +92,7 @@ fun AttendanceHistoryContent(
     }
     val uiConfig = LocalDeviceUiConfig.current
     val gridState = rememberLazyGridState()
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -137,7 +135,6 @@ fun AttendanceHistoryContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
-                    .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
             )
 
             /*Row(
@@ -592,8 +589,7 @@ fun BatchAttendanceItemCard(
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
         modifier = Modifier
-            .fillMaxWidth()
-            .tvFocusHighlight(shape = RoundedCornerShape(10.dp)),
+            .fillMaxWidth(),
         tonalElevation = 1.dp
     ) {
         Row(

@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,21 +16,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.soumit.technovision.data.model.EnquiryModel
-import com.soumit.technovision.ui.common.tvFocusHighlight
-import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.screens.calls.BulkImportPreview
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BulkImportBottomSheet(
+    existingFolders: List<String> = emptyList(),
     onPreviewNumbers: (String) -> BulkImportPreview = { BulkImportPreview(0, 0, 0) },
     onDismiss: () -> Unit,
-    onImport: (rawText: String, source: String, date: String) -> Unit
+    onImport: (rawText: String, source: String, date: String, folderName: String) -> Unit
 ) {
     var rawText by rememberSaveable { mutableStateOf("") }
     var source by rememberSaveable { mutableStateOf("Management") }
     var followUpDate by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    var folderName by rememberSaveable { mutableStateOf("") }
 
     // Real-time parsed phone numbers count
     val parsedCount by remember(rawText) {
@@ -91,32 +92,51 @@ fun BulkImportBottomSheet(
                 maxLines = 8,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
             )
 
             // Detected count & duplicate/invalid preview
             val preview = remember(rawText) { onPreviewNumbers(rawText) }
             if (parsedCount > 0 || preview.duplicateCount > 0 || preview.invalidCount > 0) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = buildString {
-                            append("${preview.validCount.takeIf { it > 0 } ?: parsedCount} valid")
-                            if (preview.duplicateCount > 0) append(" • ${preview.duplicateCount} duplicate")
-                            if (preview.invalidCount > 0) append(" • ${preview.invalidCount} invalid")
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = if (preview.validCount > 0) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = buildString {
+                                append("${preview.validCount} valid")
+                                if (preview.duplicateCount > 0) append(" • ${preview.duplicateCount} duplicate")
+                                if (preview.invalidCount > 0) append(" • ${preview.invalidCount} invalid")
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (preview.validCount > 0) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            }
+                        )
+                    }
+                    if (preview.duplicateFolders.isNotEmpty()) {
+                        val folderSummary = preview.duplicateFolders.entries
+                            .sortedByDescending { it.value }
+                            .joinToString(", ") { "${it.key} (${it.value})" }
+                        Text(
+                            text = "Already saved in: $folderSummary",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
@@ -178,18 +198,67 @@ fun BulkImportBottomSheet(
                 }
             }
 
+            // Folder / School Name (Required)
+            Column {
+                Text("Folder / School Name *", style = MaterialTheme.typography.labelMedium)
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = folderName,
+                    onValueChange = { folderName = it },
+                    label = { Text("Folder Name *") },
+                    placeholder = { Text("e.g. St. Xavier's High School") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Folder,
+                            contentDescription = null
+                        )
+                    },
+                    supportingText = if (folderName.isBlank()) {
+                        { Text("Required — every contact must belong to a folder") }
+                    } else null,
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                )
+                if (existingFolders.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        existingFolders.forEach { existing ->
+                            FilterChip(
+                                selected = folderName.trim().equals(existing, ignoreCase = true),
+                                onClick = { folderName = existing },
+                                label = { Text(existing) }
+                            )
+                        }
+                    }
+                }
+            }
+
             // Import Button
+            val hasFolder = folderName.isNotBlank()
+            val canImport = preview.validCount > 0 && hasFolder
             Button(
                 onClick = {
-                    onImport(rawText, source, followUpDate)
+                    onImport(rawText, source, followUpDate, folderName.trim())
                 },
-                enabled = parsedCount > 0,
+                enabled = canImport,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
-                    .tvFocusHighlight()
             ) {
-                Text(if (parsedCount > 0) "Import $parsedCount Numbers" else "Paste Numbers to Import")
+                Text(
+                    when {
+                        parsedCount == 0 -> "Paste Numbers to Import"
+                        preview.validCount == 0 -> "All Numbers Already Exist"
+                        !hasFolder -> "Enter Folder Name to Import"
+                        else -> "Import ${preview.validCount} Numbers"
+                    }
+                )
             }
         }
     }

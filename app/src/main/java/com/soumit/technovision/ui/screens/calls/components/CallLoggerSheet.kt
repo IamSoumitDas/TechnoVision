@@ -12,10 +12,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.content.res.Configuration
+import androidx.compose.ui.tooling.preview.Preview
 import com.soumit.technovision.data.model.CallLogModel
 import com.soumit.technovision.data.model.EnquiryModel
-import com.soumit.technovision.ui.common.tvFocusHighlight
-import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
+import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -90,7 +91,6 @@ fun CallLoggerBottomSheet(
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isLeadDropdownExpanded) },
                         modifier = Modifier
-                            .tvFocusHighlight()
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                             .fillMaxWidth()
                     )
@@ -143,7 +143,6 @@ fun CallLoggerBottomSheet(
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .tvTextFieldKeyHandling()
                     )
 
                     Column {
@@ -155,7 +154,6 @@ fun CallLoggerBottomSheet(
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .tvTextFieldKeyHandling()
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(
@@ -283,7 +281,6 @@ fun CallLoggerBottomSheet(
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .tvTextFieldKeyHandling()
                     )
                 }
             }
@@ -297,7 +294,6 @@ fun CallLoggerBottomSheet(
                 minLines = 3,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
             )
 
             // Submit Button
@@ -308,7 +304,6 @@ fun CallLoggerBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
-                    .tvFocusHighlight()
             ) {
                 Text("Save Call")
             }
@@ -342,5 +337,59 @@ fun CallLoggerBottomSheet(
         ) {
             DatePicker(state = datePickerState)
         }
+    }
+}
+
+// -------------------------------------------------------------
+// Previews
+// -------------------------------------------------------------
+
+@Preview(name = "Call Logger Sheet - Light", showBackground = true)
+@Composable
+fun CallLoggerBottomSheetPreviewLight() {
+    val sampleLead = EnquiryModel(
+        id = "1",
+        name = "Rahul Sharma",
+        phone = "9876543210",
+        courseOrClass = "Class 9 ICSE",
+        status = "New"
+    )
+    TechnoVisionTheme(darkTheme = false) {
+        CallLoggerBottomSheet(
+            targetLead = sampleLead,
+            allLeads = listOf(
+                sampleLead,
+                EnquiryModel(
+                    id = "2",
+                    name = "Ananya Das",
+                    phone = "9830012345",
+                    courseOrClass = "Class 10 CBSE",
+                    status = "Follow-up"
+                )
+            ),
+            onDismiss = {},
+            onSave = { _, _, _, _, _, _, _, _ -> }
+        )
+    }
+}
+
+@Preview(name = "Call Logger Sheet - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun CallLoggerBottomSheetPreviewDark() {
+    TechnoVisionTheme(darkTheme = true) {
+        CallLoggerBottomSheet(
+            targetLead = null,
+            allLeads = listOf(
+                EnquiryModel(
+                    id = "1",
+                    name = "Rahul Sharma",
+                    phone = "9876543210",
+                    courseOrClass = "Class 9 ICSE",
+                    status = "New"
+                )
+            ),
+            onDismiss = {},
+            onSave = { _, _, _, _, _, _, _, _ -> }
+        )
     }
 }

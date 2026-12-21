@@ -36,7 +36,6 @@ import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.TechnoVisionLogo
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import com.soumit.technovision.util.ApkInstaller
 import java.io.File
@@ -114,7 +113,7 @@ fun UpdateContent(
     onCancelDownload: () -> Unit = {},
     onInstallClick: () -> Unit = {}
 ) {
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     Scaffold(
         modifier = if (!isForced) {
@@ -263,7 +262,7 @@ fun UpdateContent(
                                 OutlinedButton(
                                     onClick = onCheckForUpdates,
                                     shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(10.dp))
+                                    modifier = Modifier
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Refresh,
@@ -343,7 +342,7 @@ fun UpdateContent(
                                         Button(
                                             onClick = onStartDownload,
                                             shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(12.dp))
+                                            modifier = Modifier
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Download,
@@ -359,7 +358,7 @@ fun UpdateContent(
                                         OutlinedButton(
                                             onClick = onCancelDownload,
                                             shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(12.dp))
+                                            modifier = Modifier
                                         ) {
                                             Text("Cancel")
                                         }
@@ -370,7 +369,7 @@ fun UpdateContent(
                                             onClick = onInstallClick,
                                             enabled = !uiState.isInstalling,
                                             shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(12.dp))
+                                            modifier = Modifier
                                         ) {
                                             if (uiState.isInstalling) {
                                                 CircularProgressIndicator(
@@ -390,7 +389,7 @@ fun UpdateContent(
                                         Button(
                                             onClick = onStartDownload,
                                             shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(12.dp))
+                                            modifier = Modifier
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Refresh,
@@ -589,7 +588,7 @@ fun UpdateContent(
                             OutlinedButton(
                                 onClick = onCheckForUpdates,
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(12.dp))
+                                modifier = Modifier
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,

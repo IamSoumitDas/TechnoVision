@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PhoneMissed
@@ -23,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -41,8 +45,6 @@ import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.safeDialPhone
 import com.soumit.technovision.ui.common.safeOpenWhatsApp
-import com.soumit.technovision.ui.common.tvFocusHighlight
-import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.screens.calls.components.AddEditEnquiryBottomSheet
 import com.soumit.technovision.ui.screens.calls.components.BulkImportBottomSheet
 import com.soumit.technovision.ui.screens.calls.components.CallLogCard
@@ -142,6 +144,9 @@ fun CallsScreen(
         onToggleItemSelection = viewModel::toggleItemSelection,
         onSelectAll = viewModel::selectAllInCurrentTab,
         onDeleteSelected = viewModel::deleteSelectedItems,
+        onFolderFilterSelect = viewModel::selectFolderFilter,
+        onCallStateFilterSelect = viewModel::selectCallStateFilter,
+        onMoveSelectedToFolder = viewModel::moveSelectedToFolder,
         onPreviewBulkNumbers = viewModel::previewBulkNumbers,
         onStartCallingQueue = {
             viewModel.startCallingQueue()?.let { lead ->
@@ -168,14 +173,14 @@ fun CallsContent(
     onOpenEditEnquiry: (EnquiryModel) -> Unit,
     onCloseAddEditSheet: () -> Unit,
     onPhoneChange: (String) -> Unit,
-    onSaveEnquiry: (name: String, phone: String, course: String, status: String, source: String, date: String, notes: String) -> Unit,
+    onSaveEnquiry: (name: String, phone: String, course: String, status: String, source: String, date: String, notes: String, folderName: String) -> Unit,
     onDeleteEnquiry: (EnquiryModel) -> Unit,
     onOpenCallLogger: (EnquiryModel?) -> Unit,
     onCloseCallLogger: () -> Unit,
     onSaveCallRecord: (lead: EnquiryModel?, callType: String, outcome: String, notes: String, status: String?, callbackDate: String?, updatedName: String?, updatedClass: String?) -> Unit,
     onOpenBulkImport: () -> Unit,
     onCloseBulkImport: () -> Unit,
-    onImportBulkNumbers: (rawText: String, source: String, date: String) -> Unit,
+    onImportBulkNumbers: (rawText: String, source: String, date: String, folderName: String) -> Unit,
     onDialLead: (EnquiryModel) -> Unit,
     onWhatsAppPhone: (String) -> Unit,
     onDismissPostCallPrompt: () -> Unit,
@@ -187,12 +192,17 @@ fun CallsContent(
     onToggleItemSelection: (String) -> Unit = {},
     onSelectAll: () -> Unit = {},
     onDeleteSelected: () -> Unit = {},
+    onFolderFilterSelect: (String) -> Unit = {},
+    onCallStateFilterSelect: (CallStateFilter) -> Unit = {},
+    onMoveSelectedToFolder: (String) -> Unit = {},
     onPreviewBulkNumbers: (String) -> BulkImportPreview = { BulkImportPreview(0, 0, 0) },
     onStartCallingQueue: () -> Unit = {},
     onStopCallingQueue: () -> Unit = {}
 ) {
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
+    var showMoveToFolderDialog by remember { mutableStateOf(false) }
+    var moveFolderInput by remember { mutableStateOf("") }
 
     if (showBulkDeleteConfirm) {
         AlertDialog(
@@ -216,6 +226,58 @@ fun CallsContent(
             },
             dismissButton = {
                 TextButton(onClick = { showBulkDeleteConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showMoveToFolderDialog) {
+        val existingFolders = uiState.folderNames
+        AlertDialog(
+            onDismissRequest = { showMoveToFolderDialog = false },
+            title = { Text("Move ${uiState.selectedIds.size} contact(s) to Folder") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = moveFolderInput,
+                        onValueChange = { moveFolderInput = it },
+                        label = { Text("Folder / School Name") },
+                        placeholder = { Text("e.g. St. Xavier's High School") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (existingFolders.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            existingFolders.forEach { folder ->
+                                FilterChip(
+                                    selected = moveFolderInput.trim().equals(folder, ignoreCase = true),
+                                    onClick = { moveFolderInput = folder },
+                                    label = { Text(folder) }
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showMoveToFolderDialog = false
+                        onMoveSelectedToFolder(moveFolderInput.trim())
+                    },
+                    enabled = moveFolderInput.isNotBlank()
+                ) {
+                    Text("Move")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMoveToFolderDialog = false }) {
                     Text("Cancel")
                 }
             }
@@ -254,17 +316,34 @@ fun CallsContent(
                     if (uiState.isSelectionMode) {
                         IconButton(
                             onClick = onSelectAll,
-                            modifier = Modifier.tvFocusHighlight(shape = CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SelectAll,
                                 contentDescription = "Select All"
                             )
                         }
+                        if (uiState.selectedTab != 2) {
+                            IconButton(
+                                onClick = {
+                                    moveFolderInput = ""
+                                    showMoveToFolderDialog = true
+                                },
+                                enabled = uiState.selectedIds.isNotEmpty(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DriveFileMove,
+                                    contentDescription = "Move to Folder",
+                                    tint = if (uiState.selectedIds.isNotEmpty()) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    }
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = { showBulkDeleteConfirm = true },
                             enabled = uiState.selectedIds.isNotEmpty(),
-                            modifier = Modifier.tvFocusHighlight(shape = CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
@@ -280,7 +359,6 @@ fun CallsContent(
                         if (uiState.selectedTab == 0) {
                             IconButton(
                                 onClick = if (uiState.isQueueMode) onStopCallingQueue else onStartCallingQueue,
-                                modifier = Modifier.tvFocusHighlight(shape = CircleShape)
                             ) {
                                 Icon(
                                     imageVector = if (uiState.isQueueMode) Icons.Default.Stop else Icons.Default.PlayArrow,
@@ -290,7 +368,6 @@ fun CallsContent(
                         }
                         IconButton(
                             onClick = onToggleSelectionMode,
-                            modifier = Modifier.tvFocusHighlight(shape = CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Checklist,
@@ -299,7 +376,6 @@ fun CallsContent(
                         }
                         IconButton(
                             onClick = onOpenBulkImport,
-                            modifier = Modifier.tvFocusHighlight(shape = CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
@@ -322,7 +398,6 @@ fun CallsContent(
                     onClick = onOpenNewEnquiry,
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.tvFocusHighlight()
                 ) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = "Add Enquiry")
                 }
@@ -331,7 +406,6 @@ fun CallsContent(
                     onClick = { onOpenCallLogger(null) },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.tvFocusHighlight()
                 ) {
                     Icon(imageVector = Icons.Default.AddIcCall, contentDescription = "Log Call")
                 }
@@ -381,6 +455,8 @@ fun CallsContent(
                         uiState = uiState,
                         onSearchChange = onSearchChange,
                         onStatusFilterSelect = onStatusFilterSelect,
+                        onFolderFilterSelect = onFolderFilterSelect,
+                        onCallStateFilterSelect = onCallStateFilterSelect,
                         onCallClick = onDialLead,
                         onWhatsAppClick = onWhatsAppPhone,
                         onLogCallClick = onOpenCallLogger,
@@ -426,9 +502,16 @@ fun CallsContent(
 
     // Add / Edit Enquiry Modal Sheet
     if (uiState.isAddEditSheetOpen) {
+        val defaultFolder = if (uiState.selectedFolderFilter != "All") {
+            uiState.selectedFolderFilter
+        } else {
+            EnquiryModel.DEFAULT_FOLDER_NAME
+        }
         AddEditEnquiryBottomSheet(
             editingEnquiry = uiState.editingEnquiry,
             duplicateWarning = uiState.duplicatePhoneWarning,
+            existingFolders = uiState.folderNames,
+            defaultFolder = defaultFolder,
             onPhoneChange = onPhoneChange,
             onDismiss = onCloseAddEditSheet,
             onSave = onSaveEnquiry
@@ -448,6 +531,7 @@ fun CallsContent(
     // Quick Import Numbers Modal Sheet
     if (uiState.isBulkImportOpen) {
         BulkImportBottomSheet(
+            existingFolders = uiState.folderNames,
             onPreviewNumbers = onPreviewBulkNumbers,
             onDismiss = onCloseBulkImport,
             onImport = onImportBulkNumbers
@@ -470,6 +554,8 @@ private fun EnquiriesTabContent(
     uiState: CallsUiState,
     onSearchChange: (String) -> Unit,
     onStatusFilterSelect: (String) -> Unit,
+    onFolderFilterSelect: (String) -> Unit = {},
+    onCallStateFilterSelect: (CallStateFilter) -> Unit = {},
     onCallClick: (EnquiryModel) -> Unit,
     onWhatsAppClick: (String) -> Unit,
     onLogCallClick: (EnquiryModel) -> Unit,
@@ -499,9 +585,126 @@ private fun EnquiriesTabContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = innerHorizontal, vertical = 8.dp)
-                .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
         )
 
+        // Folder Cards view when at top level with folders and not actively searching
+        val showFolderCards = uiState.selectedFolderFilter == "All" &&
+            uiState.searchQuery.isBlank() &&
+            uiState.folderNames.isNotEmpty()
+
+        if (showFolderCards) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = innerHorizontal, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                uiState.folderSummaries.forEach { folder ->
+                    Card(
+                        onClick = { onFolderFilterSelect(folder.name) },
+                        modifier = Modifier
+                            .fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (folder.name.equals(EnquiryModel.DEFAULT_FOLDER_NAME, ignoreCase = true)) {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                },
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (folder.name.equals(EnquiryModel.DEFAULT_FOLDER_NAME, ignoreCase = true)) Icons.Default.Inbox else Icons.Default.Folder,
+                                        contentDescription = null,
+                                        tint = if (folder.name.equals(EnquiryModel.DEFAULT_FOLDER_NAME, ignoreCase = true)) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        }
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = folder.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "${folder.calledCount}/${folder.totalCount} called",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = "Open folder",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+            return@Column
+        }
+
+        // Back header when viewing inside a specific folder
+        if (uiState.selectedFolderFilter != "All") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = innerHorizontal, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(onClick = { onFolderFilterSelect("All") }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back to folders"
+                    )
+                }
+                Icon(
+                    imageVector = if (uiState.selectedFolderFilter.equals(EnquiryModel.DEFAULT_FOLDER_NAME, ignoreCase = true)) Icons.Default.Inbox else Icons.Default.Folder,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = uiState.selectedFolderFilter,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "${uiState.filteredEnquiries.size}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+            }
+        }
+
+        // Predefined call-state chips inside a folder (or during global search)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -509,16 +712,14 @@ private fun EnquiriesTabContent(
                 .padding(horizontal = innerHorizontal, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val filters = listOf("All") + EnquiryModel.STATUS_OPTIONS
-            filters.forEach { status ->
+            CallStateFilter.entries.forEach { stateFilter ->
+                val count = uiState.callStateCounts[stateFilter] ?: 0
                 FilterChip(
-                    selected = uiState.selectedStatusFilter == status,
-                    onClick = { onStatusFilterSelect(status) },
+                    selected = uiState.selectedCallStateFilter == stateFilter,
+                    onClick = { onCallStateFilterSelect(stateFilter) },
                     label = {
-                        val count = uiState.statusCounts[status] ?: 0
-                        Text(if (count > 0) "$status ($count)" else status)
+                        Text(if (count > 0) "${stateFilter.label} ($count)" else stateFilter.label)
                     },
-                    modifier = Modifier.tvFocusHighlight()
                 )
             }
         }
@@ -575,7 +776,6 @@ private fun EnquiriesTabContent(
                             onEditClick = { onEditClick(enquiry) },
                             onDeleteClick = { onDeleteClick(enquiry) },
                             onEnrollClick = { onEnrollClick(enquiry) },
-                            modifier = Modifier.tvFocusHighlight()
                         )
                     }
                 }
@@ -677,7 +877,6 @@ private fun FollowUpsTabContent(
                             onEditClick = { onEditClick(enquiry) },
                             onDeleteClick = { onDeleteClick(enquiry) },
                             onEnrollClick = { onEnrollClick(enquiry) },
-                            modifier = Modifier.tvFocusHighlight()
                         )
                     }
                 }
@@ -730,7 +929,6 @@ private fun CallLogsTabContent(
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
                     onClick = onLogNewCallClick,
-                    modifier = Modifier.tvFocusHighlight()
                 ) {
                     Text("Log a Call")
                 }
@@ -784,7 +982,6 @@ private fun CallLogsTabContent(
                     ) {
                         CallLogCard(
                             call = call,
-                            modifier = Modifier.tvFocusHighlight()
                         )
                     }
                 }
@@ -816,7 +1013,6 @@ private fun TabSearchBar(
         singleLine = true,
         modifier = modifier
             .fillMaxWidth()
-            .tvTextFieldKeyHandling(moveFocusNextOnEnter = false)
     )
 }
 
@@ -881,7 +1077,8 @@ private val sampleEnquiries = listOf(
         status = "New",
         leadSource = "Management",
         nextFollowUpDate = LocalDate.now().toString(),
-        notes = "Number list entry from management. Receptionist to call and verify name and school."
+        notes = "Number list entry from management. Receptionist to call and verify name and school.",
+        folderName = "St. Xavier's High School"
     ),
     EnquiryModel(
         id = "2",
@@ -891,7 +1088,8 @@ private val sampleEnquiries = listOf(
         status = "Contacted",
         leadSource = "Student Referral",
         nextFollowUpDate = LocalDate.now().minusDays(1).toString(),
-        notes = "Called mother. Requested callback on school computer book syllabus."
+        notes = "Called mother. Requested callback on school computer book syllabus.",
+        folderName = "St. Xavier's High School"
     ),
     EnquiryModel(
         id = "3",
@@ -901,7 +1099,8 @@ private val sampleEnquiries = listOf(
         status = "Admitted",
         leadSource = "Banner / Poster",
         nextFollowUpDate = "",
-        notes = "Admitted for Class 9 Computer applications."
+        notes = "Admitted for Class 9 Computer applications.",
+        folderName = "DPS Ruby Park"
     ),
     EnquiryModel(
         id = "4",
@@ -960,14 +1159,14 @@ fun CallsScreenPreviewLight() {
                 onOpenEditEnquiry = {},
                 onCloseAddEditSheet = {},
                 onPhoneChange = {},
-                onSaveEnquiry = { _, _, _, _, _, _, _ -> },
+                onSaveEnquiry = { _, _, _, _, _, _, _, _ -> },
                 onDeleteEnquiry = {},
                 onOpenCallLogger = {},
                 onCloseCallLogger = {},
                 onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
                 onOpenBulkImport = {},
                 onCloseBulkImport = {},
-                onImportBulkNumbers = { _, _, _ -> },
+                onImportBulkNumbers = { _, _, _, _ -> },
                 onDialLead = {},
                 onWhatsAppPhone = {},
                 onDismissPostCallPrompt = {},
@@ -999,14 +1198,14 @@ fun CallsScreenPreviewDark() {
                 onOpenEditEnquiry = {},
                 onCloseAddEditSheet = {},
                 onPhoneChange = {},
-                onSaveEnquiry = { _, _, _, _, _, _, _ -> },
+                onSaveEnquiry = { _, _, _, _, _, _, _, _ -> },
                 onDeleteEnquiry = {},
                 onOpenCallLogger = {},
                 onCloseCallLogger = {},
                 onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
                 onOpenBulkImport = {},
                 onCloseBulkImport = {},
-                onImportBulkNumbers = { _, _, _ -> },
+                onImportBulkNumbers = { _, _, _, _ -> },
                 onDialLead = {},
                 onWhatsAppPhone = {},
                 onDismissPostCallPrompt = {},
@@ -1038,14 +1237,14 @@ fun CallsFollowUpsPreview() {
                 onOpenEditEnquiry = {},
                 onCloseAddEditSheet = {},
                 onPhoneChange = {},
-                onSaveEnquiry = { _, _, _, _, _, _, _ -> },
+                onSaveEnquiry = { _, _, _, _, _, _, _, _ -> },
                 onDeleteEnquiry = {},
                 onOpenCallLogger = {},
                 onCloseCallLogger = {},
                 onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
                 onOpenBulkImport = {},
                 onCloseBulkImport = {},
-                onImportBulkNumbers = { _, _, _ -> },
+                onImportBulkNumbers = { _, _, _, _ -> },
                 onDialLead = {},
                 onWhatsAppPhone = {},
                 onDismissPostCallPrompt = {},
@@ -1077,14 +1276,14 @@ fun CallsCallLogPreview() {
                 onOpenEditEnquiry = {},
                 onCloseAddEditSheet = {},
                 onPhoneChange = {},
-                onSaveEnquiry = { _, _, _, _, _, _, _ -> },
+                onSaveEnquiry = { _, _, _, _, _, _, _, _ -> },
                 onDeleteEnquiry = {},
                 onOpenCallLogger = {},
                 onCloseCallLogger = {},
                 onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
                 onOpenBulkImport = {},
                 onCloseBulkImport = {},
-                onImportBulkNumbers = { _, _, _ -> },
+                onImportBulkNumbers = { _, _, _, _ -> },
                 onDialLead = {},
                 onWhatsAppPhone = {},
                 onDismissPostCallPrompt = {},

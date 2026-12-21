@@ -39,8 +39,6 @@ import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.safeDialPhone
 import com.soumit.technovision.ui.common.safeOpenWhatsApp
-import com.soumit.technovision.ui.common.tvFocusHighlight
-import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.time.LocalDate
 import java.time.YearMonth
@@ -89,7 +87,7 @@ fun BirthdayCalendarContent(
     onCallStudent: (String) -> Unit,
     onWhatsAppWish: (String, String) -> Unit
 ) {
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val uiConfig = LocalDeviceUiConfig.current
     val innerHorizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp
 
@@ -129,8 +127,7 @@ fun BirthdayCalendarContent(
                     value = uiState.searchQuery,
                     onValueChange = onSearchQueryChange,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .tvTextFieldKeyHandling(moveFocusNextOnEnter = false),
+                        .fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
                     placeholder = { Text("Search by name, class, school, phone...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
@@ -156,7 +153,7 @@ fun BirthdayCalendarContent(
                             FilterChip(
                                 selected = isSelected,
                                 onClick = { onClassFilterSelected(className) },
-                                modifier = Modifier.tvFocusHighlight(),
+                                modifier = Modifier,
                                 label = { Text(if (className == "All") "All Classes" else "Class $className") },
                                 leadingIcon = if (isSelected) {
                                     { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
@@ -186,7 +183,7 @@ fun BirthdayCalendarContent(
                     Tab(
                         selected = uiState.selectedTab == 0,
                         onClick = { onTabSelected(0) },
-                        modifier = Modifier.tvFocusHighlight(),
+                        modifier = Modifier,
                         text = {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -200,7 +197,7 @@ fun BirthdayCalendarContent(
                     Tab(
                         selected = uiState.selectedTab == 1,
                         onClick = { onTabSelected(1) },
-                        modifier = Modifier.tvFocusHighlight(),
+                        modifier = Modifier,
                         text = {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -300,7 +297,6 @@ fun TodaysCelebrationsBanner(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .tvFocusHighlight()
                             .clickable { onStudentClick(item.student.id) },
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surface,
@@ -334,8 +330,7 @@ fun TodaysCelebrationsBanner(
                                 FilledTonalIconButton(
                                     onClick = { onWhatsAppWish(phone, item.student.fullName) },
                                     modifier = Modifier
-                                        .size(36.dp)
-                                        .tvFocusHighlight(shape = CircleShape),
+                                        .size(36.dp),
                                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -350,8 +345,7 @@ fun TodaysCelebrationsBanner(
                                 FilledTonalIconButton(
                                     onClick = { onCallStudent(phone) },
                                     modifier = Modifier
-                                        .size(36.dp)
-                                        .tvFocusHighlight(shape = CircleShape),
+                                        .size(36.dp),
                                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -621,7 +615,6 @@ fun MonthCalendarTabView(
                                 onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
                                 modifier = Modifier
                                     .animateItem()
-                                    .tvFocusHighlight()
                             )
                         }
                     }
@@ -682,7 +675,6 @@ fun MonthCalendarTabView(
                         onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
                         modifier = Modifier
                             .animateItem()
-                            .tvFocusHighlight()
                     )
                 }
             }
@@ -716,7 +708,6 @@ fun CalendarDayCell(
     Box(
         modifier = Modifier
             .size(38.dp)
-            .tvFocusHighlight(shape = MaterialTheme.shapes.small)
             .clip(MaterialTheme.shapes.small)
             .background(backgroundColor)
             .then(
@@ -817,7 +808,6 @@ fun UpcomingTimelineTabView(
                     onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
                     modifier = Modifier
                         .animateItem()
-                        .tvFocusHighlight()
                 )
             }
         }
@@ -834,7 +824,6 @@ fun UpcomingTimelineTabView(
                     onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
                     modifier = Modifier
                         .animateItem()
-                        .tvFocusHighlight()
                 )
             }
         }
@@ -851,7 +840,6 @@ fun UpcomingTimelineTabView(
                     onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
                     modifier = Modifier
                         .animateItem()
-                        .tvFocusHighlight()
                 )
             }
         }
@@ -868,7 +856,6 @@ fun UpcomingTimelineTabView(
                     onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
                     modifier = Modifier
                         .animateItem()
-                        .tvFocusHighlight()
                 )
             }
         }
@@ -885,7 +872,6 @@ fun UpcomingTimelineTabView(
                     onWhatsApp = { onWhatsAppWish(item.student.phone.ifBlank { item.student.altPhone }, item.student.fullName) },
                     modifier = Modifier
                         .animateItem()
-                        .tvFocusHighlight()
                 )
             }
         }
@@ -1047,8 +1033,7 @@ fun BirthdayStudentCard(
                 FilledTonalIconButton(
                     onClick = onWhatsApp,
                     modifier = Modifier
-                        .size(36.dp)
-                        .tvFocusHighlight(shape = CircleShape),
+                        .size(36.dp),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -1064,8 +1049,7 @@ fun BirthdayStudentCard(
                 FilledTonalIconButton(
                     onClick = onCall,
                     modifier = Modifier
-                        .size(36.dp)
-                        .tvFocusHighlight(shape = CircleShape),
+                        .size(36.dp),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer

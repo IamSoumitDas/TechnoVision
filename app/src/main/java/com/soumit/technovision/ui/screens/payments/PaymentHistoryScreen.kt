@@ -30,8 +30,6 @@ import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
-import com.soumit.technovision.ui.common.tvFocusHighlight
-import com.soumit.technovision.ui.common.tvTextFieldKeyHandling
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.text.SimpleDateFormat
 import java.util.*
@@ -180,7 +178,7 @@ fun PaymentHistoryContent(
         )
     }
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -295,8 +293,7 @@ fun PaymentHistoryContent(
                 value = uiState.searchQuery,
                 onValueChange = onSearchQueryChange,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .tvTextFieldKeyHandling(moveFocusNextOnEnter = false),
+                    .fillMaxWidth(),
                 placeholder = { Text("Search by student, staff, remarks...") },
                 leadingIcon = {
                     Icon(Icons.Default.Search, contentDescription = "Search")
@@ -325,7 +322,7 @@ fun PaymentHistoryContent(
                         selected = uiState.selectedMethodFilter == method,
                         onClick = { onMethodFilterChange(method) },
                         label = { Text(method, style = MaterialTheme.typography.labelSmall) },
-                        modifier = Modifier.tvFocusHighlight()
+                        modifier = Modifier
                     )
                 }
             }
@@ -452,7 +449,6 @@ fun PaymentHistoryContent(
                                 onDeleteClick = { onSetPaymentToDelete(updatedPayment) },
                                 modifier = Modifier
                                     .animateItem()
-                                    .tvFocusHighlight()
                             )
                         }
                     }
