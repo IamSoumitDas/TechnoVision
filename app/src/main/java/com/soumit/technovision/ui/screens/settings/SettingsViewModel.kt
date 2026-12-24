@@ -22,9 +22,15 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class SettingsUiState(
+    val userId: String = "",
     val userName: String = "User",
     val userEmail: String = "",
     val userRole: String = "",
+    val isEmailVerified: Boolean = false,
+    val isSendingEmailVerification: Boolean = false,
+    val accountCreatedMillis: Long? = null,
+    val lastSignInMillis: Long? = null,
+    val isSendingPasswordReset: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     val showEmailInDashboard: Boolean = true,
@@ -87,7 +93,16 @@ class SettingsViewModel @Inject constructor(
         val currentUser = authRepository.currentUser
         val email = currentUser?.email.orEmpty()
         val fallbackName = currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "User"
-        _uiState.update { it.copy(userEmail = email, userName = fallbackName) }
+        _uiState.update {
+            it.copy(
+                userId = currentUser?.uid.orEmpty(),
+                userEmail = email,
+                userName = fallbackName,
+                isEmailVerified = currentUser?.isEmailVerified ?: false,
+                accountCreatedMillis = currentUser?.metadata?.creationTimestamp,
+                lastSignInMillis = currentUser?.metadata?.lastSignInTimestamp
+            )
+        }
 
         viewModelScope.launch {
             val name = authRepository.getCurrentUserName().getOrDefault(fallbackName)
@@ -184,6 +199,76 @@ class SettingsViewModel @Inject constructor(
                     it.copy(
                         isSyncing = false,
                         errorMessage = firstFailure.localizedMessage ?: "Some records failed to sync"
+                    )
+                }
+            }
+        }
+    }
+
+    fun sendEmailVerification() {
+        val currentUser = authRepository.currentUser
+        if (currentUser == null) {
+            _uiState.update { it.copy(errorMessage = "No signed-in user found.") }
+            return
+        }
+        if (currentUser.isEmailVerified) {
+            _uiState.update { it.copy(isEmailVerified = true, userMessage = "Email is already verified.") }
+            return
+        }
+        if (!_uiState.value.isOnline) {
+            _uiState.update { it.copy(errorMessage = "Connect to the internet to verify your email.") }
+            return
+        }
+        if (_uiState.value.isSendingEmailVerification) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSendingEmailVerification = true, errorMessage = null, userMessage = null) }
+            currentUser.sendEmailVerification()
+                .addOnSuccessListener {
+                    _uiState.update {
+                        it.copy(
+                            isSendingEmailVerification = false,
+                            userMessage = "Verification email sent to ${currentUser.email.orEmpty()}"
+                        )
+                    }
+                }
+                .addOnFailureListener { e ->
+                    _uiState.update {
+                        it.copy(
+                            isSendingEmailVerification = false,
+                            errorMessage = e.localizedMessage ?: "Failed to send verification email"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun sendPasswordReset() {
+        val email = _uiState.value.userEmail
+        if (email.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "No email address found for this account.") }
+            return
+        }
+        if (!_uiState.value.isOnline) {
+            _uiState.update { it.copy(errorMessage = "Connect to the internet to reset your password.") }
+            return
+        }
+        if (_uiState.value.isSendingPasswordReset) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSendingPasswordReset = true, errorMessage = null, userMessage = null) }
+            val result = authRepository.sendPasswordReset(email)
+            _uiState.update {
+                if (result.isSuccess) {
+                    it.copy(
+                        isSendingPasswordReset = false,
+                        userMessage = "Password reset link sent to $email"
+                    )
+                } else {
+                    it.copy(
+                        isSendingPasswordReset = false,
+                        errorMessage = result.exceptionOrNull()?.localizedMessage
+                            ?: "Failed to send password reset email"
                     )
                 }
             }

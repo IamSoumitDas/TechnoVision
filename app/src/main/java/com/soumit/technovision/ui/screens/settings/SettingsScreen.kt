@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -56,7 +55,8 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    onSignedOut: () -> Unit,
+    onOpenProfile: () -> Unit = {},
+    onSignedOut: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -79,6 +79,7 @@ fun SettingsScreen(
     SettingsContent(
         uiState = uiState,
         onBack = onBack,
+        onOpenProfile = onOpenProfile,
         onThemeModeSelected = viewModel::setThemeMode,
         onDynamicColorChanged = viewModel::setDynamicColor,
         onShowEmailInDashboardChanged = viewModel::setShowEmailInDashboard,
@@ -94,16 +95,15 @@ fun SettingsScreen(
 fun SettingsContent(
     uiState: SettingsUiState,
     onBack: () -> Unit,
+    onOpenProfile: () -> Unit = {},
     onThemeModeSelected: (ThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
     onShowEmailInDashboardChanged: (Boolean) -> Unit = {},
     onShowBirthdayMonthViewChanged: (Boolean) -> Unit = {},
     onSyncNow: () -> Unit,
     onOpenNetworkMode: () -> Unit = {},
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit = {}
 ) {
-    var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
-
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     Scaffold(
@@ -159,6 +159,7 @@ fun SettingsContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clickable(onClick = onOpenProfile)
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -222,21 +223,13 @@ fun SettingsContent(
                                 )
                             }
                         }
+
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Open Profile",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-
-                    SettingsActionRow(
-                        icon = Icons.AutoMirrored.Filled.Logout,
-                        title = "Sign Out",
-                        iconContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-                        iconTint = MaterialTheme.colorScheme.error,
-                        titleColor = MaterialTheme.colorScheme.error,
-                        onClick = { showSignOutDialog = true }
-                    )
                 }
             }
 
@@ -455,47 +448,6 @@ fun SettingsContent(
             Spacer(modifier = Modifier.height(8.dp))
         }
         }
-    }
-
-    if (showSignOutDialog) {
-        AlertDialog(
-            onDismissRequest = { showSignOutDialog = false },
-            icon = {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Logout,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error
-                )
-            },
-            title = { Text("Sign Out?") },
-            text = {
-                Text(
-                    if (uiState.pendingSyncCount > 0) {
-                        "You have ${uiState.pendingSyncCount} pending offline change(s) waiting to sync. Are you sure you want to sign out?"
-                    } else {
-                        "You'll need to sign in again to access Techno Vision Portal."
-                    }
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showSignOutDialog = false
-                        onSignOut()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Text("Sign Out")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSignOutDialog = false }) {
-                    Text(stringResource(R.string.common_cancel))
-                }
-            }
-        )
     }
 }
 

@@ -44,6 +44,7 @@ import com.soumit.technovision.ui.screens.classtimings.ClassTimingsScreen
 import com.soumit.technovision.ui.screens.dashboard.PortalDashboardScreen
 import com.soumit.technovision.ui.screens.payments.PaymentHistoryScreen
 import com.soumit.technovision.ui.screens.payments.PaymentsScreen
+import com.soumit.technovision.ui.screens.settings.ProfileScreen
 import com.soumit.technovision.ui.screens.settings.SettingsScreen
 import com.soumit.technovision.ui.screens.staff.ManageStaffScreen
 import com.soumit.technovision.ui.screens.students.AddStudentScreen
@@ -560,6 +561,19 @@ fun AppNavHost(
         composable<Screen.Settings> {
             SettingsScreen(
                 onBack = { navController.popBackStack<Screen.Settings>(inclusive = true) },
+                onOpenProfile = { navController.navigate(Screen.Profile) },
+                onSignedOut = {
+                    navController.navigate(Screen.Auth) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable<Screen.Profile> {
+            ProfileScreen(
+                onBack = { navController.popBackStack() },
                 onSignedOut = {
                     navController.navigate(Screen.Auth) {
                         popUpTo(navController.graph.id) { inclusive = true }
