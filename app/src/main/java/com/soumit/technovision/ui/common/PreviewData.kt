@@ -339,7 +339,6 @@ object PreviewData {
             studentId = "student_01",
             studentName = "Aarav Sharma",
             amountPaid = 500L,
-            paymentMethod = "Cash",
             remarks = "October fee",
             receivedBy = "Pooja Saha",
             timestamp = Timestamp(Date())
@@ -349,7 +348,6 @@ object PreviewData {
             studentId = "student_02",
             studentName = "Priya Das",
             amountPaid = 700L,
-            paymentMethod = "UPI",
             remarks = "October fee - GPay",
             receivedBy = "Pooja Saha",
             timestamp = Timestamp(Date(System.currentTimeMillis() - 86400000L))
@@ -359,7 +357,6 @@ object PreviewData {
             studentId = "student_03",
             studentName = "Rahul Mukherjee",
             amountPaid = 600L,
-            paymentMethod = "Cash",
             remarks = "Regular payment",
             receivedBy = "Soumit Das",
             timestamp = Timestamp(Date(System.currentTimeMillis() - 172800000L))
@@ -369,7 +366,6 @@ object PreviewData {
             studentId = "student_06",
             studentName = "Siddharth Roy",
             amountPaid = 800L,
-            paymentMethod = "Bank Transfer",
             remarks = "Partial dues clearing",
             receivedBy = "Soumit Das",
             timestamp = Timestamp(Date(System.currentTimeMillis() - 259200000L))
@@ -379,7 +375,6 @@ object PreviewData {
             studentId = "student_08",
             studentName = "Souvik Banerjee",
             amountPaid = 1200L,
-            paymentMethod = "UPI",
             remarks = "Advance payment (2 months)",
             receivedBy = "Pooja Saha",
             timestamp = Timestamp(Date(System.currentTimeMillis() - 345600000L))

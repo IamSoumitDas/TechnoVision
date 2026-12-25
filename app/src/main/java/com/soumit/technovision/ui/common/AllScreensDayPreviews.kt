@@ -393,7 +393,6 @@ private fun DayStudentViewerPreview() {
             studentId = sample.id,
             studentName = sample.fullName,
             amountPaid = 500L,
-            paymentMethod = "UPI",
             remarks = "September fee",
             receivedBy = "Soumit Das",
             timestamp = Timestamp(Date(System.currentTimeMillis() - 2592000000L))
@@ -1436,7 +1435,7 @@ private fun DayPaymentHistoryUpiPreview() {
                     paymentHistory = PreviewData.feePayments,
                     studentsMap = PreviewData.studentsMap,
                     selectedMethodFilter = "UPI",
-                    filteredPayments = PreviewData.feePayments.filter { it.paymentMethod.equals("UPI", ignoreCase = true) },
+                    filteredPayments = PreviewData.feePayments,
                     isLoading = false,
                     currentUserRole = "owner"
                 ),

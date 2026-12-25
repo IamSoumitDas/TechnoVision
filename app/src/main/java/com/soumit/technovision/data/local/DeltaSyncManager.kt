@@ -802,44 +802,19 @@ class DeltaSyncManager(
         return FeePaymentModel(
             id = doc.id,
             studentId = doc.getString("studentId") ?: "",
-            studentName = doc.getString("studentName") ?: "",
+            studentName = "",
             amountPaid = doc.getSafeLong("amountPaid", 0L),
             remarks = doc.getString("remarks") ?: "",
-            receivedBy = doc.getString("receivedByUid") ?: doc.getString("receivedBy") ?: "",
+            receivedBy = doc.getString("receivedByUid") ?: "",
             timestamp = doc.getTimestamp("timestamp")
         )
     }
 
     private fun parseAttendance(doc: DocumentSnapshot): AttendanceRecordModel {
-        val submittedBy = doc.getString("submittedBy")
-            ?: doc.getString("submittedByName")
-            ?: doc.getString("teacherName")
-            ?: doc.getString("facultyName")
-            ?: doc.getString("staffName")
-            ?: doc.getString("userName")
-            ?: doc.getString("recordedBy")
-            ?: doc.getString("createdBy")
-            ?: doc.getString("takenBy")?.takeIf { !it.contains("@") }
-            ?: ""
-        val submittedByEmail = doc.getString("submittedByEmail")
-            ?: doc.getString("facultyEmail")
-            ?: doc.getString("teacherEmail")
-            ?: doc.getString("email")
-            ?: doc.getString("userEmail")
-            ?: doc.getString("takenBy")?.takeIf { it.contains("@") }
-            ?: ""
-        val submittedByUid = doc.getString("submittedByUid")
-            ?: doc.getString("teacherId")
-            ?: doc.getString("facultyId")
-            ?: doc.getString("userId")
-            ?: doc.getString("uid")
-            ?: doc.getString("staffId")
-            ?: ""
+        val submittedByUid = doc.getString("submittedByUid") ?: ""
         val presentIds = (doc.get("presentStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
         val absentIds = (doc.get("absentStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
         val additionalIds = (doc.get("additionalStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
-        val totalPresent = doc.getSafeLong("totalPresent", -1L).let { if (it >= 0L) it.toInt() else presentIds.size }
-        val totalAbsent = doc.getSafeLong("totalAbsent", -1L).let { if (it >= 0L) it.toInt() else absentIds.size }
 
         return AttendanceRecordModel(
             id = doc.id,
@@ -848,11 +823,11 @@ class DeltaSyncManager(
             presentStudentIds = presentIds,
             absentStudentIds = absentIds,
             additionalStudentIds = additionalIds,
-            totalPresent = totalPresent,
-            totalAbsent = totalAbsent,
-            submittedBy = submittedBy,
+            totalPresent = presentIds.size,
+            totalAbsent = absentIds.size,
+            submittedBy = "",
             submittedByUid = submittedByUid,
-            submittedByEmail = submittedByEmail,
+            submittedByEmail = "",
             timestamp = doc.getTimestamp("timestamp")
         )
     }
@@ -860,22 +835,14 @@ class DeltaSyncManager(
     private fun parseTeacherAttendance(doc: DocumentSnapshot): TeacherAttendanceRequestModel {
         return TeacherAttendanceRequestModel(
             id = doc.id,
-            teacherId = doc.getString("teacherId")
-                ?: doc.getString("facultyId")
-                ?: doc.getString("userId")
-                ?: doc.getString("uid")
-                ?: "",
-            teacherName = doc.getString("teacherName")
-                ?: doc.getString("facultyName")
-                ?: doc.getString("name")
-                ?: doc.getString("fullName")
-                ?: "",
+            teacherId = doc.getString("teacherId") ?: "",
+            teacherName = "",
             date = doc.getString("date") ?: "",
             timeSlot = doc.getString("timeSlot") ?: "",
             status = doc.getString("status") ?: "Pending",
             timestamp = doc.getTimestamp("timestamp"),
-            verifiedBy = doc.getString("verifiedByUid") ?: doc.getString("verifiedBy") ?: "",
-            rejectedBy = doc.getString("rejectedByUid") ?: doc.getString("rejectedBy") ?: ""
+            verifiedBy = doc.getString("verifiedByUid") ?: "",
+            rejectedBy = doc.getString("rejectedByUid") ?: ""
         )
     }
 
@@ -912,12 +879,12 @@ class DeltaSyncManager(
         return CallLogEntity(
             id = doc.id,
             enquiryId = doc.getString("enquiryId") ?: "",
-            enquiryName = doc.getString("enquiryName") ?: "",
+            enquiryName = "",
             phone = doc.getString("phone") ?: "",
             callType = doc.getString("callType") ?: "Outgoing",
             outcome = doc.getString("outcome") ?: "Answered",
             notes = doc.getString("notes") ?: "",
-            callerStaffName = doc.getString("callerStaffName") ?: "",
+            callerStaffName = "",
             callerStaffId = doc.getString("callerStaffId") ?: "",
             timestamp = timestamp,
             isDeleted = if (doc.getBoolean("isDeleted") == true) 1 else 0

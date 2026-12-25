@@ -246,10 +246,10 @@ class FirestoreFeeRepository(
         return FeePaymentModel(
             id = doc.id,
             studentId = doc.getString("studentId") ?: "",
-            studentName = doc.getString("studentName") ?: "",
+            studentName = "",
             amountPaid = doc.getSafeLong("amountPaid", 0L),
             remarks = doc.getString("remarks") ?: "",
-            receivedBy = doc.getString("receivedByUid") ?: doc.getString("receivedBy") ?: "",
+            receivedBy = doc.getString("receivedByUid") ?: "",
             timestamp = doc.getTimestamp("timestamp")
         )
     }

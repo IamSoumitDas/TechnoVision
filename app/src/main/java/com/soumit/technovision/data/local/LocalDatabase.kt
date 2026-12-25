@@ -107,7 +107,6 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
             studentId = entity.studentId,
             studentName = entity.studentName,
             amountPaid = entity.amountPaid,
-            paymentMethod = entity.paymentMethod,
             remarks = entity.remarks,
             receivedBy = entity.receivedBy,
             timestamp = ts
@@ -452,7 +451,6 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
             studentId = payment.studentId,
             studentName = payment.studentName,
             amountPaid = payment.amountPaid,
-            paymentMethod = payment.paymentMethod,
             remarks = payment.remarks,
             receivedBy = payment.receivedBy,
             timestampMillis = timeMillis,
@@ -570,7 +568,6 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
         obj.put("studentId", p.studentId)
         obj.put("studentName", p.studentName)
         obj.put("amountPaid", p.amountPaid)
-        obj.put("paymentMethod", p.paymentMethod)
         obj.put("remarks", p.remarks)
         obj.put("receivedBy", p.receivedBy)
         if (p.timestamp != null) {
@@ -591,7 +588,6 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
                 studentId = obj.optString("studentId", ""),
                 studentName = obj.optString("studentName", ""),
                 amountPaid = obj.optLong("amountPaid", 0L),
-                paymentMethod = obj.optString("paymentMethod", ""),
                 remarks = obj.optString("remarks", ""),
                 receivedBy = obj.optString("receivedBy", ""),
                 timestamp = ts

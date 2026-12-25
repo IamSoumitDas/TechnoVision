@@ -97,8 +97,6 @@ data class FeePaymentEntity(
     val studentName: String = "",
     @ColumnInfo(name = "amount_paid")
     val amountPaid: Long,
-    @ColumnInfo(name = "payment_method", defaultValue = "''")
-    val paymentMethod: String = "",
     @ColumnInfo(name = "remarks", defaultValue = "''")
     val remarks: String = "",
     @ColumnInfo(name = "received_by", defaultValue = "''")

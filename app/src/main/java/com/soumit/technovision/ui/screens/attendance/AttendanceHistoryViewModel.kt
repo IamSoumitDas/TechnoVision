@@ -185,7 +185,7 @@ class AttendanceHistoryViewModel @javax.inject.Inject constructor(
                         }
                     }
 
-                AttendanceData(records, sMap, augmentedUserMap, teacherMap, fallbackMap)
+                AttendanceData(records, sMap, users, emptyMap(), emptyMap())
             }.let { flow ->
                 if (defaultDispatcher != null) flow.flowOn(defaultDispatcher) else flow
             }.catch { e ->

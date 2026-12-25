@@ -7,7 +7,6 @@ data class FeePaymentModel(
     val studentId: String = "",
     val studentName: String = "",
     val amountPaid: Long = 0L,
-    val paymentMethod: String = "",
     val remarks: String = "",
     val receivedBy: String = "",
     val timestamp: Timestamp? = null

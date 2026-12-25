@@ -969,7 +969,6 @@ fun StudentViewerScreenPreview() {
             studentId = sample.id,
             studentName = sample.fullName,
             amountPaid = 500L,
-            paymentMethod = "UPI",
             remarks = "September fee",
             receivedBy = "Soumit Das",
             timestamp = Timestamp(Date(System.currentTimeMillis() - 2592000000L))

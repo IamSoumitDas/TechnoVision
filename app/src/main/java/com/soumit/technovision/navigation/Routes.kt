@@ -60,9 +60,6 @@ sealed interface Screen {
     data object ActivityHistory : Screen
 
     @Serializable
-    data object DataMigration : Screen
-
-    @Serializable
     data object GiveAttendance : Screen
 
     @Serializable
@@ -105,7 +102,6 @@ object Routes {
     const val UPDATE_DELETE_STUDENT = "update_delete_student/{studentId}"
     const val CLASS_TIMINGS = "class_timings"
     const val ACTIVITY_HISTORY = "activity_history"
-    const val DATA_MIGRATION = "data_migration"
     const val GIVE_ATTENDANCE = "give_attendance"
     const val VERIFY_ATTENDANCE = "verify_attendance"
     const val PAYMENTS = "payments"

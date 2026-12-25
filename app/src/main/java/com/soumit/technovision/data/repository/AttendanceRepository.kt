@@ -164,9 +164,7 @@ class FirestoreAttendanceRepository(
             firestore.runTransaction { transaction ->
                 val snapshot = transaction.get(docRef)
                 if (snapshot.exists() && snapshot.getBoolean("isDeleted") != true) {
-                    val recorder = snapshot.getString("submittedBy")
-                        ?: snapshot.getString("takenBy")
-                        ?: "another user"
+                    val recorder = snapshot.getString("submittedByUid") ?: "another user"
                     throw IllegalStateException("Attendance for this batch has already been recorded by $recorder.")
                 }
 
@@ -325,36 +323,10 @@ class FirestoreAttendanceRepository(
     }
 
     private fun parseAttendance(doc: DocumentSnapshot): AttendanceRecordModel {
-        val submittedBy = doc.getString("submittedBy")
-            ?: doc.getString("submittedByName")
-            ?: doc.getString("teacherName")
-            ?: doc.getString("facultyName")
-            ?: doc.getString("staffName")
-            ?: doc.getString("userName")
-            ?: doc.getString("recordedBy")
-            ?: doc.getString("createdBy")
-            ?: doc.getString("takenBy")?.takeIf { !it.contains("@") }
-            ?: ""
-        val submittedByEmail = doc.getString("submittedByEmail")
-            ?: doc.getString("facultyEmail")
-            ?: doc.getString("teacherEmail")
-            ?: doc.getString("email")
-            ?: doc.getString("userEmail")
-            ?: doc.getString("takenBy")?.takeIf { it.contains("@") }
-            ?: ""
-        val submittedByUid = doc.getString("submittedByUid")
-            ?: doc.getString("teacherId")
-            ?: doc.getString("facultyId")
-            ?: doc.getString("userId")
-            ?: doc.getString("uid")
-            ?: doc.getString("staffId")
-            ?: ""
-
+        val submittedByUid = doc.getString("submittedByUid") ?: ""
         val presentIds = (doc.get("presentStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
         val absentIds = (doc.get("absentStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
         val additionalIds = (doc.get("additionalStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
-        val totalPresent = doc.getSafeLong("totalPresent", -1L).let { if (it >= 0L) it.toInt() else presentIds.size }
-        val totalAbsent = doc.getSafeLong("totalAbsent", -1L).let { if (it >= 0L) it.toInt() else absentIds.size }
 
         return AttendanceRecordModel(
             id = doc.id,
@@ -363,11 +335,11 @@ class FirestoreAttendanceRepository(
             presentStudentIds = presentIds,
             absentStudentIds = absentIds,
             additionalStudentIds = additionalIds,
-            totalPresent = totalPresent,
-            totalAbsent = totalAbsent,
-            submittedBy = submittedBy,
+            totalPresent = presentIds.size,
+            totalAbsent = absentIds.size,
+            submittedBy = "",
             submittedByUid = submittedByUid,
-            submittedByEmail = submittedByEmail,
+            submittedByEmail = "",
             timestamp = doc.getTimestamp("timestamp")
         )
     }
@@ -375,22 +347,14 @@ class FirestoreAttendanceRepository(
     private fun parseTeacherAttendance(doc: DocumentSnapshot): TeacherAttendanceRequestModel {
         return TeacherAttendanceRequestModel(
             id = doc.id,
-            teacherId = doc.getString("teacherId")
-                ?: doc.getString("facultyId")
-                ?: doc.getString("userId")
-                ?: doc.getString("uid")
-                ?: "",
-            teacherName = doc.getString("teacherName")
-                ?: doc.getString("facultyName")
-                ?: doc.getString("name")
-                ?: doc.getString("fullName")
-                ?: "",
+            teacherId = doc.getString("teacherId") ?: "",
+            teacherName = "",
             date = doc.getString("date") ?: "",
             timeSlot = doc.getString("timeSlot") ?: "",
             status = doc.getString("status") ?: "Pending",
             timestamp = doc.getTimestamp("timestamp"),
-            verifiedBy = doc.getString("verifiedByUid") ?: doc.getString("verifiedBy") ?: "",
-            rejectedBy = doc.getString("rejectedByUid") ?: doc.getString("rejectedBy") ?: ""
+            verifiedBy = doc.getString("verifiedByUid") ?: "",
+            rejectedBy = doc.getString("rejectedByUid") ?: ""
         )
     }
 }

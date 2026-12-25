@@ -161,8 +161,20 @@ class ComprehensiveStressAndFuzzingTest {
         override fun getLogsStream(): Flow<List<LogModel>> = flow {
             emit(logs.toList())
         }
-        override fun log(action: String, details: String) {
-            logs.add(LogModel(id = "l_${logs.size + 1}", action = action, details = details, performedBy = "Tester"))
+        override fun log(
+            action: com.soumit.technovision.data.model.AuditAction,
+            targetId: String,
+            meta: Map<String, Any>
+        ) {
+            logs.add(
+                LogModel(
+                    id = "l_${logs.size + 1}",
+                    action = action.displayTitle,
+                    targetId = targetId,
+                    meta = meta,
+                    performedBy = "Tester"
+                )
+            )
         }
     }
 
@@ -529,7 +541,6 @@ class ComprehensiveStressAndFuzzingTest {
                 studentId = "s1",
                 studentName = "Rahul Das",
                 amountPaid = 1200L,
-                paymentMethod = "Cash",
                 remarks = "Term 1"
             )
             val p2 = FeePaymentModel(
@@ -537,7 +548,6 @@ class ComprehensiveStressAndFuzzingTest {
                 studentId = "s1",
                 studentName = "Rahul Das",
                 amountPaid = 800L,
-                paymentMethod = "UPI",
                 remarks = "Term 2"
             )
             feeRepo.payments.addAll(listOf(p1, p2))
