@@ -45,7 +45,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -230,35 +229,29 @@ fun AllStudentsContent(
             )
         }
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = uiState.isRefreshing,
-            onRefresh = onRefresh,
+        val density = LocalDensity.current
+        var headerHeightPx by remember { mutableIntStateOf(0) }
+        var headerOffsetPx by remember { mutableFloatStateOf(0f) }
+
+        val floatingHeaderNestedScroll = remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    val delta = available.y
+                    val newOffset = (headerOffsetPx + delta).coerceIn(-headerHeightPx.toFloat(), 0f)
+                    headerOffsetPx = newOffset
+                    return Offset.Zero
+                }
+            }
+        }
+
+        val headerHeightDp = with(density) { headerHeightPx.toDp() }
+
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .nestedScroll(floatingHeaderNestedScroll)
         ) {
-            val density = LocalDensity.current
-            var headerHeightPx by remember { mutableIntStateOf(0) }
-            var headerOffsetPx by remember { mutableFloatStateOf(0f) }
-
-            val floatingHeaderNestedScroll = remember {
-                object : NestedScrollConnection {
-                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                        val delta = available.y
-                        val newOffset = (headerOffsetPx + delta).coerceIn(-headerHeightPx.toFloat(), 0f)
-                        headerOffsetPx = newOffset
-                        return Offset.Zero
-                    }
-                }
-            }
-
-            val headerHeightDp = with(density) { headerHeightPx.toDp() }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(floatingHeaderNestedScroll)
-            ) {
                 // Content area (behind floating header)
                 val listContentModifier = Modifier
                     .fillMaxSize()
@@ -448,11 +441,10 @@ fun AllStudentsContent(
                         }
                     }
                 }
-                    }
-                }
             }
         }
     }
+}
 }
 
 private val previewScrollStudents: List<StudentModel> by lazy {

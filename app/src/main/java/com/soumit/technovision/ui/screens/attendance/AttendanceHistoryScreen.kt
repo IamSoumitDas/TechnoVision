@@ -624,7 +624,7 @@ fun BatchAttendanceItemCard(
                         color = MaterialTheme.colorScheme.primary
                     )
 
-                    if (teacherName.isNotBlank() && !teacherName.equals("Unknown", ignoreCase = true)) {
+                    if (record.submittedByUid.isNotBlank() && teacherName.isNotBlank()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
