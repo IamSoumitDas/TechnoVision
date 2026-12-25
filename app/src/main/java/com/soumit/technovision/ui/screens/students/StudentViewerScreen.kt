@@ -907,28 +907,6 @@ private fun StudentPaymentHistoryCard(
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium
                                 )
-                                if (payment.paymentMethod.isNotBlank()) {
-                                    Surface(
-                                        color = when (payment.paymentMethod) {
-                                            "UPI" -> MaterialTheme.colorScheme.tertiaryContainer
-                                            "Cash" -> MaterialTheme.colorScheme.secondaryContainer
-                                            else -> MaterialTheme.colorScheme.surfaceVariant
-                                        },
-                                        shape = MaterialTheme.shapes.extraSmall
-                                    ) {
-                                        Text(
-                                            text = payment.paymentMethod,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = when (payment.paymentMethod) {
-                                                "UPI" -> MaterialTheme.colorScheme.onTertiaryContainer
-                                                "Cash" -> MaterialTheme.colorScheme.onSecondaryContainer
-                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
                             }
 
                             Text(

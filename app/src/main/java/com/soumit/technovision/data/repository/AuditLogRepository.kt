@@ -7,6 +7,7 @@ import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.soumit.technovision.data.model.AuditAction
 import com.soumit.technovision.data.model.LogModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +22,7 @@ import java.util.Date
 
 interface AuditLogRepository {
     fun getLogsStream(): Flow<List<LogModel>>
-    fun log(action: String, details: String)
+    fun log(action: AuditAction, targetId: String = "", meta: Map<String, Any> = emptyMap())
     fun clearCache() {}
 }
 
@@ -56,12 +57,12 @@ class FirestoreAuditLogRepository(
 
         val query = if (cursorTs != null) {
             firestore.collection("system_logs")
-                .whereGreaterThan("timestamp", cursorTs)
-                .orderBy("timestamp", Query.Direction.DESCENDING)
+                .whereGreaterThan("ts", cursorTs)
+                .orderBy("ts", Query.Direction.DESCENDING)
                 .limit(MAX_LOGS)
         } else {
             firestore.collection("system_logs")
-                .orderBy("timestamp", Query.Direction.DESCENDING)
+                .orderBy("ts", Query.Direction.DESCENDING)
                 .limit(MAX_LOGS)
         }
 
@@ -80,7 +81,7 @@ class FirestoreAuditLogRepository(
                         if (change.type == DocumentChange.Type.REMOVED) {
                             map.remove(doc.id)
                         } else {
-                            val ts = doc.getTimestamp("timestamp")
+                            val ts = doc.getTimestamp("ts")
                             if (ts != null && !doc.metadata.hasPendingWrites()) {
                                 val currentNewest = newest
                                 if (currentNewest == null ||
@@ -90,11 +91,20 @@ class FirestoreAuditLogRepository(
                                     newest = ts
                                 }
                             }
+                            val code = doc.getString("a").orEmpty()
+                            val parsedAction = AuditAction.fromCode(code)
+                            val targetId = doc.getString("to").orEmpty()
+                            @Suppress("UNCHECKED_CAST")
+                            val meta = (doc.get("m") as? Map<String, Any>) ?: emptyMap()
+                            val formattedDetails = formatCompactDetails(parsedAction, targetId, meta)
+
                             map[doc.id] = LogModel(
                                 id = doc.id,
-                                action = doc.getString("action") ?: "",
-                                details = doc.getString("details") ?: "",
-                                performedBy = doc.getString("performedBy") ?: "",
+                                action = parsedAction?.displayTitle ?: code,
+                                details = formattedDetails,
+                                performedBy = doc.getString("by").orEmpty(),
+                                targetId = targetId,
+                                meta = meta,
                                 timestamp = ts
                             )
                         }
@@ -130,19 +140,19 @@ class FirestoreAuditLogRepository(
             sharedStream ?: buildSharedLogsStream().also { sharedStream = it }
         }
 
-    override fun log(action: String, details: String) {
+    override fun log(action: AuditAction, targetId: String, meta: Map<String, Any>) {
         try {
-            val currentUser = auth.currentUser
-            val performedBy = currentUser?.email ?: currentUser?.uid ?: "System"
-            val expireAt = Timestamp(Date(System.currentTimeMillis() + 90L * 24 * 60 * 60 * 1000)) // 90 days TTL
+            val actorUid = auth.currentUser?.uid ?: "System"
+            val expireAt = Timestamp(Date(System.currentTimeMillis() + 90L * 24 * 60 * 60 * 1000))
 
-            val logData = hashMapOf(
-                "action" to action,
-                "details" to details,
-                "performedBy" to performedBy,
-                "timestamp" to FieldValue.serverTimestamp(),
+            val logData = hashMapOf<String, Any>(
+                "a" to action.code,
+                "by" to actorUid,
+                "ts" to FieldValue.serverTimestamp(),
                 "expireAt" to expireAt
             )
+            if (targetId.isNotBlank()) logData["to"] = targetId
+            if (meta.isNotEmpty()) logData["m"] = meta
 
             firestore.collection("system_logs").add(logData)
                 .addOnFailureListener { e ->
@@ -151,6 +161,29 @@ class FirestoreAuditLogRepository(
         } catch (e: Exception) {
             Log.w("AuditLogRepository", "Error executing audit log: ${e.localizedMessage}")
         }
+    }
+
+    private fun formatCompactDetails(
+        action: AuditAction?,
+        targetId: String,
+        meta: Map<String, Any>
+    ): String {
+        val parts = mutableListOf<String>()
+        if (targetId.isNotBlank()) parts.add("ID: $targetId")
+        meta.forEach { (k, v) ->
+            when (k) {
+                "amt" -> parts.add("₹$v")
+                "date" -> parts.add(v.toString())
+                "slot" -> parts.add("[$v]")
+                "p" -> parts.add("Present: $v")
+                "a" -> parts.add("Absent: $v")
+                "n" -> parts.add("Count: $v")
+                "role" -> parts.add(v.toString())
+                "d" -> parts.add(v.toString())
+                else -> parts.add("$k: $v")
+            }
+        }
+        return if (parts.isNotEmpty()) parts.joinToString(" • ") else action?.displayTitle.orEmpty()
     }
 
     override fun clearCache() {

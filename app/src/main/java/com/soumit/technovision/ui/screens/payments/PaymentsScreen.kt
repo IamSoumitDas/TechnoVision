@@ -90,7 +90,6 @@ private fun shareReceiptOnWhatsApp(context: Context, payment: FeePaymentModel, s
         ------------------------------------
         Student Name: $studentName
         Amount Paid: ₹${payment.amountPaid}
-        Payment Mode: ${payment.paymentMethod}
         Date: $receiptDate
         Received By: ${payment.receivedBy.ifBlank { "Administration" }}
         ${if (payment.remarks.isNotBlank()) "Remarks: ${payment.remarks}\n" else ""}
@@ -121,7 +120,6 @@ fun PaymentsContent(
     onDismissReceiptDialog: () -> Unit = {},
     onShareReceiptWhatsApp: (FeePaymentModel, StudentModel?) -> Unit = { _, _ -> }
 ) {
-    val paymentMethods = listOf("Cash", "UPI", "Bank Transfer", "Other")
 
     // Date Picker Dialog
     if (uiState.showDatePicker) {
@@ -185,7 +183,7 @@ fun PaymentsContent(
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("Student: ${target.studentName.ifBlank { uiState.selectedStudent?.fullName ?: "Student" }}", fontWeight = FontWeight.Bold)
-                            Text("Amount: ₹${target.amountPaid} via ${target.paymentMethod}")
+                            Text("Amount: ₹${target.amountPaid}")
                             Text("Date: $paymentFormattedDate", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                         }
                     }
@@ -269,11 +267,6 @@ fun PaymentsContent(
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "Paid via ${receipt.paymentMethod}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
                     }
@@ -677,34 +670,6 @@ fun PaymentsContent(
                                     .clickable { onSetDatePickerVisible(true) }
                             )
 
-                            ExposedDropdownMenuBox(
-                                expanded = uiState.methodExpanded,
-                                onExpandedChange = onSetMethodExpanded,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                OutlinedTextField(
-                                    value = uiState.selectedMethod,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Payment Method") },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = uiState.methodExpanded) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = uiState.methodExpanded,
-                                    onDismissRequest = { onSetMethodExpanded(false) }
-                                ) {
-                                    paymentMethods.forEach { method ->
-                                        DropdownMenuItem(
-                                            text = { Text(method) },
-                                            onClick = { onMethodChange(method) }
-                                        )
-                                    }
-                                }
-                            }
-
                             OutlinedTextField(
                                 value = uiState.remarks,
                                 onValueChange = onRemarksChange,
@@ -945,27 +910,6 @@ fun PaymentHistoryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Surface(
-                        color = when (payment.paymentMethod) {
-                            "UPI" -> MaterialTheme.colorScheme.tertiaryContainer
-                            "Cash" -> MaterialTheme.colorScheme.secondaryContainer
-                            else -> MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        shape = MaterialTheme.shapes.extraSmall
-                    ) {
-                        Text(
-                            text = payment.paymentMethod,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            color = when (payment.paymentMethod) {
-                                "UPI" -> MaterialTheme.colorScheme.onTertiaryContainer
-                                "Cash" -> MaterialTheme.colorScheme.onSecondaryContainer
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)

@@ -176,11 +176,7 @@ class FirestoreAttendanceRepository(
                     "presentStudentIds" to record.presentStudentIds,
                     "absentStudentIds" to record.absentStudentIds,
                     "additionalStudentIds" to record.additionalStudentIds,
-                    "totalPresent" to record.totalPresent,
-                    "totalAbsent" to record.totalAbsent,
-                    "submittedBy" to record.submittedBy,
                     "submittedByUid" to record.submittedByUid,
-                    "submittedByEmail" to record.submittedByEmail,
                     "timestamp" to (record.timestamp ?: serverNow),
                     "updatedAt" to serverNow,
                     "isDeleted" to false
@@ -249,7 +245,6 @@ class FirestoreAttendanceRepository(
         return try {
             val data = hashMapOf(
                 "teacherId" to request.teacherId,
-                "teacherName" to request.teacherName,
                 "date" to request.date,
                 "timeSlot" to request.timeSlot,
                 "status" to "Pending",
@@ -274,9 +269,11 @@ class FirestoreAttendanceRepository(
     override suspend fun verifyTeacherAttendance(requestId: String, verifiedBy: String): Result<Unit> {
         return try {
             val nowMs = System.currentTimeMillis()
+            val verifiedByUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+                ?: verifiedBy
             val updates = mapOf(
                 "status" to "Verified",
-                "verifiedBy" to verifiedBy,
+                "verifiedByUid" to verifiedByUid,
                 "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
             )
             firestore.collection("teacher_attendance").document(requestId).update(updates).await()
@@ -303,9 +300,11 @@ class FirestoreAttendanceRepository(
         }
         return try {
             val nowMs = System.currentTimeMillis()
+            val rejectedByUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+                ?: rejectedBy
             val updates = mapOf(
                 "status" to "Rejected",
-                "rejectedBy" to rejectedBy,
+                "rejectedByUid" to rejectedByUid,
                 "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
             )
             firestore.collection("teacher_attendance").document(requestId).update(updates).await()
@@ -351,15 +350,21 @@ class FirestoreAttendanceRepository(
             ?: doc.getString("staffId")
             ?: ""
 
+        val presentIds = (doc.get("presentStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+        val absentIds = (doc.get("absentStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+        val additionalIds = (doc.get("additionalStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+        val totalPresent = doc.getSafeLong("totalPresent", -1L).let { if (it >= 0L) it.toInt() else presentIds.size }
+        val totalAbsent = doc.getSafeLong("totalAbsent", -1L).let { if (it >= 0L) it.toInt() else absentIds.size }
+
         return AttendanceRecordModel(
             id = doc.id,
             date = doc.getString("date") ?: "",
             timeSlot = doc.getString("timeSlot") ?: "",
-            presentStudentIds = (doc.get("presentStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
-            absentStudentIds = (doc.get("absentStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
-            additionalStudentIds = (doc.get("additionalStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
-            totalPresent = doc.getSafeLong("totalPresent", 0L).toInt(),
-            totalAbsent = doc.getSafeLong("totalAbsent", 0L).toInt(),
+            presentStudentIds = presentIds,
+            absentStudentIds = absentIds,
+            additionalStudentIds = additionalIds,
+            totalPresent = totalPresent,
+            totalAbsent = totalAbsent,
             submittedBy = submittedBy,
             submittedByUid = submittedByUid,
             submittedByEmail = submittedByEmail,
@@ -384,8 +389,8 @@ class FirestoreAttendanceRepository(
             timeSlot = doc.getString("timeSlot") ?: "",
             status = doc.getString("status") ?: "Pending",
             timestamp = doc.getTimestamp("timestamp"),
-            verifiedBy = doc.getString("verifiedBy") ?: "",
-            rejectedBy = doc.getString("rejectedBy") ?: ""
+            verifiedBy = doc.getString("verifiedByUid") ?: doc.getString("verifiedBy") ?: "",
+            rejectedBy = doc.getString("rejectedByUid") ?: doc.getString("rejectedBy") ?: ""
         )
     }
 }

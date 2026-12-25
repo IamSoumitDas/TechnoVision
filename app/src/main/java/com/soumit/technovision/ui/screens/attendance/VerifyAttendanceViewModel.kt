@@ -120,8 +120,9 @@ class VerifyAttendanceViewModel @javax.inject.Inject constructor(
             val result = attendanceRepository.verifyTeacherAttendance(request.id, adminName)
             if (result.isSuccess) {
                 auditLogRepository.log(
-                    action = "Attendance Verified",
-                    details = "Approved time slot [${request.timeSlot}] for faculty ${request.teacherName} on date ${request.date} (Verified by $adminName)"
+                    action = com.soumit.technovision.data.model.AuditAction.TATT_OK,
+                    targetId = request.teacherId,
+                    meta = mapOf("date" to request.date, "slot" to request.timeSlot)
                 )
                 _uiState.update { state ->
                     val updatedList = state.requests.map {
@@ -157,8 +158,9 @@ class VerifyAttendanceViewModel @javax.inject.Inject constructor(
             val result = attendanceRepository.rejectTeacherAttendance(request.id, adminName)
             if (result.isSuccess) {
                 auditLogRepository.log(
-                    action = "Attendance Rejected",
-                    details = "Rejected time slot [${request.timeSlot}] for faculty ${request.teacherName} on date ${request.date} (Rejected by $adminName)"
+                    action = com.soumit.technovision.data.model.AuditAction.TATT_NO,
+                    targetId = request.teacherId,
+                    meta = mapOf("date" to request.date, "slot" to request.timeSlot)
                 )
                 _uiState.update { state ->
                     val updatedList = state.requests.map {

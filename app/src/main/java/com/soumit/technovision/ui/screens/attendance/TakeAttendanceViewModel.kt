@@ -370,10 +370,14 @@ class TakeAttendanceViewModel @javax.inject.Inject constructor(
         viewModelScope.launch {
             val result = attendanceRepository.saveBatchAttendance(record)
             if (result.isSuccess) {
-                val extraInfo = if (extraIds.isNotEmpty()) " (${extraIds.size} out of schedule)" else ""
                 auditLogRepository.log(
-                    action = "Batch Attendance Saved",
-                    details = "Recorded attendance for ${state.currentDate} [${state.selectedTimeSlot}]. Present: ${presentIds.size}, Absent: ${absentIds.size}$extraInfo (by $resolvedName)"
+                    action = com.soumit.technovision.data.model.AuditAction.ATT_SAVED,
+                    meta = mapOf(
+                        "date" to state.currentDate,
+                        "slot" to state.selectedTimeSlot,
+                        "p" to presentIds.size,
+                        "a" to absentIds.size
+                    )
                 )
                 updateState {
                     it.copy(

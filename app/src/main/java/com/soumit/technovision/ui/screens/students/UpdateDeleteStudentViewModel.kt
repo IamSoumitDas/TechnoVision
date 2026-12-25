@@ -205,8 +205,8 @@ class UpdateDeleteStudentViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.update { it.copy(isUpdating = false, userMessage = "Profile updated") }
                     auditLogRepository.log(
-                        action = "Student Profile Updated",
-                        details = "Updated profile record for student: ${s.fullName.trim()} (ID: $studentId)"
+                        action = com.soumit.technovision.data.model.AuditAction.STU_EDIT,
+                        targetId = studentId
                     )
                     onSuccess()
                 },
@@ -234,8 +234,8 @@ class UpdateDeleteStudentViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.update { it.copy(isDeleting = false, userMessage = "Student removed") }
                     auditLogRepository.log(
-                        action = "Student Deleted",
-                        details = "Deleted student record (ID: $studentId, Name: ${s.fullName})"
+                        action = com.soumit.technovision.data.model.AuditAction.STU_DEL,
+                        targetId = studentId
                     )
                     onSuccess()
                 },

@@ -195,8 +195,8 @@ class SessionEndViewModel @Inject constructor(
                 val completed = actions.count { it.outcome == SessionEndOutcome.COMPLETE }
                 val droppedOut = actions.count { it.outcome == SessionEndOutcome.DROP_OUT }
                 auditLogRepository.log(
-                    action = "Session End Completed",
-                    details = "${state.selectedSchool.name}: $count updated ($continuing continuing 12m, $withBreak exam break 11m, $completed completed, $droppedOut dropped out) → $nextYearTrimmed"
+                    action = com.soumit.technovision.data.model.AuditAction.SESSION_END,
+                    meta = mapOf("school" to state.selectedSchool.name, "n" to count)
                 )
             }
             _uiState.update {

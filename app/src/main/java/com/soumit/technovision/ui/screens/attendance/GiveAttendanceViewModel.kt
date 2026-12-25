@@ -169,8 +169,9 @@ class GiveAttendanceViewModel @javax.inject.Inject constructor(
             val result = attendanceRepository.submitTeacherAttendanceRequest(req)
             if (result.isSuccess) {
                 auditLogRepository.log(
-                    action = "Faculty Attendance Requested",
-                    details = "Submitted verification request for [${state.selectedTimeSlot}] on ${state.selectedDateStr} (Faculty: $teacherName)"
+                    action = com.soumit.technovision.data.model.AuditAction.TATT_REQ,
+                    targetId = req.teacherId,
+                    meta = mapOf("date" to state.selectedDateStr, "slot" to state.selectedTimeSlot)
                 )
                 _uiState.update {
                     it.copy(

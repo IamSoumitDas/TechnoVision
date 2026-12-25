@@ -163,8 +163,13 @@ class FirestoreEnquiryRepository(
             }
 
             auditLogRepository?.log(
-                action = if (enquiry.id.isBlank()) "CREATE_ENQUIRY" else "UPDATE_ENQUIRY",
-                details = "Enquiry: ${updatedEnquiry.name} (${updatedEnquiry.phone}) - Course: ${updatedEnquiry.courseOrClass}, Status: ${updatedEnquiry.status}"
+                action = if (enquiry.id.isBlank()) {
+                    com.soumit.technovision.data.model.AuditAction.ENQ_ADD
+                } else {
+                    com.soumit.technovision.data.model.AuditAction.ENQ_EDIT
+                },
+                targetId = enquiryId,
+                meta = mapOf("status" to updatedEnquiry.status)
             )
             return Result.success(enquiryId)
         } catch (e: Exception) {
@@ -190,8 +195,8 @@ class FirestoreEnquiryRepository(
                 kotlinx.coroutines.withTimeoutOrNull(2500L) { task.await() }
             }
             auditLogRepository?.log(
-                action = "DELETE_ENQUIRY",
-                details = "Deleted enquiry $enquiryName ($enquiryId)"
+                action = com.soumit.technovision.data.model.AuditAction.ENQ_DEL,
+                targetId = enquiryId
             )
         } catch (e: Exception) {
             Log.w(TAG, "Offline deletion for enquiry $enquiryId", e)
@@ -217,8 +222,8 @@ class FirestoreEnquiryRepository(
                 }
             }
             auditLogRepository?.log(
-                action = "BULK_DELETE_ENQUIRIES",
-                details = "Permanently deleted ${enquiryIds.size} enquiries from Firestore"
+                action = com.soumit.technovision.data.model.AuditAction.ENQ_BULK_DEL,
+                meta = mapOf("n" to enquiryIds.size)
             )
             Result.success(enquiryIds.size)
         } catch (e: Exception) {
@@ -244,8 +249,8 @@ class FirestoreEnquiryRepository(
                 }
             }
             auditLogRepository?.log(
-                action = "BULK_DELETE_CALL_LOGS",
-                details = "Permanently deleted ${callLogIds.size} call logs from Firestore"
+                action = com.soumit.technovision.data.model.AuditAction.CALL_BULK_DEL,
+                meta = mapOf("n" to callLogIds.size)
             )
             Result.success(callLogIds.size)
         } catch (e: Exception) {
@@ -285,8 +290,9 @@ class FirestoreEnquiryRepository(
                 kotlinx.coroutines.withTimeoutOrNull(2500L) { task.await() }
             }
             auditLogRepository?.log(
-                action = "CONVERT_ENQUIRY",
-                details = "Enquiry ${existing.name} converted to enrolled student (ID: $studentId)"
+                action = com.soumit.technovision.data.model.AuditAction.ENQ_CONVERT,
+                targetId = studentId,
+                meta = mapOf("enqId" to enquiryId)
             )
         } catch (e: Exception) {
             Log.w(TAG, "Offline mark admitted for enquiry $enquiryId", e)
@@ -350,8 +356,8 @@ class FirestoreEnquiryRepository(
             }
 
             auditLogRepository?.log(
-                action = "BULK_IMPORT_ENQUIRIES",
-                details = "Bulk imported ${entities.size} student phone numbers"
+                action = com.soumit.technovision.data.model.AuditAction.ENQ_IMPORT,
+                meta = mapOf("n" to entities.size)
             )
         } catch (e: Exception) {
             Log.w(TAG, "Offline bulk import: saved ${entities.size} entities locally, Firestore sync deferred", e)
@@ -438,14 +444,11 @@ class FirestoreEnquiryRepository(
         // 3. Push Call to Firestore
         try {
             val map = hashMapOf(
-                "id" to updatedCall.id,
                 "enquiryId" to updatedCall.enquiryId,
-                "enquiryName" to updatedCall.enquiryName,
                 "phone" to updatedCall.phone,
                 "callType" to updatedCall.callType,
                 "outcome" to updatedCall.outcome,
                 "notes" to updatedCall.notes,
-                "callerStaffName" to updatedCall.callerStaffName,
                 "callerStaffId" to updatedCall.callerStaffId,
                 "timestamp" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp(),
@@ -457,8 +460,9 @@ class FirestoreEnquiryRepository(
             }
 
             auditLogRepository?.log(
-                action = "LOG_CALL",
-                details = "${updatedCall.callType} call with ${updatedCall.enquiryName} (${updatedCall.phone}) - Outcome: ${updatedCall.outcome}"
+                action = com.soumit.technovision.data.model.AuditAction.CALL_LOG,
+                targetId = updatedCall.enquiryId,
+                meta = mapOf("type" to updatedCall.callType, "out" to updatedCall.outcome)
             )
             return Result.success(callId)
         } catch (e: Exception) {

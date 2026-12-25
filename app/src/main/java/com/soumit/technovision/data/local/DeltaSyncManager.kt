@@ -804,9 +804,8 @@ class DeltaSyncManager(
             studentId = doc.getString("studentId") ?: "",
             studentName = doc.getString("studentName") ?: "",
             amountPaid = doc.getSafeLong("amountPaid", 0L),
-            paymentMethod = doc.getString("paymentMethod") ?: "",
             remarks = doc.getString("remarks") ?: "",
-            receivedBy = doc.getString("receivedBy") ?: "",
+            receivedBy = doc.getString("receivedByUid") ?: doc.getString("receivedBy") ?: "",
             timestamp = doc.getTimestamp("timestamp")
         )
     }
@@ -836,16 +835,21 @@ class DeltaSyncManager(
             ?: doc.getString("uid")
             ?: doc.getString("staffId")
             ?: ""
+        val presentIds = (doc.get("presentStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+        val absentIds = (doc.get("absentStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+        val additionalIds = (doc.get("additionalStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+        val totalPresent = doc.getSafeLong("totalPresent", -1L).let { if (it >= 0L) it.toInt() else presentIds.size }
+        val totalAbsent = doc.getSafeLong("totalAbsent", -1L).let { if (it >= 0L) it.toInt() else absentIds.size }
 
         return AttendanceRecordModel(
             id = doc.id,
             date = doc.getString("date") ?: "",
             timeSlot = doc.getString("timeSlot") ?: "",
-            presentStudentIds = (doc.get("presentStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
-            absentStudentIds = (doc.get("absentStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
-            additionalStudentIds = (doc.get("additionalStudentIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
-            totalPresent = doc.getSafeLong("totalPresent", 0L).toInt(),
-            totalAbsent = doc.getSafeLong("totalAbsent", 0L).toInt(),
+            presentStudentIds = presentIds,
+            absentStudentIds = absentIds,
+            additionalStudentIds = additionalIds,
+            totalPresent = totalPresent,
+            totalAbsent = totalAbsent,
             submittedBy = submittedBy,
             submittedByUid = submittedByUid,
             submittedByEmail = submittedByEmail,
@@ -870,8 +874,8 @@ class DeltaSyncManager(
             timeSlot = doc.getString("timeSlot") ?: "",
             status = doc.getString("status") ?: "Pending",
             timestamp = doc.getTimestamp("timestamp"),
-            verifiedBy = doc.getString("verifiedBy") ?: "",
-            rejectedBy = doc.getString("rejectedBy") ?: ""
+            verifiedBy = doc.getString("verifiedByUid") ?: doc.getString("verifiedBy") ?: "",
+            rejectedBy = doc.getString("rejectedByUid") ?: doc.getString("rejectedBy") ?: ""
         )
     }
 

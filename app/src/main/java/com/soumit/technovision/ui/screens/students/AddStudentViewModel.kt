@@ -159,8 +159,8 @@ class AddStudentViewModel @Inject constructor(
                 onSuccess = { newId ->
                     _uiState.update { it.copy(isLoading = false, enrolledStudentId = newId) }
                     auditLogRepository.log(
-                        action = "Student Enrolled",
-                        details = "New student registered: ${s.fullName.trim()} (ID: $newId)"
+                        action = com.soumit.technovision.data.model.AuditAction.STU_ADD,
+                        targetId = newId
                     )
                     // Auto-link and mark enquiry as Admitted if linked
                     val enquiryId = s.linkedEnquiryId

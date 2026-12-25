@@ -111,8 +111,8 @@ class ManageStaffViewModel @javax.inject.Inject constructor(
                         )
                     }
                     auditLogRepository.log(
-                        action = "Staff Added",
-                        details = "Registered new $role: ${fullName.trim()} (${email.trim()})"
+                        action = com.soumit.technovision.data.model.AuditAction.STAFF_ADD,
+                        meta = mapOf("role" to role)
                     )
                     onSuccess()
                 },
@@ -159,8 +159,9 @@ class ManageStaffViewModel @javax.inject.Inject constructor(
                         )
                     }
                     auditLogRepository.log(
-                        action = "Staff Updated",
-                        details = "Updated staff record: ${fullName.trim()} ($role)"
+                        action = com.soumit.technovision.data.model.AuditAction.STAFF_EDIT,
+                        targetId = id,
+                        meta = mapOf("role" to role)
                     )
                     onSuccess()
                 },
@@ -196,8 +197,8 @@ class ManageStaffViewModel @javax.inject.Inject constructor(
                         )
                     }
                     auditLogRepository.log(
-                        action = "Staff Deleted",
-                        details = "Deleted staff record: ${staff.fullName} (${staff.email})"
+                        action = com.soumit.technovision.data.model.AuditAction.STAFF_DEL,
+                        targetId = staff.id
                     )
                     onSuccess()
                 },

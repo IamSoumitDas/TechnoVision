@@ -136,13 +136,12 @@ class FirestoreFeeRepository(
             val now = Timestamp.now()
             val nowMs = now.toDate().time
             val serverNow = FieldValue.serverTimestamp()
+            val receivedByUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
             val paymentData = hashMapOf(
                 "studentId" to payment.studentId,
-                "studentName" to payment.studentName,
                 "amountPaid" to payment.amountPaid,
-                "paymentMethod" to payment.paymentMethod,
                 "remarks" to payment.remarks,
-                "receivedBy" to payment.receivedBy,
+                "receivedByUid" to receivedByUid,
                 "timestamp" to (payment.timestamp ?: serverNow),
                 "updatedAt" to serverNow,
                 "isDeleted" to false
@@ -249,9 +248,8 @@ class FirestoreFeeRepository(
             studentId = doc.getString("studentId") ?: "",
             studentName = doc.getString("studentName") ?: "",
             amountPaid = doc.getSafeLong("amountPaid", 0L),
-            paymentMethod = doc.getString("paymentMethod") ?: "",
             remarks = doc.getString("remarks") ?: "",
-            receivedBy = doc.getString("receivedBy") ?: "",
+            receivedBy = doc.getString("receivedByUid") ?: doc.getString("receivedBy") ?: "",
             timestamp = doc.getTimestamp("timestamp")
         )
     }

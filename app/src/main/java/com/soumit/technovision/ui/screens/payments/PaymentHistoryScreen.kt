@@ -69,7 +69,6 @@ fun PaymentHistoryContent(
     onSetPaymentToDelete: (FeePaymentModel?) -> Unit,
     onConfirmDeletePayment: () -> Unit
 ) {
-    val paymentMethods = listOf("All", "UPI", "Cash", "Bank Transfer", "Other")
 
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
 
@@ -140,7 +139,7 @@ fun PaymentHistoryContent(
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("Student: $targetStudentName", fontWeight = FontWeight.Bold)
-                            Text("Amount: ₹${target.amountPaid} via ${target.paymentMethod}")
+                            Text("Amount: ₹${target.amountPaid}")
                             Text("Date: $paymentFormattedDate", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                             if (target.receivedBy.isNotBlank()) {
                                 Text("Collected by: ${target.receivedBy}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
@@ -302,24 +301,6 @@ fun PaymentHistoryContent(
                 singleLine = true,
                 shape = MaterialTheme.shapes.medium
             )
-
-            // Method Filter Chips Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                paymentMethods.forEach { method ->
-                    FilterChip(
-                        selected = uiState.selectedMethodFilter == method,
-                        onClick = { onMethodFilterChange(method) },
-                        label = { Text(method, style = MaterialTheme.typography.labelSmall) },
-                        modifier = Modifier
-                    )
-                }
-            }
 
             // Main Content Area
             if (uiState.isLoading) {

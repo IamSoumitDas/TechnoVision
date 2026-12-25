@@ -87,13 +87,12 @@ class PaymentHistoryViewModel @javax.inject.Inject constructor(
             return state.paymentHistory
         }
         return state.paymentHistory.filter { payment ->
-            val matchesMethod = methodFilter == "All" || payment.paymentMethod.equals(methodFilter, ignoreCase = true)
+            val matchesMethod = true
             val student = sMap[payment.studentId]
             val matchesQuery = q.isBlank() ||
                     payment.studentName.contains(q, ignoreCase = true) ||
                     payment.remarks.contains(q, ignoreCase = true) ||
                     payment.receivedBy.contains(q, ignoreCase = true) ||
-                    payment.paymentMethod.contains(q, ignoreCase = true) ||
                     payment.amountPaid.toString().contains(q) ||
                     (student?.fullName?.contains(q, ignoreCase = true) == true) ||
                     (student?.studentClass?.contains(q, ignoreCase = true) == true) ||
@@ -177,8 +176,9 @@ class PaymentHistoryViewModel @javax.inject.Inject constructor(
             val result = feeRepository.deletePayment(target.id)
             if (result.isSuccess) {
                 auditLogRepository.log(
-                    action = "Payment Receipt Deleted",
-                    details = "Deleted payment of ₹${target.amountPaid} (${target.paymentMethod}) for student: $studentName"
+                    action = com.soumit.technovision.data.model.AuditAction.FEE_DEL,
+                    targetId = target.studentId,
+                    meta = mapOf("amt" to target.amountPaid)
                 )
                 _uiState.update {
                     it.copy(

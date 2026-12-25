@@ -303,7 +303,6 @@ class PaymentsViewModel @javax.inject.Inject constructor(
                 studentId = student.id,
                 studentName = student.fullName,
                 amountPaid = amount,
-                paymentMethod = state.selectedMethod,
                 remarks = state.remarks.trim(),
                 receivedBy = receivedBy,
                 timestamp = paymentTimestamp
@@ -312,8 +311,9 @@ class PaymentsViewModel @javax.inject.Inject constructor(
             val result = feeRepository.recordPayment(payment)
             if (result.isSuccess) {
                 auditLogRepository.log(
-                    action = "Payment Recorded",
-                    details = "Recorded payment of ₹$amount (${state.selectedMethod}) for student: ${student.fullName}"
+                    action = com.soumit.technovision.data.model.AuditAction.FEE_ADD,
+                    targetId = student.id,
+                    meta = mapOf("amt" to amount)
                 )
                 _uiState.update {
                     it.copy(
@@ -352,8 +352,9 @@ class PaymentsViewModel @javax.inject.Inject constructor(
             val result = feeRepository.deletePayment(target.id)
             if (result.isSuccess) {
                 auditLogRepository.log(
-                    action = "Payment Receipt Deleted",
-                    details = "Deleted payment of ₹${target.amountPaid} (${target.paymentMethod}) for student: $studentName"
+                    action = com.soumit.technovision.data.model.AuditAction.FEE_DEL,
+                    targetId = target.studentId,
+                    meta = mapOf("amt" to target.amountPaid)
                 )
                 _uiState.update {
                     it.copy(

@@ -33,6 +33,7 @@ import com.soumit.technovision.data.model.PortalAction
 import com.soumit.technovision.data.model.PortalSectionModel
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
 import com.soumit.technovision.ui.screens.activityhistory.ActivityHistoryScreen
+import com.soumit.technovision.ui.screens.migration.DataMigrationScreen
 import com.soumit.technovision.ui.screens.attendance.AttendanceHistoryScreen
 import com.soumit.technovision.ui.screens.attendance.AttendanceRecordScreen
 import com.soumit.technovision.ui.screens.attendance.GiveAttendanceScreen
@@ -314,6 +315,7 @@ fun AppNavHost(
                         title = "System",
                         actions = listOf(
                             PortalAction("Activity History", "Center activity & audit trail", Icons.Default.History) { navController.navigate(Screen.ActivityHistory) },
+                            PortalAction("Data Migration", "Normalize legacy Firestore IDs", Icons.Default.Sync) { navController.navigate(Screen.DataMigration) },
                             PortalAction("Settings", "Preferences, sync & account", Icons.Default.Settings) { navController.navigate(Screen.Settings) },
                             PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { navController.navigate(Screen.Update) }
                         )
@@ -349,6 +351,7 @@ fun AppNavHost(
                         title = "System",
                         actions = listOf(
                             PortalAction("Activity History", "Center activity & audit trail", Icons.Default.History) { navController.navigate(Screen.ActivityHistory) },
+                            PortalAction("Data Migration", "Normalize legacy Firestore IDs", Icons.Default.Sync) { navController.navigate(Screen.DataMigration) },
                             PortalAction("Settings", "Preferences, sync & account", Icons.Default.Settings) { navController.navigate(Screen.Settings) },
                             PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { navController.navigate(Screen.Update) }
                         )
@@ -393,6 +396,7 @@ fun AppNavHost(
                         title = "System",
                         actions = listOf(
                             PortalAction("Activity History", "Center activity & audit trail", Icons.Default.History) { navController.navigate(Screen.ActivityHistory) },
+                            PortalAction("Data Migration", "Normalize legacy Firestore IDs", Icons.Default.Sync) { navController.navigate(Screen.DataMigration) },
                             PortalAction("Settings", "Preferences, sync & account", Icons.Default.Settings) { navController.navigate(Screen.Settings) },
                             PortalAction("Update", "Check & download releases", Icons.Default.SystemUpdate) { navController.navigate(Screen.Update) }
                         )
@@ -509,6 +513,10 @@ fun AppNavHost(
 
         composable<Screen.ActivityHistory> {
             ActivityHistoryScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable<Screen.DataMigration> {
+            DataMigrationScreen(onBack = { navController.popBackStack() })
         }
 
         composable<Screen.GiveAttendance> {
