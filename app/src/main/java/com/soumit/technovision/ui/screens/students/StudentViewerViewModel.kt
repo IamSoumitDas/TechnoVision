@@ -9,6 +9,7 @@ import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.data.repository.AuthRepository
 import com.soumit.technovision.data.repository.FeeRepository
 import com.soumit.technovision.data.repository.SessionHistoryEntry
+import com.soumit.technovision.data.repository.StaffRepository
 import com.soumit.technovision.data.repository.StudentRepository
 import com.soumit.technovision.navigation.Screen
 import com.soumit.technovision.util.BillingUtils
@@ -53,7 +54,8 @@ class StudentViewerViewModel @Inject constructor(
     private val studentRepository: StudentRepository,
     private val feeRepository: FeeRepository,
     private val defaultDispatcher: CoroutineDispatcher,
-    private val authRepository: AuthRepository? = null
+    private val authRepository: AuthRepository? = null,
+    private val staffRepository: StaffRepository? = null
 ) : ViewModel() {
 
     private val studentId: String = savedStateHandle.get<String>("studentId")
@@ -95,13 +97,24 @@ class StudentViewerViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            val usersFlow = staffRepository?.getUsersMapStream()?.catch { emit(emptyMap()) }
+                ?: kotlinx.coroutines.flow.flowOf(emptyMap())
             combine(
                 studentRepository.getStudentStream(studentId),
-                feeRepository.getPaymentsForStudentStream(studentId)
-            ) { student, payments ->
+                feeRepository.getPaymentsForStudentStream(studentId),
+                usersFlow
+            ) { student, payments, usersMap ->
                 if (student != null) {
                     val sessionDues = BillingUtils.calculateSessionDues(student)
-                    val sortedPayments = payments.sortedByDescending { it.timestamp?.seconds ?: 0L }
+                    val sortedPayments = payments
+                        .sortedByDescending { it.timestamp?.seconds ?: 0L }
+                        .map { p ->
+                            p.copy(
+                                receivedBy = usersMap[p.receivedBy]
+                                    ?: usersMap[p.receivedBy.lowercase()]
+                                    ?: p.receivedBy
+                            )
+                        }
                     val paid = sortedPayments.sumOf { it.amountPaid }
                     StudentViewerUiState(
                         student = student,

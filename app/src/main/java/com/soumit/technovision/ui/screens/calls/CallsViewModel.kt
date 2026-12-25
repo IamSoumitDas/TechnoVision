@@ -245,7 +245,8 @@ data class BulkImportPreview(
 @HiltViewModel
 class CallsViewModel @Inject constructor(
     private val enquiryRepository: EnquiryRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val staffRepository: com.soumit.technovision.data.repository.StaffRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CallsUiState())
@@ -256,15 +257,43 @@ class CallsViewModel @Inject constructor(
         loadCurrentStaff()
     }
 
+    private var rawEnquiries: List<EnquiryModel> = emptyList()
+    private var rawCallLogs: List<CallLogModel> = emptyList()
+    private var usersMap: Map<String, String> = emptyMap()
+
+    private fun publishResolvedCallLogs() {
+        val enqMap = rawEnquiries.associateBy { it.id }
+        val resolved = rawCallLogs.map { call ->
+            call.copy(
+                enquiryName = enqMap[call.enquiryId]?.name ?: call.enquiryName,
+                callerStaffName = usersMap[call.callerStaffId]
+                    ?: usersMap[call.callerStaffId.lowercase()]
+                    ?: call.callerStaffName
+            )
+        }
+        _uiState.update { it.copy(callLogs = resolved) }
+    }
+
     private fun loadData() {
         viewModelScope.launch {
             enquiryRepository.getEnquiriesStream().collect { list ->
+                rawEnquiries = list
                 _uiState.update { it.copy(enquiries = list) }
+                publishResolvedCallLogs()
             }
         }
         viewModelScope.launch {
             enquiryRepository.getCallLogsStream().collect { list ->
-                _uiState.update { it.copy(callLogs = list) }
+                rawCallLogs = list
+                publishResolvedCallLogs()
+            }
+        }
+        if (staffRepository != null) {
+            viewModelScope.launch {
+                staffRepository.getUsersMapStream().collect { map ->
+                    usersMap = map
+                    publishResolvedCallLogs()
+                }
             }
         }
     }

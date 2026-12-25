@@ -67,11 +67,31 @@ class PaymentsViewModel @javax.inject.Inject constructor(
     private var searchJob: Job? = null
     private var isStudentsLoaded = false
     private var isRoleLoaded = false
+    private var usersMap: Map<String, String> = emptyMap()
 
     init {
         loadUserRole()
         loadStudents()
+        observeUsersMap()
         observeNetwork()
+    }
+
+    private fun observeUsersMap() {
+        viewModelScope.launch {
+            staffRepository.getUsersMapStream()
+                .catch { }
+                .collect { map ->
+                    usersMap = map
+                    _uiState.update { state ->
+                        if (state.paymentHistory.isEmpty()) state
+                        else state.copy(
+                            paymentHistory = state.paymentHistory.map { p ->
+                                p.copy(receivedBy = map[p.receivedBy] ?: map[p.receivedBy.lowercase()] ?: p.receivedBy)
+                            }
+                        )
+                    }
+                }
+        }
     }
 
     private fun observeNetwork() {
@@ -184,10 +204,17 @@ class PaymentsViewModel @javax.inject.Inject constructor(
                     _uiState.update { it.copy(userMessage = "Error loading payment history: ${e.localizedMessage}") }
                 }
                 .collect { history ->
-                    val sum = history.sumOf { it.amountPaid }
+                    val resolved = history.map { p ->
+                        p.copy(
+                            receivedBy = usersMap[p.receivedBy]
+                                ?: usersMap[p.receivedBy.lowercase()]
+                                ?: p.receivedBy
+                        )
+                    }
+                    val sum = resolved.sumOf { it.amountPaid }
                     _uiState.update {
                         it.copy(
-                            paymentHistory = history,
+                            paymentHistory = resolved,
                             totalPaid = sum
                         )
                     }

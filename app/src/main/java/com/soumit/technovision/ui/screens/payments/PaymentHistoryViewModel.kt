@@ -39,7 +39,8 @@ class PaymentHistoryViewModel @javax.inject.Inject constructor(
     private val authRepository: AuthRepository,
     private val auditLogRepository: AuditLogRepository,
     private val defaultDispatcher: CoroutineDispatcher,
-    private val networkMonitor: com.soumit.technovision.util.NetworkMonitor? = null
+    private val networkMonitor: com.soumit.technovision.util.NetworkMonitor? = null,
+    private val staffRepository: com.soumit.technovision.data.repository.StaffRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PaymentHistoryUiState())
@@ -116,12 +117,23 @@ class PaymentHistoryViewModel @javax.inject.Inject constructor(
 
     private fun observeData() {
         viewModelScope.launch {
+            val usersFlow = staffRepository?.getUsersMapStream()?.catch { emit(emptyMap()) }
+                ?: kotlinx.coroutines.flow.flowOf(emptyMap())
             combine(
                 feeRepository.getFeePaymentsStream(),
-                studentRepository.getStudentsStream()
-            ) { payments, students ->
+                studentRepository.getStudentsStream(),
+                usersFlow
+            ) { payments, students, usersMap ->
                 val sMap = students.associateBy { it.id }
-                Pair(payments, sMap)
+                val resolvedPayments = payments.map { p ->
+                    p.copy(
+                        studentName = sMap[p.studentId]?.fullName ?: p.studentName,
+                        receivedBy = usersMap[p.receivedBy]
+                            ?: usersMap[p.receivedBy.lowercase()]
+                            ?: p.receivedBy
+                    )
+                }
+                Pair(resolvedPayments, sMap)
             }.flowOn(defaultDispatcher)
             .catch { e ->
                 isDataLoaded = true
