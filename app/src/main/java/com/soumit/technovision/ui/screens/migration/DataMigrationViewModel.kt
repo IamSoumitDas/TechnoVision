@@ -116,7 +116,7 @@ class DataMigrationViewModel @Inject constructor(
         val nameToUid = mutableMapOf<String, String>()
         val validUids = mutableSetOf<String>()
 
-        val staffSnap = firestore.collection("staff").get().await()
+        val staffSnap = firestore.collection("users").get().await()
         for (doc in staffSnap.documents) {
             val uid = doc.id
             validUids.add(uid)
