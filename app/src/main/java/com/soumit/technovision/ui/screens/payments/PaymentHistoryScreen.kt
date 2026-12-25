@@ -206,12 +206,6 @@ fun PaymentHistoryContent(
                 .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (!uiState.isOnline) {
-                com.soumit.technovision.ui.common.OfflineWarningBanner(
-                    message = "Payment history is available offline. Deleting a receipt requires internet."
-                )
-            }
-
             // Summary Cards Header
             Row(
                 modifier = Modifier.fillMaxWidth(),

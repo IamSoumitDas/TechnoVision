@@ -42,7 +42,6 @@ import com.soumit.technovision.data.local.ThemeMode
 import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
 import com.soumit.technovision.ui.common.ConnectedButtonOption
 import com.soumit.technovision.ui.common.ExpressiveConnectedButtonGroup
-import com.soumit.technovision.ui.common.OfflineWarningBanner
 import com.soumit.technovision.ui.common.PreviewAdaptiveNavScaffold
 import com.soumit.technovision.ui.common.PreviewNavTab
 import com.soumit.technovision.ui.common.TechnoVisionLogo
@@ -141,12 +140,6 @@ fun SettingsContent(
                     .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-            if (!uiState.isOnline) {
-                OfflineWarningBanner(
-                    message = "You're in read-only mode. Syncing requires an internet connection."
-                )
-            }
-
             // 1. Account Section
             SettingsSectionHeader(title = "Account")
             Card(
@@ -332,9 +325,6 @@ fun SettingsContent(
                     }
                     val syncStatusSubtitle = buildString {
                         append(if (uiState.isOnline) "Connected" else "Offline")
-                        if (uiState.pendingSyncCount > 0) {
-                            append(" • ${uiState.pendingSyncCount} pending upload${if (uiState.pendingSyncCount > 1) "s" else ""}")
-                        }
                         if (formattedTime != null) {
                             append("\nLast synced: $formattedTime")
                         }
@@ -675,7 +665,7 @@ internal fun SettingsScreenPreviewLight() {
 @Preview(name = "Settings Dark (Offline)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 internal fun SettingsScreenPreviewDark() {
-    TechnoVisionTheme(darkTheme = true, dynamicColor = false, isOnline = false) {
+    TechnoVisionTheme(darkTheme = true, dynamicColor = false) {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.SETTINGS, role = "faculty") {
             SettingsContent(
                 uiState = SettingsUiState(
@@ -686,8 +676,7 @@ internal fun SettingsScreenPreviewDark() {
                     dynamicColor = false,
                     supportsDynamicColor = true,
                     isOnline = false,
-                    pendingSyncCount = 2,
-                    currentVersionName = "3.2.3",
+                        currentVersionName = "3.2.3",
                     currentVersionCode = 30203L
                 ),
                 onBack = {},

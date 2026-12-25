@@ -199,12 +199,13 @@ fun GiveAttendanceContent(
                 } else {
                     Button(
                         onClick = onSubmitRequest,
+                        enabled = uiState.isOnline,
                         modifier = Modifier
                             .fillMaxWidth()
                     ) {
                         if (!uiState.isOnline) {
                             Icon(Icons.Default.CloudQueue, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                            Text("Submit Request (Offline)")
+                            Text("No internet connection")
                         } else {
                             Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
                             Text("Submit Attendance Request")

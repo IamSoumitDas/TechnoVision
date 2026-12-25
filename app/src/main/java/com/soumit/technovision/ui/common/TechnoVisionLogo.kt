@@ -200,13 +200,13 @@ fun TechnoVisionLogoPreview() {
             modifier = Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            TechnoVisionTheme(darkTheme = false, dynamicColor = false, isOnline = true) {
+            TechnoVisionTheme(darkTheme = false, dynamicColor = false) {
                 TechnoVisionLogo(modifier = Modifier.size(76.dp))
             }
-            TechnoVisionTheme(darkTheme = true, dynamicColor = false, isOnline = true) {
+            TechnoVisionTheme(darkTheme = true, dynamicColor = false) {
                 TechnoVisionLogo(modifier = Modifier.size(76.dp))
             }
-            TechnoVisionTheme(darkTheme = false, dynamicColor = false, isOnline = false) {
+            TechnoVisionTheme(darkTheme = false, dynamicColor = false) {
                 TechnoVisionLogo(modifier = Modifier.size(76.dp))
             }
         }
@@ -216,7 +216,7 @@ fun TechnoVisionLogoPreview() {
 @Preview(name = "Logo - Prism Wave Animated", showBackground = true, widthDp = 220, heightDp = 220)
 @Composable
 fun TechnoVisionLogoAnimatedPreview() {
-    TechnoVisionTheme(darkTheme = false, dynamicColor = false, isOnline = true) {
+    TechnoVisionTheme(darkTheme = false, dynamicColor = false) {
         Surface(modifier = Modifier.fillMaxSize()) {
             Box(contentAlignment = Alignment.Center) {
                 TechnoVisionLogo(

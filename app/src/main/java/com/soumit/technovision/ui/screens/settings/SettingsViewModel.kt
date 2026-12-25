@@ -38,7 +38,6 @@ data class SettingsUiState(
     val supportsDynamicColor: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     val isOnline: Boolean = true,
     val isSyncing: Boolean = false,
-    val pendingSyncCount: Int = 0,
     val lastSyncedMillis: Long? = null,
     val currentVersionName: String = "1.0.0",
     val currentVersionCode: Long = 1L,
@@ -145,11 +144,6 @@ class SettingsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            localDatabase.syncQueueDao.getPendingItemsFlow().collect { pending ->
-                _uiState.update { it.copy(pendingSyncCount = pending.size) }
-            }
-        }
-        viewModelScope.launch {
             localDatabase.latestSyncTimeFlow.collect { latest ->
                 _uiState.update { it.copy(lastSyncedMillis = latest) }
             }
@@ -182,7 +176,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isSyncing = true, errorMessage = null, userMessage = null) }
             val results = listOf(
-                deltaSyncManager.flushOfflineSyncQueue(),
                 deltaSyncManager.syncStudents(force = true),
                 deltaSyncManager.syncFees(force = true),
                 deltaSyncManager.syncAttendance(force = true),

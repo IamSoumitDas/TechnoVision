@@ -4,7 +4,6 @@ import android.util.Log
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
@@ -44,7 +43,6 @@ class DeltaSyncManager(
     private val activeListeners = mutableListOf<ListenerRegistration>()
     private val listenerLock = Any()
     private var liveSyncScope: CoroutineScope? = null
-    private val flushMutex = Mutex()
 
     private fun mutexFor(collection: String): Mutex =
         collectionMutexes.getOrPut(collection) { Mutex() }
@@ -455,7 +453,6 @@ class DeltaSyncManager(
 
         scope.launch {
             try {
-                flushOfflineSyncQueue()
                 syncAll(force = false)
             } catch (e: Exception) {
                 Log.w(TAG, "Initial delta catch-up failed: ${e.localizedMessage}")
@@ -753,78 +750,6 @@ class DeltaSyncManager(
                 activeListeners.add(callLogsReg)
             }
             Log.d(TAG, "Started live delta sync listeners after catch-up.")
-        }
-    }
-
-    suspend fun flushOfflineSyncQueue(): Result<Int> = withContext(Dispatchers.IO) {
-        if (!flushMutex.tryLock()) {
-            Log.d(TAG, "flushOfflineSyncQueue already running, skipping concurrent trigger.")
-            return@withContext Result.success(0)
-        }
-        try {
-            val pending = localDb.getPendingSyncItems()
-            if (pending.isEmpty()) return@withContext Result.success(0)
-
-            var flushedCount = 0
-            for (item in pending) {
-                if (item.entityType == "TEACHER_ATTENDANCE") {
-                    val req = localDb.teacherAttendanceFromJsonPublic(item.payloadJson)
-                    if (req != null) {
-                        try {
-                            localDb.syncQueueDao.updateStatus(item.id, "PROCESSING")
-                            val nowMs = System.currentTimeMillis()
-                            val serverNow = FieldValue.serverTimestamp()
-                            val data = hashMapOf(
-                                "teacherId" to req.teacherId,
-                                "teacherName" to req.teacherName,
-                                "date" to req.date,
-                                "timeSlot" to req.timeSlot,
-                                "status" to req.status.replace(" (Offline)", ""),
-                                "timestamp" to (req.timestamp ?: serverNow),
-                                "updatedAt" to serverNow,
-                                "isDeleted" to false
-                            )
-                            val docRef = if (req.id.isNotBlank()) {
-                                firestore.collection("teacher_attendance").document(req.id)
-                            } else {
-                                firestore.collection("teacher_attendance").document()
-                            }
-
-                            withTimeout(7000L) {
-                                docRef.set(data).await()
-                            }
-
-                            val updatedReq = req.copy(
-                                id = docRef.id,
-                                status = req.status.replace(" (Offline)", ""),
-                                timestamp = req.timestamp ?: Timestamp(java.util.Date(nowMs))
-                            )
-                            if (req.id != docRef.id) {
-                                localDb.deleteTeacherAttendancePermanently(req.id)
-                            }
-                            localDb.upsertTeacherAttendance(updatedReq, nowMs)
-                            localDb.removeSyncItem(item.id)
-                            flushedCount++
-                        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                            Log.w(TAG, "Timed out syncing item ${item.id}: ${e.localizedMessage}")
-                            localDb.syncQueueDao.updateStatus(item.id, "PENDING")
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            localDb.syncQueueDao.updateStatus(item.id, "PENDING")
-                            throw e
-                        } catch (e: Exception) {
-                            Log.w(TAG, "Failed syncing item ${item.id}: ${e.localizedMessage}")
-                            localDb.syncQueueDao.updateStatus(item.id, "PENDING")
-                        }
-                    } else {
-                        localDb.removeSyncItem(item.id)
-                    }
-                }
-            }
-            Result.success(flushedCount)
-        } catch (e: Exception) {
-            Result.failure(e)
-        } finally {
-            flushMutex.unlock()
         }
     }
 

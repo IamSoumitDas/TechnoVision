@@ -240,27 +240,10 @@ class FirestoreAttendanceRepository(
         val now = Timestamp.now()
         val nowMs = now.toDate().time
         val serverNow = com.google.firebase.firestore.FieldValue.serverTimestamp()
-        val tempId = if (request.id.isNotBlank()) {
-            request.id
-        } else {
-            "offline_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}"
-        }
-        val offlineRequest = request.copy(id = tempId, status = "Pending (Offline)", timestamp = now)
 
         val isOnline = TechnoVisionApplication.instance?.container?.networkMonitor?.isOnline?.value ?: true
-        val database = db
-
-        // If known to be offline, save locally and enqueue immediately without blocking
-        if (!isOnline && database != null) {
-            database.upsertTeacherAttendance(offlineRequest, nowMs)
-            database.enqueueSyncItem(
-                entityType = "TEACHER_ATTENDANCE",
-                docId = tempId,
-                payloadJson = database.teacherAttendanceToJsonPublic(offlineRequest)
-            )
-            _teacherAttendanceFlow.value = (listOf(offlineRequest) + _teacherAttendanceFlow.value.filter { it.id != tempId })
-                .sortedByDescending { it.timestamp?.seconds ?: 0L }
-            return Result.success(tempId)
+        if (!isOnline) {
+            return Result.failure(IllegalStateException("Connect to the internet to submit attendance request."))
         }
 
         return try {
@@ -284,26 +267,11 @@ class FirestoreAttendanceRepository(
 
             Result.success(docRef.id)
         } catch (e: Exception) {
-            if (database != null) {
-                database.upsertTeacherAttendance(offlineRequest, nowMs)
-                database.enqueueSyncItem(
-                    entityType = "TEACHER_ATTENDANCE",
-                    docId = tempId,
-                    payloadJson = database.teacherAttendanceToJsonPublic(offlineRequest)
-                )
-                _teacherAttendanceFlow.value = (listOf(offlineRequest) + _teacherAttendanceFlow.value.filter { it.id != tempId })
-                    .sortedByDescending { it.timestamp?.seconds ?: 0L }
-                Result.success(tempId)
-            } else {
-                Result.failure(e)
-            }
+            Result.failure(e)
         }
     }
 
     override suspend fun verifyTeacherAttendance(requestId: String, verifiedBy: String): Result<Unit> {
-        if (requestId.startsWith("offline_")) {
-            return Result.failure(IllegalStateException("Request is still pending offline sync. Please wait for sync to complete."))
-        }
         return try {
             val nowMs = System.currentTimeMillis()
             val updates = mapOf(

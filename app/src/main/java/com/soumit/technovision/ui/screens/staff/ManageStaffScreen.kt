@@ -143,13 +143,6 @@ fun ManageStaffContent(
                 .padding(padding)
                 .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 16.dp)
         ) {
-            if (!uiState.isOnline) {
-                com.soumit.technovision.ui.common.OfflineWarningBanner(
-                    message = "Connect to the internet to manage staff accounts.",
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
-            }
-
             Text(
                 text = "Staff Directory",
                 style = MaterialTheme.typography.titleMedium,
@@ -502,7 +495,7 @@ fun StaffCard(
                 ) {
                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(if (isOnline) "Edit" else "Edit (Offline)")
+                    Text(if (isOnline) "Edit" else "No internet connection")
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 TextButton(

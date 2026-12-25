@@ -49,9 +49,17 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
@@ -139,21 +147,71 @@ fun AllStudentsContent(
     val uiConfig = LocalDeviceUiConfig.current
     val gridState = rememberLazyGridState()
     var sortMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var isSearchActive by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotBlank()) }
+    val searchFocusRequester = remember { FocusRequester() }
     val classOptions = remember {
         listOf("All", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
+    }
+
+    LaunchedEffect(isSearchActive) {
+        if (isSearchActive) {
+            searchFocusRequester.requestFocus()
+        }
     }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.title_student_directory)) },
+                title = {
+                    if (isSearchActive) {
+                        TextField(
+                            value = uiState.searchQuery,
+                            onValueChange = onSearchQueryChange,
+                            placeholder = { Text(stringResource(R.string.student_search_hint)) },
+                            singleLine = true,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(searchFocusRequester)
+                        )
+                    } else {
+                        Text(stringResource(R.string.title_student_directory))
+                    }
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = {
+                        if (isSearchActive) {
+                            onSearchQueryChange("")
+                            isSearchActive = false
+                        } else {
+                            onBack()
+                        }
+                    }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 actions = {
+                    if (isSearchActive) {
+                        IconButton(onClick = {
+                            if (uiState.searchQuery.isNotBlank()) {
+                                onSearchQueryChange("")
+                            } else {
+                                isSearchActive = false
+                            }
+                        }) {
+                            Icon(Icons.Default.Close, contentDescription = "Close search")
+                        }
+                    } else {
+                        IconButton(onClick = { isSearchActive = true }) {
+                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.common_search))
+                        }
+                    }
                     if (uiConfig.isTv) {
                         IconButton(
                             onClick = onRefresh,
@@ -179,29 +237,120 @@ fun AllStudentsContent(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            Column(
+            val density = LocalDensity.current
+            var headerHeightPx by remember { mutableIntStateOf(0) }
+            var headerOffsetPx by remember { mutableFloatStateOf(0f) }
+
+            val floatingHeaderNestedScroll = remember {
+                object : NestedScrollConnection {
+                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                        val delta = available.y
+                        val newOffset = (headerOffsetPx + delta).coerceIn(-headerHeightPx.toFloat(), 0f)
+                        headerOffsetPx = newOffset
+                        return Offset.Zero
+                    }
+                }
+            }
+
+            val headerHeightDp = with(density) { headerHeightPx.toDp() }
+
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .nestedScroll(floatingHeaderNestedScroll)
             ) {
-                OutlinedTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    label = { Text(stringResource(R.string.student_search_hint)) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.common_search)) },
-                    trailingIcon = {
-                        if (uiState.searchQuery.isNotBlank()) {
-                            IconButton(onClick = { onSearchQueryChange("") }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear search")
-                            }
+                // Content area (behind floating header)
+                val listContentModifier = Modifier
+                    .fillMaxSize()
+                    .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 0.dp)
+
+                if (uiState.isLoading) {
+                    val transition = rememberInfiniteTransition(label = "ShimmerTransition")
+                    val translateAnim = transition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 1000f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 1200),
+                            repeatMode = RepeatMode.Restart
+                        ),
+                        label = "ShimmerTranslate"
+                    )
+                    val baseVariant = MaterialTheme.colorScheme.surfaceVariant
+                    val shimmerColors = remember(baseVariant) {
+                        listOf(
+                            baseVariant.copy(alpha = 0.6f),
+                            baseVariant.copy(alpha = 0.2f),
+                            baseVariant.copy(alpha = 0.6f)
+                        )
+                    }
+                    val brushProvider = {
+                        Brush.linearGradient(
+                            colors = shimmerColors,
+                            start = Offset.Zero,
+                            end = Offset(x = translateAnim.value, y = translateAnim.value)
+                        )
+                    }
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = listContentModifier.padding(top = headerHeightDp + 10.dp, bottom = 12.dp)
+                    ) {
+                        repeat(5) {
+                            ShimmerStudentCard(brushProvider = brushProvider)
                         }
-                    },
-                    singleLine = true,
+                    }
+                } else if (uiState.filteredStudents.isEmpty()) {
+                    Box(
+                        modifier = listContentModifier.padding(top = headerHeightDp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (uiState.errorMessage != null) stringResource(R.string.common_error_prefix, uiState.errorMessage) else stringResource(R.string.student_empty_list),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = if (uiConfig.isMediumOrWider) {
+                            GridCells.Adaptive(uiConfig.gridMinCellWidth)
+                        } else {
+                            GridCells.Fixed(1)
+                        },
+                        state = gridState,
+                        contentPadding = PaddingValues(top = headerHeightDp + 10.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = listContentModifier
+                    ) {
+                        items(uiState.filteredStudents, key = { it.id }, contentType = { "student_item" }) { student ->
+                            val outstandingDue = uiState.outstandingBalances[student.id] ?: 0L
+                            StudentCard(
+                                student = student,
+                                outstandingDue = outstandingDue,
+                                userRole = uiState.userRole,
+                                onCardClicked = { onNavigateToViewer(student.id) },
+                                onEditSelected = { onNavigateToUpdateDelete(student.id) },
+                                modifier = Modifier.animateItem()
+                            )
+                        }
+                    }
+                }
+
+                // Floating Search & Filter Chips Header (transparent so cards visibly pass behind)
+                Surface(
+                    color = androidx.compose.ui.graphics.Color.Transparent,
                     modifier = Modifier
                         .fillMaxWidth()
-                )
-
+                        .align(Alignment.TopCenter)
+                        .onSizeChanged { headerHeightPx = it.height }
+                        .graphicsLayer { translationY = headerOffsetPx }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                 // Quick Filter Chips Bar
                 Row(
                     modifier = Modifier
@@ -299,72 +448,6 @@ fun AllStudentsContent(
                         }
                     }
                 }
-
-                if (uiState.isLoading) {
-                    val transition = rememberInfiniteTransition(label = "ShimmerTransition")
-                    val translateAnim = transition.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 1000f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 1200),
-                            repeatMode = RepeatMode.Restart
-                        ),
-                        label = "ShimmerTranslate"
-                    )
-                    val baseVariant = MaterialTheme.colorScheme.surfaceVariant
-                    val shimmerColors = remember(baseVariant) {
-                        listOf(
-                            baseVariant.copy(alpha = 0.6f),
-                            baseVariant.copy(alpha = 0.2f),
-                            baseVariant.copy(alpha = 0.6f)
-                        )
-                    }
-                    val brushProvider = {
-                        Brush.linearGradient(
-                            colors = shimmerColors,
-                            start = Offset.Zero,
-                            end = Offset(x = translateAnim.value, y = translateAnim.value)
-                        )
-                    }
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        repeat(5) {
-                            ShimmerStudentCard(brushProvider = brushProvider)
-                        }
-                    }
-                } else if (uiState.filteredStudents.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = if (uiState.errorMessage != null) stringResource(R.string.common_error_prefix, uiState.errorMessage) else stringResource(R.string.student_empty_list),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = if (uiConfig.isMediumOrWider) {
-                            GridCells.Adaptive(uiConfig.gridMinCellWidth)
-                        } else {
-                            GridCells.Fixed(1)
-                        },
-                        state = gridState,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(uiState.filteredStudents, key = { it.id }, contentType = { "student_item" }) { student ->
-                            val outstandingDue = uiState.outstandingBalances[student.id] ?: 0L
-                            StudentCard(
-                                student = student,
-                                outstandingDue = outstandingDue,
-                                userRole = uiState.userRole,
-                                onCardClicked = { onNavigateToViewer(student.id) },
-                                onEditSelected = { onNavigateToUpdateDelete(student.id) },
-                                modifier = Modifier.animateItem()
-                            )
-                        }
                     }
                 }
             }
@@ -372,11 +455,25 @@ fun AllStudentsContent(
     }
 }
 
+private val previewScrollStudents: List<StudentModel> by lazy {
+    val base = com.soumit.technovision.ui.common.PreviewData.students
+    val demoNames = listOf(
+        "Aarav Sharma", "Diya Banerjee", "Rohan Das", "Ananya Roy", "Kabir Sen",
+        "Ishita Ghosh", "Arjun Mukherjee", "Meera Nair", "Vikram Bose", "Sneha Chatterjee",
+        "Aditya Dutta", "Priya Mitra", "Siddharth Pal", "Kavya Chakraborty", "Nikhil Dey"
+    )
+    demoNames.mapIndexed { index, name ->
+        val template = base[index % base.size]
+        template.copy(id = "preview_student_$index", fullName = name)
+    }
+}
+
 @Preview(name = "Light Mode", showBackground = true)
 @Composable
 fun AllStudentsScreenPreviewLight() {
     val previewState = AllStudentsUiState(
-        students = com.soumit.technovision.ui.common.PreviewData.students,
+        students = previewScrollStudents,
+        filteredStudents = previewScrollStudents,
         outstandingBalances = com.soumit.technovision.ui.common.PreviewData.outstandingBalances,
         isLoading = false,
         userRole = "owner"
@@ -398,7 +495,8 @@ fun AllStudentsScreenPreviewLight() {
 @Composable
 fun AllStudentsScreenPreviewDark() {
     val previewState = AllStudentsUiState(
-        students = com.soumit.technovision.ui.common.PreviewData.students,
+        students = previewScrollStudents,
+        filteredStudents = previewScrollStudents,
         outstandingBalances = com.soumit.technovision.ui.common.PreviewData.outstandingBalances,
         isLoading = false,
         userRole = "owner"

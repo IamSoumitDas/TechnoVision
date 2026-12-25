@@ -394,12 +394,6 @@ fun PaymentsContent(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            if (!uiState.isOnline) {
-                                com.soumit.technovision.ui.common.OfflineWarningBanner(
-                                    message = "Connect to the internet to record payments."
-                                )
-                            }
-
                             Text(
                                 text = "Record Payment",
                                 style = MaterialTheme.typography.titleMedium,
@@ -524,12 +518,6 @@ fun PaymentsContent(
 
                     val studentSummarySection: @Composable () -> Unit = {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            if (!uiState.isOnline) {
-                                com.soumit.technovision.ui.common.OfflineWarningBanner(
-                                    message = "Connect to the internet to record payments."
-                                )
-                            }
-
                             Text(
                                 text = "Record Payment",
                                 style = MaterialTheme.typography.titleMedium,

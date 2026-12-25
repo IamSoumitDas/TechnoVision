@@ -172,16 +172,10 @@ class GiveAttendanceViewModel @javax.inject.Inject constructor(
                     action = "Faculty Attendance Requested",
                     details = "Submitted verification request for [${state.selectedTimeSlot}] on ${state.selectedDateStr} (Faculty: $teacherName)"
                 )
-                val isOffline = !state.isOnline || result.getOrNull()?.startsWith("offline_") == true
-                val msg = if (isOffline) {
-                    "Saved offline. Will sync when connected."
-                } else {
-                    "Attendance request submitted"
-                }
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
-                        userMessage = msg
+                        userMessage = "Attendance request submitted"
                     )
                 }
                 onSuccess()

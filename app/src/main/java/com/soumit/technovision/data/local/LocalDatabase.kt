@@ -2,7 +2,6 @@ package com.soumit.technovision.data.local
 
 import android.content.Context
 import com.google.firebase.Timestamp
-import com.soumit.technovision.TechnoVisionApplication
 import com.soumit.technovision.data.local.room.*
 import com.soumit.technovision.data.model.AttendanceRecordModel
 import com.soumit.technovision.data.model.FeePaymentModel
@@ -658,73 +657,4 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
             null
         }
     }
-
-    private fun teacherAttendanceToJson(t: TeacherAttendanceRequestModel): String {
-        val obj = JSONObject()
-        obj.put("id", t.id)
-        obj.put("teacherId", t.teacherId)
-        obj.put("teacherName", t.teacherName)
-        obj.put("date", t.date)
-        obj.put("timeSlot", t.timeSlot)
-        obj.put("status", t.status)
-        obj.put("verifiedBy", t.verifiedBy)
-        obj.put("rejectedBy", t.rejectedBy)
-        if (t.timestamp != null) {
-            obj.put("ts_sec", t.timestamp.seconds)
-            obj.put("ts_nan", t.timestamp.nanoseconds)
-        }
-        return obj.toString()
-    }
-
-    private fun teacherAttendanceFromJson(str: String): TeacherAttendanceRequestModel? {
-        return try {
-            val obj = JSONObject(str)
-            val ts = if (obj.has("ts_sec")) {
-                Timestamp(obj.getLong("ts_sec"), obj.optInt("ts_nan", 0))
-            } else null
-            TeacherAttendanceRequestModel(
-                id = obj.optString("id", ""),
-                teacherId = obj.optString("teacherId", ""),
-                teacherName = obj.optString("teacherName", ""),
-                date = obj.optString("date", ""),
-                timeSlot = obj.optString("timeSlot", ""),
-                status = obj.optString("status", "Pending"),
-                timestamp = ts,
-                verifiedBy = obj.optString("verifiedBy", ""),
-                rejectedBy = obj.optString("rejectedBy", "")
-            )
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    // --- Sync Queue Operations ---
-
-    val syncQueueDao: SyncQueueDao
-        get() = appDb.syncQueueDao()
-
-    suspend fun enqueueSyncItem(entityType: String, docId: String, payloadJson: String): Long = withContext(Dispatchers.IO) {
-        val id = appDb.syncQueueDao().enqueue(
-            SyncQueueEntity(
-                entityType = entityType,
-                docId = docId,
-                payloadJson = payloadJson
-            )
-        )
-        TechnoVisionApplication.instance?.let { app ->
-            com.soumit.technovision.data.worker.DeltaSyncWorker.enqueueOneTimeSync(app)
-        }
-        id
-    }
-
-    suspend fun getPendingSyncItems(): List<SyncQueueEntity> = withContext(Dispatchers.IO) {
-        appDb.syncQueueDao().getPendingItems()
-    }
-
-    suspend fun removeSyncItem(id: Long) = withContext(Dispatchers.IO) {
-        appDb.syncQueueDao().delete(id)
-    }
-
-    fun teacherAttendanceToJsonPublic(t: TeacherAttendanceRequestModel): String = teacherAttendanceToJson(t)
-    fun teacherAttendanceFromJsonPublic(str: String): TeacherAttendanceRequestModel? = teacherAttendanceFromJson(str)
 }

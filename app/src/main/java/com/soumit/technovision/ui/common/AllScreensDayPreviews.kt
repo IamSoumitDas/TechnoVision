@@ -962,7 +962,7 @@ private fun DaySettingsOnlinePreview() {
 @Preview(name = "Settings - Offline", group = "7. Operations", showBackground = true)
 @Composable
 private fun DaySettingsOfflinePreview() {
-    TechnoVisionTheme(darkTheme = false, dynamicColor = false, isOnline = false) {
+    TechnoVisionTheme(darkTheme = false, dynamicColor = false) {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.SETTINGS, role = "faculty") {
             SettingsContent(
                 uiState = SettingsUiState(
@@ -973,7 +973,6 @@ private fun DaySettingsOfflinePreview() {
                     dynamicColor = false,
                     supportsDynamicColor = true,
                     isOnline = false,
-                    pendingSyncCount = 2,
                     currentVersionName = "3.2.3",
                     currentVersionCode = 30203L
                 ),
@@ -1272,7 +1271,7 @@ private fun DayAddStudentErrorPreview() {
 @Preview(name = "Add Student - Offline", group = "9. Extra Situations", showBackground = true)
 @Composable
 private fun DayAddStudentOfflinePreview() {
-    TechnoVisionTheme(darkTheme = false, isOnline = false) {
+    TechnoVisionTheme(darkTheme = false) {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.STUDENTS) {
             AddStudentContent(
                 uiState = AddStudentUiState(
@@ -1466,7 +1465,6 @@ private fun DaySettingsSyncingPreview() {
                     supportsDynamicColor = true,
                     isOnline = true,
                     isSyncing = true,
-                    pendingSyncCount = 3,
                     lastSyncedMillis = 1764667000000L,
                     currentVersionName = "3.2.3",
                     currentVersionCode = 30203L

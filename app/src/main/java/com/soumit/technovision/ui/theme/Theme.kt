@@ -32,10 +32,9 @@ val ExpressiveShapes = Shapes(
 fun TechnoVisionTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
-    isOnline: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val baseScheme = when {
+    val colorScheme = when {
         dynamicColor && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -43,46 +42,6 @@ fun TechnoVisionTheme(
 
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
-    }
-
-    // Offline / Read-Only mode: Shift primary, secondary, and tertiary to muted neutral slate
-    // so error/errorContainer remain distinct for OfflineWarningBanner, overdue fees, and rejections
-    val colorScheme = if (!isOnline) {
-        if (darkTheme) {
-            baseScheme.copy(
-                primary = OfflineDarkPrimary,
-                onPrimary = OfflineDarkOnPrimary,
-                primaryContainer = OfflineDarkPrimaryContainer,
-                onPrimaryContainer = OfflineDarkOnPrimaryContainer,
-                secondary = OfflineDarkSecondary,
-                onSecondary = OfflineDarkOnSecondary,
-                secondaryContainer = OfflineDarkSecondaryContainer,
-                onSecondaryContainer = OfflineDarkOnSecondaryContainer,
-                tertiary = OfflineDarkTertiary,
-                onTertiary = OfflineDarkOnTertiary,
-                tertiaryContainer = OfflineDarkTertiaryContainer,
-                onTertiaryContainer = OfflineDarkOnTertiaryContainer,
-                surfaceTint = OfflineDarkPrimary
-            )
-        } else {
-            baseScheme.copy(
-                primary = OfflineLightPrimary,
-                onPrimary = OfflineLightOnPrimary,
-                primaryContainer = OfflineLightPrimaryContainer,
-                onPrimaryContainer = OfflineLightOnPrimaryContainer,
-                secondary = OfflineLightSecondary,
-                onSecondary = OfflineLightOnSecondary,
-                secondaryContainer = OfflineLightSecondaryContainer,
-                onSecondaryContainer = OfflineLightOnSecondaryContainer,
-                tertiary = OfflineLightTertiary,
-                onTertiary = OfflineLightOnTertiary,
-                tertiaryContainer = OfflineLightTertiaryContainer,
-                onTertiaryContainer = OfflineLightOnTertiaryContainer,
-                surfaceTint = OfflineLightPrimary
-            )
-        }
-    } else {
-        baseScheme
     }
 
     ProvideDeviceUiConfig {

@@ -554,12 +554,6 @@ fun UpdateDeleteStudentContent(
                         .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    if (!uiState.isOnline) {
-                        com.soumit.technovision.ui.common.OfflineWarningBanner(
-                            message = "Connect to the internet to update student records."
-                        )
-                    }
-
                     if (uiConfig.isExpanded) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -605,7 +599,7 @@ fun UpdateDeleteStudentContent(
                             if (!uiState.isOnline) {
                                 Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Requires Internet (Offline)", style = MaterialTheme.typography.titleSmall)
+                                Text("No internet connection", style = MaterialTheme.typography.titleSmall)
                             } else {
                                 Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -630,7 +624,7 @@ fun UpdateDeleteStudentContent(
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (uiState.isOnline) "Delete Student" else "Delete (Offline)", style = MaterialTheme.typography.titleSmall)
+                            Text(if (uiState.isOnline) "Delete Student" else "No internet connection", style = MaterialTheme.typography.titleSmall)
                         }
                     }
 

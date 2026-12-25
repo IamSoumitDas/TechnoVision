@@ -561,12 +561,6 @@ fun AddStudentContent(
                     .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (!uiState.isOnline) {
-                    com.soumit.technovision.ui.common.OfflineWarningBanner(
-                        message = "Connect to the internet to enroll students."
-                    )
-                }
-
                 if (uiConfig.isExpanded) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -612,7 +606,7 @@ fun AddStudentContent(
                         if (!uiState.isOnline) {
                             Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Requires Internet (Offline)", style = MaterialTheme.typography.titleSmall)
+                            Text("No internet connection", style = MaterialTheme.typography.titleSmall)
                         } else {
                             Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))

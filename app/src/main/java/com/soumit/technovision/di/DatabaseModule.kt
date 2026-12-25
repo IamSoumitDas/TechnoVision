@@ -42,9 +42,6 @@ object DatabaseModule {
     fun provideSyncMetadataDao(database: AppDatabase): SyncMetadataDao = database.syncMetadataDao()
 
     @Provides
-    fun provideSyncQueueDao(database: AppDatabase): SyncQueueDao = database.syncQueueDao()
-
-    @Provides
     fun provideEnquiryDao(database: AppDatabase): EnquiryDao = database.enquiryDao()
 
     @Provides

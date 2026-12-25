@@ -42,7 +42,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.R
 import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
-import com.soumit.technovision.ui.common.OfflineWarningBanner
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.theme.TechnoVisionTheme
 import java.text.SimpleDateFormat
@@ -143,12 +142,6 @@ fun ProfileContent(
                     .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (!uiState.isOnline) {
-                    OfflineWarningBanner(
-                        message = "You're in read-only mode. Syncing requires an internet connection."
-                    )
-                }
-
                 // Header Card
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -313,9 +306,6 @@ fun ProfileContent(
                             label = "Connection",
                             value = buildString {
                                 append(if (uiState.isOnline) "Online" else "Offline")
-                                if (uiState.pendingSyncCount > 0) {
-                                    append(" • ${uiState.pendingSyncCount} pending upload${if (uiState.pendingSyncCount > 1) "s" else ""}")
-                                }
                             },
                             iconContainerColor = if (uiState.isOnline) {
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
@@ -437,13 +427,7 @@ fun ProfileContent(
             },
             title = { Text("Sign Out?") },
             text = {
-                Text(
-                    if (uiState.pendingSyncCount > 0) {
-                        "You have ${uiState.pendingSyncCount} pending offline change(s) waiting to sync. Are you sure you want to sign out?"
-                    } else {
-                        "You'll need to sign in again to access Techno Vision Portal."
-                    }
-                )
+                Text("You'll need to sign in again to access Techno Vision Portal.")
             },
             confirmButton = {
                 Button(
@@ -606,7 +590,7 @@ internal fun ProfileScreenPreviewLight() {
 @Preview(name = "Profile Dark (Offline)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 internal fun ProfileScreenPreviewDark() {
-    TechnoVisionTheme(darkTheme = true, dynamicColor = false, isOnline = false) {
+    TechnoVisionTheme(darkTheme = true, dynamicColor = false) {
         ProfileContent(
             uiState = SettingsUiState(
                 userId = "x9y8z7w6v5u4t3s2r1q0",
@@ -616,8 +600,7 @@ internal fun ProfileScreenPreviewDark() {
                 isEmailVerified = false,
                 accountCreatedMillis = 1740787200000L,
                 lastSignInMillis = 1766580000000L,
-                isOnline = false,
-                pendingSyncCount = 2
+                isOnline = false
             ),
             onBack = {},
             onSignOut = {}

@@ -26,41 +26,31 @@ class DeltaSyncWorker(
         Log.d(TAG, "Starting background sync check via WorkManager...")
 
         try {
-            val flushResult = syncManager.flushOfflineSyncQueue()
-            Log.d(TAG, "Flushed offline sync queue: flushed ${flushResult.getOrNull()} items")
+            val lastStudentsSync = localDb.getLastSyncTime("students")
+            val isStale = (System.currentTimeMillis() - lastStudentsSync) >= PERIODIC_STALE_MS
+            if (lastStudentsSync == 0L || isStale) {
+                val studentsResult = syncManager.syncStudents(force = false)
+                val feesResult = syncManager.syncFees(force = false)
+                val attendanceResult = syncManager.syncAttendance(force = false)
+                val teacherAttendanceResult = syncManager.syncTeacherAttendance(force = false)
+                val enquiriesResult = syncManager.syncEnquiries(force = false)
+                val callLogsResult = syncManager.syncCallLogs(force = false)
 
-            val isQueueFlushOnly = inputData.getBoolean(KEY_QUEUE_FLUSH_ONLY, false)
-            if (!isQueueFlushOnly) {
-                val lastStudentsSync = localDb.getLastSyncTime("students")
-                val isStale = (System.currentTimeMillis() - lastStudentsSync) >= PERIODIC_STALE_MS
-                if (lastStudentsSync == 0L || isStale) {
-                    val studentsResult = syncManager.syncStudents(force = false)
-                    val feesResult = syncManager.syncFees(force = false)
-                    val attendanceResult = syncManager.syncAttendance(force = false)
-                    val teacherAttendanceResult = syncManager.syncTeacherAttendance(force = false)
-                    val enquiriesResult = syncManager.syncEnquiries(force = false)
-                    val callLogsResult = syncManager.syncCallLogs(force = false)
+                val anyFailed = studentsResult.isFailure ||
+                    feesResult.isFailure ||
+                    attendanceResult.isFailure ||
+                    teacherAttendanceResult.isFailure ||
+                    enquiriesResult.isFailure ||
+                    callLogsResult.isFailure
 
-                    val anyFailed = studentsResult.isFailure ||
-                        feesResult.isFailure ||
-                        attendanceResult.isFailure ||
-                        teacherAttendanceResult.isFailure ||
-                        enquiriesResult.isFailure ||
-                        callLogsResult.isFailure
-
-                    if (anyFailed) {
-                        Log.w(TAG, "One or more delta sync operations failed during WorkManager run.")
-                        return@withContext Result.retry()
-                    }
+                if (anyFailed) {
+                    Log.w(TAG, "One or more delta sync operations failed during WorkManager run.")
+                    return@withContext Result.retry()
                 }
             }
 
-            if (flushResult.isFailure) {
-                Result.retry()
-            } else {
-                Log.d(TAG, "Background sync check completed successfully.")
-                Result.success()
-            }
+            Log.d(TAG, "Background sync check completed successfully.")
+            Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Error executing background sync check: ${e.localizedMessage}", e)
             Result.retry()
@@ -70,7 +60,6 @@ class DeltaSyncWorker(
     companion object {
         private const val TAG = "DeltaSyncWorker"
         const val WORK_NAME = "technovision_delta_sync_work"
-        private const val KEY_QUEUE_FLUSH_ONLY = "queue_flush_only"
         private const val PERIODIC_INTERVAL_HOURS = 6L
         private const val PERIODIC_STALE_MS = 6L * 60L * 60L * 1000L
 
@@ -98,20 +87,6 @@ class DeltaSyncWorker(
                 syncRequest
             )
             Log.d(TAG, "Scheduled unique periodic WorkManager task (${PERIODIC_INTERVAL_HOURS}h interval).")
-        }
-
-        fun enqueueOneTimeSync(context: Context) {
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
-
-            val oneTimeRequest = OneTimeWorkRequestBuilder<DeltaSyncWorker>()
-                .setConstraints(constraints)
-                .setInputData(workDataOf(KEY_QUEUE_FLUSH_ONLY to true))
-                .build()
-
-            WorkManager.getInstance(context).enqueue(oneTimeRequest)
-            Log.d(TAG, "Enqueued immediate one-time offline queue flush.")
         }
     }
 }

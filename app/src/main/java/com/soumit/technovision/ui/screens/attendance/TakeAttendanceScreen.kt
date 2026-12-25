@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WifiOff
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
-import com.soumit.technovision.ui.common.OfflineWarningBanner
 import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -211,7 +210,7 @@ fun TakeAttendanceContent(
                             ) {
                                 if (!uiState.isOnline) {
                                     Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                                    Text("Connect to Internet")
+                                    Text("No internet connection")
                                 } else {
                                     Text("Submit Attendance")
                                 }
@@ -228,13 +227,6 @@ fun TakeAttendanceContent(
                 .padding(padding)
                 .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp)
         ) {
-            if (!uiState.isOnline) {
-                OfflineWarningBanner(
-                    message = "Connect to the internet to submit attendance.",
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
-            }
-
             Text(
                 text = "Batch Time Slot:",
                 style = MaterialTheme.typography.titleSmall,

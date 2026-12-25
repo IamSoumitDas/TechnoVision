@@ -83,20 +83,8 @@ class TechnoVisionApplication : Application() {
                     deltaSyncManager.startLiveDeltaSync(appScope)
                 }
 
-                // Schedule background offline-queue flush & stale catch-up check via WorkManager
+                // Schedule background delta sync stale catch-up check via WorkManager
                 DeltaSyncWorker.schedulePeriodicSync(this@TechnoVisionApplication)
-
-                // Automatically flush offline sync queue when network becomes available
-                launch {
-                    networkMonitor.isOnline.collect { isOnline ->
-                        if (isOnline && authRepository.currentUser != null) {
-                            try {
-                                deltaSyncManager.flushOfflineSyncQueue()
-                            } catch (_: Exception) {
-                            }
-                        }
-                    }
-                }
             } catch (_: Exception) {
                 // Offline or sync error handled gracefully
             }

@@ -157,11 +157,6 @@ fun VerifyAttendanceContent(
                 .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            if (!uiState.isOnline) {
-                com.soumit.technovision.ui.common.OfflineWarningBanner(
-                    message = "Connect to the internet to review requests."
-                )
-            }
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 modifier = Modifier.fillMaxWidth()

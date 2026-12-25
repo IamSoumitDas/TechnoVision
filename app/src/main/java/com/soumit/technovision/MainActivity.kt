@@ -87,8 +87,7 @@ class MainActivity : ComponentActivity() {
 
             TechnoVisionTheme(
                 darkTheme = darkTheme,
-                dynamicColor = uiState.dynamicColor,
-                isOnline = uiState.isOnline
+                dynamicColor = uiState.dynamicColor
             ) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val navController = rememberNavController()
