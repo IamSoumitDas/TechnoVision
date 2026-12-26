@@ -901,8 +901,8 @@ private fun DayManageStaffPreview() {
                     isLoading = false
                 ),
                 onBack = {},
-                onCreateStaff = { _, _, _, _, _, _ -> },
-                onUpdateStaff = { _, _, _, _, _ -> },
+                onCreateStaff = { _, _, _, _, _ -> },
+                onUpdateStaff = { _, _, _, _ -> },
                 onDeleteStaff = { _, _ -> }
             )
         }

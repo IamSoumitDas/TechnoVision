@@ -66,7 +66,6 @@ class ManageStaffViewModel @javax.inject.Inject constructor(
         fullName: String,
         email: String,
         password: String,
-        phone: String,
         role: String,
         onSuccess: () -> Unit
     ) {
@@ -98,7 +97,6 @@ class ManageStaffViewModel @javax.inject.Inject constructor(
                 fullName = fullName.trim(),
                 email = email.trim(),
                 password = password,
-                phone = phone.trim(),
                 role = role.trim()
             )
 
@@ -131,7 +129,6 @@ class ManageStaffViewModel @javax.inject.Inject constructor(
     fun updateStaff(
         id: String,
         fullName: String,
-        phone: String,
         role: String,
         onSuccess: () -> Unit
     ) {
@@ -149,7 +146,7 @@ class ManageStaffViewModel @javax.inject.Inject constructor(
         _uiState.update { it.copy(isUpdating = true, errorMessage = null) }
 
         viewModelScope.launch {
-            val result = staffRepository.updateStaff(id, fullName.trim(), phone.trim(), role.trim())
+            val result = staffRepository.updateStaff(id, fullName.trim(), role.trim())
             result.fold(
                 onSuccess = {
                     _uiState.update {

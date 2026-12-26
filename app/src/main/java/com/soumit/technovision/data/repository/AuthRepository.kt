@@ -1,8 +1,16 @@
 package com.soumit.technovision.data.repository
 
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.soumit.technovision.data.local.SettingsPreferences
 import kotlinx.coroutines.channels.awaitClose
@@ -17,8 +25,14 @@ interface AuthRepository {
     suspend fun getUserRole(userId: String): Result<String>
     suspend fun refreshUserRole(userId: String): Result<String> = getUserRole(userId)
     suspend fun getCurrentUserName(): Result<String>
+    suspend fun updateUserName(newName: String): Result<String> = Result.success(newName.trim())
     suspend fun signIn(email: String, password: String): Result<String>
     suspend fun sendPasswordReset(email: String): Result<Unit>
+    suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit> =
+        Result.success(Unit)
+    suspend fun sendEmailVerification(): Result<Unit> = Result.success(Unit)
+    suspend fun reloadCurrentUser(): Result<Boolean> =
+        Result.success(currentUser?.isEmailVerified == true)
     fun signOut()
 }
 
@@ -136,6 +150,29 @@ class FirebaseAuthRepository(
         }
     }
 
+    override suspend fun updateUserName(newName: String): Result<String> {
+        val uid = currentUserId ?: return Result.failure(IllegalStateException("No authenticated user"))
+        val trimmed = newName.trim()
+        if (trimmed.isBlank()) {
+            return Result.failure(IllegalArgumentException("Name cannot be empty."))
+        }
+        return try {
+            firestore.collection("users").document(uid)
+                .set(mapOf("fullName" to trimmed), SetOptions.merge())
+                .await()
+            auth.currentUser?.updateProfile(
+                UserProfileChangeRequest.Builder()
+                    .setDisplayName(trimmed)
+                    .build()
+            )?.await()
+            nameCache = NameCache(uid, trimmed)
+            settingsPreferences?.setCachedUserName(uid, trimmed)
+            Result.success(trimmed)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun signIn(email: String, password: String): Result<String> {
         return try {
             val authResult = auth.signInWithEmailAndPassword(email.trim(), password).await()
@@ -158,6 +195,56 @@ class FirebaseAuthRepository(
         return try {
             auth.sendPasswordResetEmail(email.trim()).await()
             Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit> {
+        val user = auth.currentUser
+            ?: return Result.failure(IllegalStateException("No signed-in user found."))
+        val email = user.email
+            ?: return Result.failure(IllegalStateException("No email address found for this account."))
+        return try {
+            val credential = EmailAuthProvider.getCredential(email, currentPassword)
+            user.reauthenticate(credential).await()
+            user.updatePassword(newPassword).await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            val message = when (e) {
+                is FirebaseAuthWeakPasswordException ->
+                    "New password is too weak. Choose a stronger password (at least 6 characters)."
+                is FirebaseAuthInvalidCredentialsException ->
+                    "Incorrect current password. Please try again."
+                is FirebaseAuthRecentLoginRequiredException ->
+                    "For security, please sign out and sign in again before changing your password."
+                is FirebaseNetworkException ->
+                    "No internet connection. Please check your network and try again."
+                is FirebaseTooManyRequestsException ->
+                    "Too many attempts. Please wait a moment and try again."
+                else -> e.localizedMessage ?: "Failed to change password."
+            }
+            Result.failure(Exception(message, e))
+        }
+    }
+
+    override suspend fun sendEmailVerification(): Result<Unit> {
+        val user = auth.currentUser
+            ?: return Result.failure(IllegalStateException("No signed-in user found."))
+        return try {
+            user.sendEmailVerification().await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun reloadCurrentUser(): Result<Boolean> {
+        val user = auth.currentUser
+            ?: return Result.failure(IllegalStateException("No signed-in user found."))
+        return try {
+            user.reload().await()
+            Result.success(user.isEmailVerified)
         } catch (e: Exception) {
             Result.failure(e)
         }

@@ -39,6 +39,11 @@ class SettingsPreferences @Inject constructor(
     )
     val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
 
+    private val _oledBlack = MutableStateFlow(
+        prefs.getBoolean(KEY_OLED_BLACK, false)
+    )
+    val oledBlack: StateFlow<Boolean> = _oledBlack.asStateFlow()
+
     private val _showEmailInDashboard = MutableStateFlow(loadInitialShowEmailInDashboard())
     val showEmailInDashboard: StateFlow<Boolean> = _showEmailInDashboard.asStateFlow()
 
@@ -66,6 +71,11 @@ class SettingsPreferences @Inject constructor(
     fun setDynamicColor(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_DYNAMIC_COLOR, enabled) }
         _dynamicColor.value = enabled
+    }
+
+    fun setOledBlack(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_OLED_BLACK, enabled) }
+        _oledBlack.value = enabled
     }
 
     fun setShowEmailInDashboard(enabled: Boolean) {
@@ -114,6 +124,7 @@ class SettingsPreferences @Inject constructor(
         private const val PREFS_NAME = "technovision_settings"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
+        private const val KEY_OLED_BLACK = "oled_black"
         private const val KEY_SHOW_EMAIL_IN_DASHBOARD = "show_email_in_dashboard"
         private const val KEY_SHOW_EMAIL_DEFAULT_MIGRATED = "show_email_default_migrated_v1"
         private const val KEY_SHOW_BIRTHDAY_MONTH_VIEW = "show_birthday_month_view"

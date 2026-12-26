@@ -81,6 +81,7 @@ fun SettingsScreen(
         onOpenProfile = onOpenProfile,
         onThemeModeSelected = viewModel::setThemeMode,
         onDynamicColorChanged = viewModel::setDynamicColor,
+        onOledBlackChanged = viewModel::setOledBlack,
         onShowEmailInDashboardChanged = viewModel::setShowEmailInDashboard,
         onShowBirthdayMonthViewChanged = viewModel::setShowBirthdayMonthView,
         onSyncNow = viewModel::syncNow,
@@ -97,6 +98,7 @@ fun SettingsContent(
     onOpenProfile: () -> Unit = {},
     onThemeModeSelected: (ThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
+    onOledBlackChanged: (Boolean) -> Unit = {},
     onShowEmailInDashboardChanged: (Boolean) -> Unit = {},
     onShowBirthdayMonthViewChanged: (Boolean) -> Unit = {},
     onSyncNow: () -> Unit,
@@ -290,6 +292,24 @@ fun SettingsContent(
                     )
 
                     SettingsSwitchRow(
+                        icon = Icons.Default.Contrast,
+                        title = "AMOLED Black",
+                        checked = uiState.oledBlack,
+                        onCheckedChange = onOledBlackChanged
+                    )
+                }
+            }
+
+            // 3. Display Section
+            SettingsSectionHeader(title = "Display")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SettingsSwitchRow(
                         icon = Icons.Default.AlternateEmail,
                         title = "Show Email on Dashboard",
                         checked = uiState.showEmailInDashboard,
@@ -303,15 +323,15 @@ fun SettingsContent(
 
                     SettingsSwitchRow(
                         icon = Icons.Default.CalendarMonth,
-                        title = "Show Month View in Birthday Calendar",
-                        subtitle = "Show the Month View tab in Birthday Calendar",
+                        title = "Birthday Calendar Month View",
+                        subtitle = "Show the Month View tab",
                         checked = uiState.showBirthdayMonthView,
                         onCheckedChange = onShowBirthdayMonthViewChanged
                     )
                 }
             }
 
-            // 3. Data & Sync Section
+            // 4. Data & Sync Section
             SettingsSectionHeader(title = "Data & Sync")
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -372,29 +392,25 @@ fun SettingsContent(
                         },
                         onClick = onSyncNow
                     )
-                }
-            }
 
-            // 4. Network Section
-            SettingsSectionHeader(title = "Network")
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                SettingsActionRow(
-                    icon = Icons.Default.SignalCellularAlt,
-                    title = "Network Mode",
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    onClick = onOpenNetworkMode
-                )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+
+                    SettingsActionRow(
+                        icon = Icons.Default.SignalCellularAlt,
+                        title = "Network Mode",
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        onClick = onOpenNetworkMode
+                    )
+                }
             }
 
             // 5. Updates & About Section
@@ -634,7 +650,7 @@ private fun openNetworkModeSettings(context: Context) {
     ).show()
 }
 
-@Preview(name = "Settings Light", showBackground = true)
+@Preview(name = "Settings Light", showBackground = true, heightDp = 1200)
 @Composable
 internal fun SettingsScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false, dynamicColor = false) {
@@ -662,7 +678,12 @@ internal fun SettingsScreenPreviewLight() {
     }
 }
 
-@Preview(name = "Settings Dark (Offline)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(
+    name = "Settings Dark (Offline)",
+    showBackground = true,
+    heightDp = 1200,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
 @Composable
 internal fun SettingsScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true, dynamicColor = false) {

@@ -207,22 +207,22 @@ class ComprehensiveStressAndFuzzingTest {
 
             // 1. Empty fields
             var created = false
-            vm.createStaff("", "", "", "", "") { created = true }
+            vm.createStaff("", "", "", "") { created = true }
             assertFalse(created)
             assertEquals("Fill in all required fields", vm.uiState.value.errorMessage)
 
             // 2. Bad email
-            vm.createStaff("John", "notanemail", "123456", "9876543210", "Faculty") { created = true }
+            vm.createStaff("John", "notanemail", "123456", "Faculty") { created = true }
             assertFalse(created)
             assertEquals("Enter a valid email address", vm.uiState.value.errorMessage)
 
             // 3. Short password (< 6 chars)
-            vm.createStaff("John", "john@example.com", "123", "9876543210", "Faculty") { created = true }
+            vm.createStaff("John", "john@example.com", "123", "Faculty") { created = true }
             assertFalse(created)
             assertEquals("Password must be at least 6 characters", vm.uiState.value.errorMessage)
 
             // 4. Valid staff creation
-            vm.createStaff("John Doe", "john@example.com", "secure123", "9876543210", "Faculty") { created = true }
+            vm.createStaff("John Doe", "john@example.com", "secure123", "Faculty") { created = true }
             testScheduler.advanceUntilIdle()
             assertTrue(created)
             assertEquals(1, staffRepo.staffList.size)
@@ -230,11 +230,11 @@ class ComprehensiveStressAndFuzzingTest {
 
             // 5. Update staff validation
             var updated = false
-            vm.updateStaff(staffRepo.staffList.first().id, "   ", "9876543210", "Faculty") { updated = true }
+            vm.updateStaff(staffRepo.staffList.first().id, "   ", "Faculty") { updated = true }
             assertFalse(updated)
             assertEquals("Enter a full name", vm.uiState.value.errorMessage)
 
-            vm.updateStaff(staffRepo.staffList.first().id, "Johnathan Doe", "9876543210", "Owner") { updated = true }
+            vm.updateStaff(staffRepo.staffList.first().id, "Johnathan Doe", "Owner") { updated = true }
             testScheduler.advanceUntilIdle()
             assertTrue(updated)
             assertEquals("Johnathan Doe", staffRepo.staffList.first().fullName)

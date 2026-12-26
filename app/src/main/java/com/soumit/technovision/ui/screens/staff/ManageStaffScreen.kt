@@ -74,8 +74,8 @@ fun ManageStaffScreen(
 fun ManageStaffContent(
     uiState: ManageStaffUiState,
     onBack: () -> Unit,
-    onCreateStaff: (fullName: String, email: String, password: String, phone: String, role: String, onSuccess: () -> Unit) -> Unit,
-    onUpdateStaff: (id: String, fullName: String, phone: String, role: String, onSuccess: () -> Unit) -> Unit,
+    onCreateStaff: (fullName: String, email: String, password: String, role: String, onSuccess: () -> Unit) -> Unit,
+    onUpdateStaff: (id: String, fullName: String, role: String, onSuccess: () -> Unit) -> Unit,
     onDeleteStaff: (staff: StaffModel, onSuccess: () -> Unit) -> Unit
 ) {
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
@@ -90,14 +90,12 @@ fun ManageStaffContent(
         selectedStaffForEditId?.let { id -> uiState.staffList.firstOrNull { it.id == id } }
     }
     var editFullName by rememberSaveable { mutableStateOf("") }
-    var editPhone by rememberSaveable { mutableStateOf("") }
     var editRole by rememberSaveable { mutableStateOf("faculty") }
     var editRoleExpanded by rememberSaveable { mutableStateOf(false) }
 
     var fullName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    var phone by rememberSaveable { mutableStateOf("") }
     var selectedRole by rememberSaveable { mutableStateOf("faculty") }
     var roleExpanded by rememberSaveable { mutableStateOf(false) }
     val roleOptions = listOf("faculty", "receptionist")
@@ -181,7 +179,6 @@ fun ManageStaffContent(
                             onEditClick = {
                                 selectedStaffForEditId = staff.id
                                 editFullName = staff.fullName
-                                editPhone = staff.phone
                                 editRole = staff.role
                                 showEditDialog = true
                             },
@@ -270,16 +267,6 @@ fun ManageStaffContent(
                             .fillMaxWidth()
                     )
 
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it },
-                        label = { Text("Phone Number") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                    )
-
                     ExposedDropdownMenuBox(
                         expanded = roleExpanded,
                         onExpandedChange = { roleExpanded = !roleExpanded },
@@ -318,12 +305,11 @@ fun ManageStaffContent(
                 } else {
                     TextButton(
                         onClick = {
-                            onCreateStaff(fullName, email, password, phone, selectedRole) {
+                            onCreateStaff(fullName, email, password, selectedRole) {
                                 showAddDialog = false
                                 fullName = ""
                                 email = ""
                                 password = ""
-                                phone = ""
                             }
                         }
                     ) {
@@ -369,16 +355,6 @@ fun ManageStaffContent(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    OutlinedTextField(
-                        value = editPhone,
-                        onValueChange = { editPhone = it },
-                        label = { Text("Phone Number") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                    )
-
                     ExposedDropdownMenuBox(
                         expanded = editRoleExpanded,
                         onExpandedChange = { editRoleExpanded = !editRoleExpanded },
@@ -417,7 +393,7 @@ fun ManageStaffContent(
                 } else {
                     TextButton(
                         onClick = {
-                            onUpdateStaff(staffEditTarget.id, editFullName, editPhone, editRole) {
+                            onUpdateStaff(staffEditTarget.id, editFullName, editRole) {
                                 showEditDialog = false
                             }
                         }
@@ -478,9 +454,6 @@ fun StaffCard(
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(text = "Email: ${staff.email}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
-            if (staff.phone.isNotBlank()) {
-                Text(text = "Phone: ${staff.phone}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-            }
 
             Spacer(modifier = Modifier.height(8.dp))
             Row(
@@ -524,8 +497,8 @@ fun ManageStaffScreenPreviewLight() {
                     isLoading = false
                 ),
                 onBack = {},
-                onCreateStaff = { _, _, _, _, _, _ -> },
-                onUpdateStaff = { _, _, _, _, _ -> },
+                onCreateStaff = { _, _, _, _, _ -> },
+                onUpdateStaff = { _, _, _, _ -> },
                 onDeleteStaff = { _, _ -> }
             )
         }
@@ -543,8 +516,8 @@ fun ManageStaffScreenPreviewDark() {
                     isLoading = false
                 ),
                 onBack = {},
-                onCreateStaff = { _, _, _, _, _, _ -> },
-                onUpdateStaff = { _, _, _, _, _ -> },
+                onCreateStaff = { _, _, _, _, _ -> },
+                onUpdateStaff = { _, _, _, _ -> },
                 onDeleteStaff = { _, _ -> }
             )
         }

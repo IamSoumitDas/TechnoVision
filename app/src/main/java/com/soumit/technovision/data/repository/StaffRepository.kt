@@ -24,8 +24,8 @@ interface StaffRepository {
     fun getUsersMapStream(): Flow<Map<String, String>>
     suspend fun getUsersMap(): Result<Map<String, String>>
     suspend fun refreshStaff(): Result<Unit> = Result.success(Unit)
-    suspend fun createStaff(fullName: String, email: String, password: String, phone: String, role: String): Result<String>
-    suspend fun updateStaff(id: String, fullName: String, phone: String, role: String): Result<Unit>
+    suspend fun createStaff(fullName: String, email: String, password: String, role: String): Result<String>
+    suspend fun updateStaff(id: String, fullName: String, role: String): Result<Unit>
     suspend fun deleteStaff(id: String): Result<Unit>
     fun clearCache() {}
 }
@@ -114,7 +114,6 @@ class FirestoreStaffRepository(
                 ?: ""
             val email = doc.getString("email") ?: ""
             val role = doc.getString("role") ?: ""
-            val phone = doc.getString("phone") ?: ""
             val uid = doc.id
 
             if (fullName.isNotBlank()) {
@@ -133,8 +132,7 @@ class FirestoreStaffRepository(
                         id = uid,
                         fullName = fullName,
                         email = email,
-                        role = role,
-                        phone = phone
+                        role = role
                     )
                 )
             }
@@ -168,7 +166,6 @@ class FirestoreStaffRepository(
         fullName: String,
         email: String,
         password: String,
-        phone: String,
         role: String
     ): Result<String> {
         return try {
@@ -193,14 +190,12 @@ class FirestoreStaffRepository(
 
             val trimmedName = fullName.trim()
             val trimmedEmail = email.trim()
-            val trimmedPhone = phone.trim()
             val trimmedRole = role.trim()
 
             val staffData = hashMapOf(
                 "fullName" to trimmedName,
                 "email" to trimmedEmail,
                 "role" to trimmedRole,
-                "phone" to trimmedPhone,
                 "createdAt" to FieldValue.serverTimestamp()
             )
 
@@ -212,8 +207,7 @@ class FirestoreStaffRepository(
                     id = uid,
                     fullName = trimmedName,
                     email = trimmedEmail,
-                    role = trimmedRole,
-                    phone = trimmedPhone
+                    role = trimmedRole
                 )
                 if (trimmedRole.lowercase() in STAFF_ROLES_LOWER) {
                     _staffFlow.value = (_staffFlow.value.filter { it.id != uid } + newStaff)
@@ -240,14 +234,12 @@ class FirestoreStaffRepository(
         }
     }
 
-    override suspend fun updateStaff(id: String, fullName: String, phone: String, role: String): Result<Unit> {
+    override suspend fun updateStaff(id: String, fullName: String, role: String): Result<Unit> {
         return try {
             val trimmedName = fullName.trim()
-            val trimmedPhone = phone.trim()
             val trimmedRole = role.trim()
             val updates = mapOf(
                 "fullName" to trimmedName,
-                "phone" to trimmedPhone,
                 "role" to trimmedRole
             )
             firestore.collection("users").document(id).update(updates).await()
@@ -256,7 +248,6 @@ class FirestoreStaffRepository(
             if (trimmedRole.lowercase() in STAFF_ROLES_LOWER) {
                 val updatedModel = (existing ?: StaffModel(id = id)).copy(
                     fullName = trimmedName,
-                    phone = trimmedPhone,
                     role = trimmedRole
                 )
                 _staffFlow.value = (_staffFlow.value.filter { it.id != id } + updatedModel)

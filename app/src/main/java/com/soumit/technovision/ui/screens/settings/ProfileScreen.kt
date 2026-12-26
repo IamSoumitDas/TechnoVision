@@ -13,8 +13,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.LockReset
@@ -22,7 +20,11 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -39,6 +41,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soumit.technovision.R
 import com.soumit.technovision.ui.common.AdaptiveCenteredContainer
@@ -56,6 +61,17 @@ fun ProfileScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshEmailVerificationStatus()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(uiState.userMessage) {
         uiState.userMessage?.let { msg ->
@@ -76,6 +92,7 @@ fun ProfileScreen(
         onBack = onBack,
         onSendEmailVerification = viewModel::sendEmailVerification,
         onSendPasswordReset = viewModel::sendPasswordReset,
+        onChangePassword = viewModel::changePassword,
         onSignOut = { viewModel.signOut(onSignedOut) }
     )
 }
@@ -87,10 +104,11 @@ fun ProfileContent(
     onBack: () -> Unit,
     onSendEmailVerification: () -> Unit = {},
     onSendPasswordReset: () -> Unit = {},
+    onChangePassword: (String, String, () -> Unit) -> Unit = { _, _, _ -> },
     onSignOut: () -> Unit
 ) {
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
-    var showResetPasswordDialog by rememberSaveable { mutableStateOf(false) }
+    var showChangePasswordDialog by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val context = LocalContext.current
 
@@ -102,9 +120,6 @@ fun ProfileContent(
     }
     val lastSyncedText = remember(uiState.lastSyncedMillis) {
         formatDate(uiState.lastSyncedMillis, "dd MMM, hh:mm a")
-    }
-    val roleDescription = remember(uiState.userRole) {
-        getRoleDescription(uiState.userRole)
     }
 
     Scaffold(
@@ -197,9 +212,9 @@ fun ProfileContent(
                     }
                 }
 
-                // Account Details Card
+                // Personal Info Section
                 Text(
-                    text = "Account Details",
+                    text = "Personal Info",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -260,63 +275,88 @@ fun ProfileContent(
                                 } else null
                             )
                         }
-                        if (uiState.userRole.isNotBlank()) {
-                            ProfileDivider()
-                            ProfileInfoRow(
-                                icon = Icons.Default.Badge,
-                                label = "Role",
-                                value = uiState.userRole.replaceFirstChar {
-                                    if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString()
-                                }
-                            )
+                    }
+                }
+
+                // Account Section
+                if (uiState.userRole.isNotBlank() || uiState.userId.isNotBlank() || memberSinceText != null) {
+                    Text(
+                        text = "Account",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                    )
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            var hasPrevious = false
+                            if (uiState.userRole.isNotBlank()) {
+                                hasPrevious = true
+                                ProfileInfoRow(
+                                    icon = Icons.Default.Badge,
+                                    label = "Role",
+                                    value = uiState.userRole.replaceFirstChar {
+                                        if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString()
+                                    }
+                                )
+                            }
+                            if (uiState.userId.isNotBlank()) {
+                                if (hasPrevious) ProfileDivider()
+                                hasPrevious = true
+                                ProfileInfoRow(
+                                    icon = Icons.Default.Fingerprint,
+                                    label = "User ID",
+                                    value = uiState.userId
+                                )
+                            }
+                            if (memberSinceText != null) {
+                                if (hasPrevious) ProfileDivider()
+                                ProfileInfoRow(
+                                    icon = Icons.Default.CalendarToday,
+                                    label = "Member Since",
+                                    value = memberSinceText
+                                )
+                            }
                         }
-                        if (uiState.userId.isNotBlank()) {
-                            ProfileDivider()
-                            ProfileInfoRow(
-                                icon = Icons.Default.Fingerprint,
-                                label = "User ID",
-                                value = shortenUserId(uiState.userId)
-                            )
-                        }
-                        if (memberSinceText != null) {
-                            ProfileDivider()
-                            ProfileInfoRow(
-                                icon = Icons.Default.CalendarToday,
-                                label = "Member Since",
-                                value = memberSinceText
-                            )
-                        }
+                    }
+                }
+
+                // Activity Section
+                Text(
+                    text = "Activity",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         if (lastSignInText != null) {
-                            ProfileDivider()
                             ProfileInfoRow(
                                 icon = Icons.Default.Schedule,
                                 label = "Last Sign-In",
                                 value = lastSignInText
                             )
+                            ProfileDivider()
                         }
-                        ProfileDivider()
                         ProfileInfoRow(
                             icon = Icons.Default.Sync,
                             label = "Last Synced",
                             value = lastSyncedText ?: "Not synced yet"
-                        )
-                        ProfileDivider()
-                        ProfileInfoRow(
-                            icon = if (uiState.isOnline) Icons.Default.CloudDone else Icons.Default.CloudOff,
-                            label = "Connection",
-                            value = buildString {
-                                append(if (uiState.isOnline) "Online" else "Offline")
-                            },
-                            iconContainerColor = if (uiState.isOnline) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                            } else {
-                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
-                            },
-                            iconTint = if (uiState.isOnline) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            }
                         )
                     }
                 }
@@ -326,15 +366,16 @@ fun ProfileContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val resetEnabled = uiState.isOnline && uiState.userEmail.isNotBlank() && !uiState.isSendingPasswordReset
+                    val changePasswordEnabled =
+                        uiState.isOnline && uiState.userEmail.isNotBlank() && !uiState.isChangingPassword
                     FilledTonalButton(
-                        onClick = { showResetPasswordDialog = true },
-                        enabled = resetEnabled,
+                        onClick = { showChangePasswordDialog = true },
+                        enabled = changePasswordEnabled,
                         modifier = Modifier.weight(1f),
                         shape = MaterialTheme.shapes.medium,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
                     ) {
-                        if (uiState.isSendingPasswordReset) {
+                        if (uiState.isChangingPassword) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp
@@ -347,7 +388,7 @@ fun ProfileContent(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Reset Password",
+                                text = "Change Password",
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -383,34 +424,20 @@ fun ProfileContent(
         }
     }
 
-    if (showResetPasswordDialog) {
-        AlertDialog(
-            onDismissRequest = { showResetPasswordDialog = false },
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.LockReset,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            title = { Text("Reset Password?") },
-            text = {
-                Text("We'll send a password reset link to ${uiState.userEmail}.")
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showResetPasswordDialog = false
-                        onSendPasswordReset()
-                    }
-                ) {
-                    Text("Send Link")
+    if (showChangePasswordDialog) {
+        ChangePasswordDialog(
+            userEmail = uiState.userEmail,
+            isLoading = uiState.isChangingPassword,
+            isSendingReset = uiState.isSendingPasswordReset,
+            onDismiss = { if (!uiState.isChangingPassword) showChangePasswordDialog = false },
+            onConfirm = { currentPassword, newPassword ->
+                onChangePassword(currentPassword, newPassword) {
+                    showChangePasswordDialog = false
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showResetPasswordDialog = false }) {
-                    Text(stringResource(R.string.common_cancel))
-                }
+            onForgotPassword = {
+                showChangePasswordDialog = false
+                onSendPasswordReset()
             }
         )
     }
@@ -449,6 +476,165 @@ fun ProfileContent(
             }
         )
     }
+}
+
+@Composable
+private fun ChangePasswordDialog(
+    userEmail: String,
+    isLoading: Boolean,
+    isSendingReset: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (currentPassword: String, newPassword: String) -> Unit,
+    onForgotPassword: () -> Unit
+) {
+    var currentPassword by rememberSaveable { mutableStateOf("") }
+    var newPassword by rememberSaveable { mutableStateOf("") }
+    var confirmPassword by rememberSaveable { mutableStateOf("") }
+    var showCurrent by rememberSaveable { mutableStateOf(false) }
+    var showNew by rememberSaveable { mutableStateOf(false) }
+    var showConfirm by rememberSaveable { mutableStateOf(false) }
+    var localError by rememberSaveable { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.LockReset,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = { Text("Change Password") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (userEmail.isNotBlank()) {
+                    Text(
+                        text = userEmail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                OutlinedTextField(
+                    value = currentPassword,
+                    onValueChange = {
+                        currentPassword = it
+                        localError = null
+                    },
+                    label = { Text("Current password") },
+                    singleLine = true,
+                    enabled = !isLoading,
+                    visualTransformation = if (showCurrent) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showCurrent = !showCurrent }) {
+                            Icon(
+                                imageVector = if (showCurrent) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (showCurrent) "Hide password" else "Show password"
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = newPassword,
+                    onValueChange = {
+                        newPassword = it
+                        localError = null
+                    },
+                    label = { Text("New password") },
+                    singleLine = true,
+                    enabled = !isLoading,
+                    visualTransformation = if (showNew) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showNew = !showNew }) {
+                            Icon(
+                                imageVector = if (showNew) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (showNew) "Hide password" else "Show password"
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = {
+                        confirmPassword = it
+                        localError = null
+                    },
+                    label = { Text("Confirm new password") },
+                    singleLine = true,
+                    enabled = !isLoading,
+                    visualTransformation = if (showConfirm) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showConfirm = !showConfirm }) {
+                            Icon(
+                                imageVector = if (showConfirm) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (showConfirm) "Hide password" else "Show password"
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (localError != null) {
+                    Text(
+                        text = localError.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                TextButton(
+                    onClick = onForgotPassword,
+                    enabled = !isLoading && !isSendingReset,
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    Text("Forgot current password? Send reset link")
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isLoading,
+                onClick = {
+                    localError = when {
+                        currentPassword.isBlank() -> "Enter your current password."
+                        newPassword.length < 6 -> "New password must be at least 6 characters."
+                        newPassword != confirmPassword -> "New passwords do not match."
+                        newPassword == currentPassword -> "New password must be different from current password."
+                        else -> null
+                    }
+                    if (localError == null) {
+                        onConfirm(currentPassword, newPassword)
+                    }
+                }
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Update")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isLoading
+            ) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        }
+    )
 }
 
 @Composable
@@ -542,30 +728,13 @@ private fun getProfileInitials(userName: String): String {
     }
 }
 
-private fun shortenUserId(uid: String): String {
-    return if (uid.length > 14) {
-        "${uid.take(8)}...${uid.takeLast(4)}"
-    } else {
-        uid
-    }
-}
-
 private fun formatDate(millis: Long?, pattern: String): String? {
     if (millis == null || millis <= 0L) return null
     val formatter = SimpleDateFormat(pattern, Locale.getDefault())
     return formatter.format(Date(millis))
 }
 
-private fun getRoleDescription(role: String): String? {
-    return when (role.lowercase(Locale.ROOT)) {
-        "owner" -> "Full access to students, staff, payments, attendance, calls, and settings."
-        "faculty" -> "Access to attendance, class timings, student records, and calls."
-        "receptionist" -> "Access to enquiries, calls, student admissions, payments, and attendance verification."
-        else -> null
-    }
-}
-
-@Preview(name = "Profile Light", showBackground = true)
+@Preview(name = "Profile Light", showBackground = true, heightDp = 1200)
 @Composable
 internal fun ProfileScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false, dynamicColor = false) {
@@ -587,7 +756,12 @@ internal fun ProfileScreenPreviewLight() {
     }
 }
 
-@Preview(name = "Profile Dark (Offline)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(
+    name = "Profile Dark (Offline)",
+    showBackground = true,
+    heightDp = 1200,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
 @Composable
 internal fun ProfileScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true, dynamicColor = false) {
@@ -605,5 +779,22 @@ internal fun ProfileScreenPreviewDark() {
             onBack = {},
             onSignOut = {}
         )
+    }
+}
+
+@Preview(name = "Change Password Dialog", showBackground = true, showSystemUi = true)
+@Composable
+internal fun ChangePasswordDialogPreview() {
+    TechnoVisionTheme(darkTheme = false, dynamicColor = false) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            ChangePasswordDialog(
+                userEmail = "soumit@technovision.com",
+                isLoading = false,
+                isSendingReset = false,
+                onDismiss = {},
+                onConfirm = { _, _ -> },
+                onForgotPassword = {}
+            )
+        }
     }
 }

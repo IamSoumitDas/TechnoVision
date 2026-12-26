@@ -24,6 +24,7 @@ data class MainUiState(
     val isOnline: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
+    val oledBlack: Boolean = false,
     val updateInfo: com.soumit.technovision.data.model.AppUpdateInfo? = null,
     val downloadStatus: com.soumit.technovision.data.model.DownloadStatus = com.soumit.technovision.data.model.DownloadStatus.Idle
 ) {
@@ -74,6 +75,11 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             prefs.dynamicColor.collect { dynamic ->
                 _uiState.update { it.copy(dynamicColor = dynamic) }
+            }
+        }
+        viewModelScope.launch {
+            prefs.oledBlack.collect { oled ->
+                _uiState.update { it.copy(oledBlack = oled) }
             }
         }
     }

@@ -23,40 +23,35 @@ object PreviewData {
         id = "staff_owner_01",
         fullName = "Bishal Sha",
         email = "owner.bishal@technovision.com",
-        role = "owner",
-        phone = "9876543210"
+        role = "owner"
     )
 
     val facultyStaff1 = StaffModel(
         id = "staff_faculty_01",
         fullName = "Soumit Das",
         email = "soumit.faculty@technovision.com",
-        role = "faculty",
-        phone = "9876543211"
+        role = "faculty"
     )
 
     val facultyStaff2 = StaffModel(
         id = "staff_faculty_02",
         fullName = "Rinki Das",
         email = "rinki.faculty@technovision.com",
-        role = "faculty",
-        phone = "9876543212"
+        role = "faculty"
     )
 
     val facultyStaff3 = StaffModel(
         id = "staff_faculty_03",
         fullName = "Priya Sengupta",
         email = "priya.faculty@technovision.com",
-        role = "faculty",
-        phone = "9876543213"
+        role = "faculty"
     )
 
     val receptionistStaff = StaffModel(
         id = "staff_reception_01",
         fullName = "Soma Ghosh",
         email = "soma.reception@technovision.com",
-        role = "receptionist",
-        phone = "9876543214"
+        role = "receptionist"
     )
 
     val allStaff: List<StaffModel> = listOf(

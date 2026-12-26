@@ -31,8 +31,11 @@ data class SettingsUiState(
     val accountCreatedMillis: Long? = null,
     val lastSignInMillis: Long? = null,
     val isSendingPasswordReset: Boolean = false,
+    val isChangingPassword: Boolean = false,
+    val isUpdatingName: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
+    val oledBlack: Boolean = false,
     val showEmailInDashboard: Boolean = true,
     val showBirthdayMonthView: Boolean = false,
     val supportsDynamicColor: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
@@ -129,6 +132,11 @@ class SettingsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            settingsPreferences.oledBlack.collect { enabled ->
+                _uiState.update { it.copy(oledBlack = enabled) }
+            }
+        }
+        viewModelScope.launch {
             settingsPreferences.showEmailInDashboard.collect { enabled ->
                 _uiState.update { it.copy(showEmailInDashboard = enabled) }
             }
@@ -156,6 +164,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setDynamicColor(enabled: Boolean) {
         settingsPreferences.setDynamicColor(enabled)
+    }
+
+    fun setOledBlack(enabled: Boolean) {
+        settingsPreferences.setOledBlack(enabled)
     }
 
     fun setShowEmailInDashboard(enabled: Boolean) {
@@ -216,23 +228,32 @@ class SettingsViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSendingEmailVerification = true, errorMessage = null, userMessage = null) }
-            currentUser.sendEmailVerification()
-                .addOnSuccessListener {
-                    _uiState.update {
-                        it.copy(
-                            isSendingEmailVerification = false,
-                            userMessage = "Verification email sent to ${currentUser.email.orEmpty()}"
-                        )
-                    }
+            val result = authRepository.sendEmailVerification()
+            _uiState.update {
+                if (result.isSuccess) {
+                    it.copy(
+                        isSendingEmailVerification = false,
+                        userMessage = "Verification email sent to ${currentUser.email.orEmpty()}"
+                    )
+                } else {
+                    it.copy(
+                        isSendingEmailVerification = false,
+                        errorMessage = result.exceptionOrNull()?.localizedMessage
+                            ?: "Failed to send verification email"
+                    )
                 }
-                .addOnFailureListener { e ->
-                    _uiState.update {
-                        it.copy(
-                            isSendingEmailVerification = false,
-                            errorMessage = e.localizedMessage ?: "Failed to send verification email"
-                        )
-                    }
-                }
+            }
+        }
+    }
+
+    fun refreshEmailVerificationStatus() {
+        if (!_uiState.value.isOnline || _uiState.value.isEmailVerified) return
+        viewModelScope.launch {
+            val result = authRepository.reloadCurrentUser()
+            val verified = result.getOrNull() ?: return@launch
+            if (verified) {
+                _uiState.update { it.copy(isEmailVerified = true) }
+            }
         }
     }
 
@@ -262,6 +283,72 @@ class SettingsViewModel @Inject constructor(
                         isSendingPasswordReset = false,
                         errorMessage = result.exceptionOrNull()?.localizedMessage
                             ?: "Failed to send password reset email"
+                    )
+                }
+            }
+        }
+    }
+
+    fun changePassword(currentPassword: String, newPassword: String, onSuccess: () -> Unit = {}) {
+        if (!_uiState.value.isOnline) {
+            _uiState.update { it.copy(errorMessage = "Connect to the internet to change your password.") }
+            return
+        }
+        if (_uiState.value.isChangingPassword) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isChangingPassword = true, errorMessage = null, userMessage = null) }
+            val result = authRepository.changePassword(currentPassword, newPassword)
+            if (result.isSuccess) {
+                _uiState.update {
+                    it.copy(
+                        isChangingPassword = false,
+                        userMessage = "Password changed successfully."
+                    )
+                }
+                onSuccess()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isChangingPassword = false,
+                        errorMessage = result.exceptionOrNull()?.localizedMessage
+                            ?: "Failed to change password"
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateUserName(newName: String, onSuccess: () -> Unit = {}) {
+        val trimmed = newName.trim()
+        if (trimmed.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Name cannot be empty.") }
+            return
+        }
+        if (!_uiState.value.isOnline) {
+            _uiState.update { it.copy(errorMessage = "Connect to the internet to update your name.") }
+            return
+        }
+        if (_uiState.value.isUpdatingName) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUpdatingName = true, errorMessage = null, userMessage = null) }
+            val result = authRepository.updateUserName(trimmed)
+            if (result.isSuccess) {
+                _uiState.update {
+                    it.copy(
+                        userName = result.getOrThrow(),
+                        isUpdatingName = false,
+                        userMessage = "Name updated successfully."
+                    )
+                }
+                onSuccess()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isUpdatingName = false,
+                        errorMessage = result.exceptionOrNull()?.localizedMessage
+                            ?: "Failed to update name"
                     )
                 }
             }

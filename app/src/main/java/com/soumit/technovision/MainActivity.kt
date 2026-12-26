@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
 
             TechnoVisionTheme(
                 darkTheme = darkTheme,
+                oled = uiState.oledBlack,
                 dynamicColor = uiState.dynamicColor
             ) {
                 Surface(modifier = Modifier.fillMaxSize()) {
