@@ -27,6 +27,9 @@ object DatabaseModule {
     }
 
     @Provides
+    fun provideSchoolDao(database: AppDatabase): SchoolDao = database.schoolDao()
+
+    @Provides
     fun provideStudentDao(database: AppDatabase): StudentDao = database.studentDao()
 
     @Provides

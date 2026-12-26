@@ -3,8 +3,11 @@ package com.soumit.technovision.data.model
 data class SchoolModel(
     val id: String = "",
     val name: String = "",
+    val board: String = "",
     val sessionCycle: String = SessionCycle.APR_MAR.name,
-    val currentSessionYear: String = ""
+    val currentSessionYear: String = "",
+    val isActive: Boolean = true,
+    val updatedAt: Long = 0L
 ) {
     val cycleEnum: SessionCycle
         get() = SessionCycle.entries.firstOrNull { it.name == sessionCycle } ?: SessionCycle.APR_MAR

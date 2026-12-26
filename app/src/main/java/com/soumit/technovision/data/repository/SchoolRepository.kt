@@ -1,0 +1,107 @@
+package com.soumit.technovision.data.repository
+
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FirebaseFirestore
+import com.soumit.technovision.data.local.room.SchoolDao
+import com.soumit.technovision.data.local.room.SchoolEntity
+import com.soumit.technovision.data.model.SchoolModel
+import com.soumit.technovision.data.model.SessionCycle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+
+interface SchoolRepository {
+    /** All schools (active and inactive), for resolving historical student records. */
+    val allSchoolsFlow: StateFlow<List<SchoolModel>>
+
+    /** Active schools only, for Add/Edit dropdowns and session-end screens. */
+    val schoolsFlow: StateFlow<List<SchoolModel>>
+
+    /** O(1) lookup map from schoolId -> SchoolModel (includes inactive schools). */
+    val schoolsByIdFlow: StateFlow<Map<String, SchoolModel>>
+
+    fun resolveSchool(schoolId: String): SchoolModel?
+    fun resolveSchoolName(schoolId: String): String
+    suspend fun refresh(): Result<Unit>
+}
+
+class FirestoreSchoolRepository(
+    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
+    private val schoolDao: SchoolDao
+) : SchoolRepository {
+
+    private val repositoryScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val _allSchoolsFlow = MutableStateFlow<List<SchoolModel>>(emptyList())
+    override val allSchoolsFlow: StateFlow<List<SchoolModel>> = _allSchoolsFlow.asStateFlow()
+
+    override val schoolsFlow: StateFlow<List<SchoolModel>> = _allSchoolsFlow
+        .map { list -> list.filter { it.isActive } }
+        .stateIn(repositoryScope, SharingStarted.Eagerly, emptyList())
+
+    override val schoolsByIdFlow: StateFlow<Map<String, SchoolModel>> = _allSchoolsFlow
+        .map { list -> list.associateBy { it.id } }
+        .stateIn(repositoryScope, SharingStarted.Eagerly, emptyMap())
+
+    init {
+        repositoryScope.launch {
+            schoolDao.getAllSchoolsFlow().collect { entities ->
+                _allSchoolsFlow.value = entities.map { it.toModel() }
+            }
+        }
+        repositoryScope.launch {
+            refresh()
+        }
+    }
+
+    override fun resolveSchool(schoolId: String): SchoolModel? =
+        schoolsByIdFlow.value[schoolId.trim()]
+
+    override fun resolveSchoolName(schoolId: String): String =
+        resolveSchool(schoolId)?.name.orEmpty()
+
+    override suspend fun refresh(): Result<Unit> {
+        return try {
+            val snapshot = firestore.collection("schools").get().await()
+            val entities = snapshot.documents.map { it.toSchoolEntity() }
+            if (entities.isNotEmpty()) {
+                schoolDao.upsertAll(entities)
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun DocumentSnapshot.toSchoolEntity(): SchoolEntity {
+        val updatedAtMillis = getTimestamp("updatedAt")?.toDate()?.time
+            ?: getLong("updatedAt")
+            ?: System.currentTimeMillis()
+        return SchoolEntity(
+            id = id,
+            name = getString("name") ?: "",
+            board = getString("board") ?: "",
+            sessionCycle = getString("sessionCycle") ?: SessionCycle.APR_MAR.name,
+            currentSessionYear = getString("currentSessionYear") ?: "",
+            isActive = if (getBoolean("isActive") == false) 0 else 1,
+            updatedAt = updatedAtMillis
+        )
+    }
+
+    private fun SchoolEntity.toModel(): SchoolModel = SchoolModel(
+        id = id,
+        name = name,
+        board = board,
+        sessionCycle = sessionCycle,
+        currentSessionYear = currentSessionYear,
+        isActive = isActive != 0,
+        updatedAt = updatedAt
+    )
+}

@@ -8,6 +8,7 @@ import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.data.model.StudentStatus
 import com.soumit.technovision.data.model.defaultNextSessionYear
 import com.soumit.technovision.data.repository.AuditLogRepository
+import com.soumit.technovision.data.repository.SchoolRepository
 import com.soumit.technovision.data.repository.SessionEndAction
 import com.soumit.technovision.data.repository.SessionEndOutcome
 import com.soumit.technovision.data.repository.StudentRepository
@@ -48,6 +49,7 @@ data class SessionEndUiState(
 @HiltViewModel
 class SessionEndViewModel @Inject constructor(
     private val studentRepository: StudentRepository,
+    private val schoolRepository: SchoolRepository,
     private val auditLogRepository: AuditLogRepository,
     private val networkMonitor: NetworkMonitor? = null
 ) : ViewModel() {
@@ -67,8 +69,23 @@ class SessionEndViewModel @Inject constructor(
         _uiState.update {
             it.copy(nextSessionYear = initialSchool.cycleEnum.defaultNextSessionYear(currentYear, currentMonth))
         }
+        observeSchools()
         observeStudents()
         observeNetwork()
+    }
+
+    private fun observeSchools() {
+        viewModelScope.launch {
+            schoolRepository.schoolsFlow.collect { schools ->
+                if (schools.isNotEmpty()) {
+                    _uiState.update { state ->
+                        val selected = schools.firstOrNull { it.id == state.selectedSchool.id } ?: schools.first()
+                        state.copy(schools = schools, selectedSchool = selected)
+                    }
+                    rebuildItems()
+                }
+            }
+        }
     }
 
     private fun observeNetwork() {

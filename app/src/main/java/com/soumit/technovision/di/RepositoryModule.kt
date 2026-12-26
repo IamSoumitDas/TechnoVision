@@ -33,11 +33,19 @@ object RepositoryModule {
 
     @Provides
     @Singleton
+    fun provideSchoolRepository(
+        firestore: FirebaseFirestore,
+        schoolDao: com.soumit.technovision.data.local.room.SchoolDao
+    ): SchoolRepository = FirestoreSchoolRepository(firestore, schoolDao)
+
+    @Provides
+    @Singleton
     fun provideStudentRepository(
         firestore: FirebaseFirestore,
         localDb: LocalDatabase,
-        syncManager: DeltaSyncManager
-    ): StudentRepository = FirestoreStudentRepository(firestore, localDb, syncManager)
+        syncManager: DeltaSyncManager,
+        schoolRepository: SchoolRepository
+    ): StudentRepository = FirestoreStudentRepository(firestore, localDb, syncManager, schoolRepository)
 
     @Provides
     @Singleton

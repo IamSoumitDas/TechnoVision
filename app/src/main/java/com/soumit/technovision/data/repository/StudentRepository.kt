@@ -17,6 +17,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -75,7 +76,8 @@ interface StudentRepository {
 class FirestoreStudentRepository(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val localDb: LocalDatabase? = null,
-    private val syncManager: DeltaSyncManager? = null
+    private val syncManager: DeltaSyncManager? = null,
+    private val schoolRepository: SchoolRepository? = null
 ) : StudentRepository {
 
     private val db: LocalDatabase?
@@ -89,8 +91,21 @@ class FirestoreStudentRepository(
         repositoryScope.launch {
             val database = db
             if (database != null) {
-                database.studentsFlow.collect { students ->
-                    _studentsFlow.value = students
+                val schoolsMapFlow = schoolRepository?.schoolsByIdFlow ?: flowOf(emptyMap())
+                combine(database.studentsFlow, schoolsMapFlow) { students, schoolsById ->
+                    students.map { student ->
+                        val school = schoolsById[student.schoolId.trim()]
+                        if (school != null) {
+                            student.copy(
+                                school = school.name,
+                                sessionCycle = school.sessionCycle
+                            )
+                        } else {
+                            student
+                        }
+                    }
+                }.collect { resolvedStudents ->
+                    _studentsFlow.value = resolvedStudents
                     _isLoaded.value = true
                 }
             } else {
@@ -217,7 +232,6 @@ class FirestoreStudentRepository(
                 "fullName" to student.fullName.trim(),
                 "studentClass" to student.studentClass.trim(),
                 "schoolId" to student.schoolId.trim(),
-                    "sessionCycle" to student.sessionCycle,
                 "dob" to student.dob.trim(),
                 "gender" to student.gender.trim(),
                 "admissionDate" to student.admissionDate.trim(),
@@ -263,7 +277,6 @@ class FirestoreStudentRepository(
                 "weeklySchedule" to student.weeklySchedule,
                 "status" to student.status,
                 "statusUpdatedAt" to student.statusUpdatedAt,
-                "sessionCycle" to student.sessionCycle,
                 "sessionYear" to student.sessionYear.trim(),
                 "sessionStartDate" to student.sessionStartDate.trim(),
                 "dropoutDate" to student.dropoutDate.trim(),
@@ -316,9 +329,12 @@ class FirestoreStudentRepository(
 
     private fun parseStudent(doc: DocumentSnapshot): StudentModel {
         val rawSchoolId = doc.getString("schoolId") ?: ""
-        val resolvedSchoolName = com.soumit.technovision.data.model.resolveSchoolById(rawSchoolId)?.name
+        val matchedSchool = schoolRepository?.resolveSchool(rawSchoolId)
+        val resolvedSchoolName = matchedSchool?.name
             ?: doc.getString("school")
             ?: rawSchoolId
+        val resolvedSessionCycle = matchedSchool?.sessionCycle
+            ?: com.soumit.technovision.data.model.SessionCycle.APR_MAR.name
         return StudentModel(
             id = doc.id,
             fullName = doc.getString("fullName") ?: "",
@@ -339,7 +355,7 @@ class FirestoreStudentRepository(
             totalPaid = doc.getSafeLong("totalPaid", 0L),
             status = doc.getString("status") ?: com.soumit.technovision.data.model.StudentStatus.ACTIVE.name,
             statusUpdatedAt = doc.getSafeLong("statusUpdatedAt", 0L),
-            sessionCycle = doc.getString("sessionCycle") ?: com.soumit.technovision.data.model.SessionCycle.APR_MAR.name,
+            sessionCycle = resolvedSessionCycle,
             sessionYear = doc.getString("sessionYear") ?: "",
             sessionStartDate = doc.getString("sessionStartDate") ?: "",
             dropoutDate = doc.getString("dropoutDate") ?: "",

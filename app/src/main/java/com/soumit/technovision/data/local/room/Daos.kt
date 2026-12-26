@@ -4,6 +4,30 @@ import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
 @Dao
+interface SchoolDao {
+    @Query("SELECT * FROM schools ORDER BY name COLLATE NOCASE ASC")
+    fun getAllSchoolsFlow(): Flow<List<SchoolEntity>>
+
+    @Query("SELECT * FROM schools ORDER BY name COLLATE NOCASE ASC")
+    suspend fun getAllSchools(): List<SchoolEntity>
+
+    @Query("SELECT * FROM schools WHERE is_active = 1 ORDER BY name COLLATE NOCASE ASC")
+    fun getActiveSchoolsFlow(): Flow<List<SchoolEntity>>
+
+    @Query("SELECT * FROM schools WHERE id = :schoolId LIMIT 1")
+    suspend fun getSchool(schoolId: String): SchoolEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: SchoolEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<SchoolEntity>)
+
+    @Query("DELETE FROM schools WHERE id = :schoolId")
+    suspend fun deleteById(schoolId: String)
+}
+
+@Dao
 interface StudentDao {
     @Query("SELECT * FROM students WHERE is_deleted = 0 ORDER BY full_name COLLATE NOCASE ASC")
     fun getAllStudentsFlow(): Flow<List<StudentEntity>>

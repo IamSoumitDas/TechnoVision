@@ -6,6 +6,30 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(
+    tableName = "schools",
+    indices = [
+        Index(value = ["name"], name = "idx_schools_name"),
+        Index(value = ["is_active"], name = "idx_schools_active")
+    ]
+)
+data class SchoolEntity(
+    @PrimaryKey
+    val id: String,
+    @ColumnInfo(name = "name")
+    val name: String,
+    @ColumnInfo(name = "board", defaultValue = "''")
+    val board: String = "",
+    @ColumnInfo(name = "session_cycle", defaultValue = "'APR_MAR'")
+    val sessionCycle: String = "APR_MAR",
+    @ColumnInfo(name = "current_session_year", defaultValue = "''")
+    val currentSessionYear: String = "",
+    @ColumnInfo(name = "is_active", defaultValue = "1")
+    val isActive: Int = 1,
+    @ColumnInfo(name = "updated_at", defaultValue = "0")
+    val updatedAt: Long = 0L
+)
+
+@Entity(
     tableName = "students",
     indices = [
         Index(value = ["full_name"], name = "idx_students_name"),
