@@ -15,7 +15,7 @@ import androidx.room.RoomDatabase
         EnquiryEntity::class,
         CallLogEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
