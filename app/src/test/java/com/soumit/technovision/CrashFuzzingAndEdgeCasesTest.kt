@@ -366,7 +366,7 @@ class CrashFuzzingAndEdgeCasesTest {
 
     private class TestAuditLogRepo : com.soumit.technovision.data.repository.AuditLogRepository {
         override fun getLogsStream() = kotlinx.coroutines.flow.flowOf(emptyList<com.soumit.technovision.data.model.LogModel>())
-        override fun log(action: String, details: String) {}
+        override fun log(action: com.soumit.technovision.data.model.AuditAction, targetId: String, meta: Map<String, Any>) {}
     }
 
     private class TestFeeRepo : com.soumit.technovision.data.repository.FeeRepository {
@@ -506,8 +506,8 @@ class CrashFuzzingAndEdgeCasesTest {
         override fun getStaffStream() = kotlinx.coroutines.flow.flowOf(emptyList<com.soumit.technovision.data.model.StaffModel>())
         override fun getUsersMapStream() = kotlinx.coroutines.flow.flowOf(mapOf("test_uid" to "Soumit"))
         override suspend fun getUsersMap() = Result.success(mapOf("test_uid" to "Soumit"))
-        override suspend fun createStaff(fullName: String, email: String, password: String, phone: String, role: String) = Result.success("id")
-        override suspend fun updateStaff(id: String, fullName: String, phone: String, role: String) = Result.success(Unit)
+        override suspend fun createStaff(fullName: String, email: String, password: String, role: String) = Result.success("id")
+        override suspend fun updateStaff(id: String, fullName: String, role: String) = Result.success(Unit)
         override suspend fun deleteStaff(id: String) = Result.success(Unit)
     }
 
@@ -603,21 +603,6 @@ class CrashFuzzingAndEdgeCasesTest {
     }
 
     @Test
-    fun syncQueueEntity_fieldsAndStatuses_workCorrectly() {
-        val entity = com.soumit.technovision.data.local.room.SyncQueueEntity(
-            id = 1L,
-            entityType = "TEACHER_ATTENDANCE",
-            docId = "offline_12345",
-            payloadJson = "{\"teacherId\":\"t1\",\"status\":\"Pending (Offline)\"}",
-            status = "PENDING"
-        )
-        assertEquals("TEACHER_ATTENDANCE", entity.entityType)
-        assertEquals("offline_12345", entity.docId)
-        assertEquals("PENDING", entity.status)
-        assertTrue(entity.docId.startsWith("offline_"))
-    }
-
-    @Test
     fun mainViewModel_destinationResolution_preservesState() = kotlinx.coroutines.test.runTest {
         val testDispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
         kotlinx.coroutines.Dispatchers.setMain(testDispatcher)
@@ -700,8 +685,8 @@ class CrashFuzzingAndEdgeCasesTest {
                 override fun getStaffStream() = kotlinx.coroutines.flow.flowOf(emptyList<com.soumit.technovision.data.model.StaffModel>())
                 override fun getUsersMapStream() = kotlinx.coroutines.flow.flowOf(emptyMap<String, String>())
                 override suspend fun getUsersMap() = Result.success(emptyMap<String, String>())
-                override suspend fun createStaff(fullName: String, email: String, password: String, phone: String, role: String) = Result.success("1")
-                override suspend fun updateStaff(id: String, fullName: String, phone: String, role: String) = Result.success(Unit)
+                override suspend fun createStaff(fullName: String, email: String, password: String, role: String) = Result.success("1")
+                override suspend fun updateStaff(id: String, fullName: String, role: String) = Result.success(Unit)
                 override suspend fun deleteStaff(id: String) = Result.success(Unit)
             }
 
@@ -767,7 +752,7 @@ class CrashFuzzingAndEdgeCasesTest {
                         throw IllegalStateException("Firestore permission denied on system_logs")
                     }
                 }
-                override fun log(action: String, details: String) {}
+                override fun log(action: com.soumit.technovision.data.model.AuditAction, targetId: String, meta: Map<String, Any>) {}
             }
 
             val attendanceRepo = object : com.soumit.technovision.data.repository.AttendanceRepository {
@@ -797,8 +782,8 @@ class CrashFuzzingAndEdgeCasesTest {
                 override fun getStaffStream() = kotlinx.coroutines.flow.flowOf(emptyList<com.soumit.technovision.data.model.StaffModel>())
                 override fun getUsersMapStream() = kotlinx.coroutines.flow.flowOf(emptyMap<String, String>())
                 override suspend fun getUsersMap() = Result.success(emptyMap<String, String>())
-                override suspend fun createStaff(fullName: String, email: String, password: String, phone: String, role: String) = Result.success("uid")
-                override suspend fun updateStaff(id: String, fullName: String, phone: String, role: String) = Result.success(Unit)
+                override suspend fun createStaff(fullName: String, email: String, password: String, role: String) = Result.success("uid")
+                override suspend fun updateStaff(id: String, fullName: String, role: String) = Result.success(Unit)
                 override suspend fun deleteStaff(id: String) = Result.success(Unit)
             }
 

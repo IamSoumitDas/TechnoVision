@@ -76,16 +76,16 @@ class ComprehensiveStressAndFuzzingTest {
             emit(userMap.toMap())
         }
         override suspend fun getUsersMap(): Result<Map<String, String>> = Result.success(userMap.toMap())
-        override suspend fun createStaff(fullName: String, email: String, password: String, phone: String, role: String): Result<String> {
+        override suspend fun createStaff(fullName: String, email: String, password: String, role: String): Result<String> {
             val id = "staff_${staffList.size + 1}"
-            staffList.add(StaffModel(id = id, fullName = fullName, email = email, phone = phone, role = role))
+            staffList.add(StaffModel(id = id, fullName = fullName, email = email, role = role))
             userMap[id] = fullName
             return Result.success(id)
         }
-        override suspend fun updateStaff(id: String, fullName: String, phone: String, role: String): Result<Unit> {
+        override suspend fun updateStaff(id: String, fullName: String, role: String): Result<Unit> {
             val idx = staffList.indexOfFirst { it.id == id }
             if (idx != -1) {
-                staffList[idx] = staffList[idx].copy(fullName = fullName, phone = phone, role = role)
+                staffList[idx] = staffList[idx].copy(fullName = fullName, role = role)
                 userMap[id] = fullName
             }
             return Result.success(Unit)

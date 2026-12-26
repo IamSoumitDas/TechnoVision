@@ -40,7 +40,7 @@ class AddStudentConversionTest {
 
     private val fakeAuditLogRepo = object : AuditLogRepository {
         override fun getLogsStream() = MutableStateFlow(emptyList<com.soumit.technovision.data.model.LogModel>())
-        override fun log(action: String, details: String) {}
+        override fun log(action: com.soumit.technovision.data.model.AuditAction, targetId: String, meta: Map<String, Any>) {}
     }
 
     private val fakeEnquiryRepo = object : EnquiryRepository {
