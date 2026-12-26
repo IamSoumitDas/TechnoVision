@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.soumit.technovision.data.model.SessionCycle
 import com.soumit.technovision.data.model.StudentModel
-import com.soumit.technovision.data.model.resolveSchoolByName
 import com.soumit.technovision.data.repository.AuditLogRepository
+import com.soumit.technovision.data.repository.SchoolRepository
 import com.soumit.technovision.data.repository.StudentRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +19,7 @@ data class AddStudentUiState(
     val fullName: String = "",
     val selectedClass: String = "",
     val selectedSchool: String = "",
+    val availableSchools: List<String> = emptyList(),
     val selectedGender: String = "",
     val dob: String = "",
     val admissionDate: String = "",
@@ -52,14 +53,25 @@ class AddStudentViewModel @Inject constructor(
     private val studentRepository: StudentRepository,
     private val auditLogRepository: AuditLogRepository,
     private val networkMonitor: com.soumit.technovision.util.NetworkMonitor? = null,
-    private val enquiryRepository: com.soumit.technovision.data.repository.EnquiryRepository? = null
+    private val enquiryRepository: com.soumit.technovision.data.repository.EnquiryRepository? = null,
+    private val schoolRepository: SchoolRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AddStudentUiState())
     val uiState: StateFlow<AddStudentUiState> = _uiState.asStateFlow()
 
     init {
+        observeSchools()
         observeNetwork()
+    }
+
+    private fun observeSchools() {
+        val repo = schoolRepository ?: return
+        viewModelScope.launch {
+            repo.schoolsFlow.collect { schools ->
+                _uiState.update { it.copy(availableSchools = schools.map { s -> s.name }) }
+            }
+        }
     }
 
     private fun observeNetwork() {
@@ -133,7 +145,8 @@ class AddStudentViewModel @Inject constructor(
         }
 
         val cleanPhone = s.phone.replace(Regex("\\s+"), "")
-        val resolvedSchool = resolveSchoolByName(s.selectedSchool)
+        val resolvedSchool = schoolRepository?.allSchoolsFlow?.value
+            ?.firstOrNull { it.name.equals(s.selectedSchool.trim(), ignoreCase = true) }
         val studentModel = StudentModel(
             fullName = s.fullName.trim(),
             studentClass = s.selectedClass.trim(),

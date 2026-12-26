@@ -99,7 +99,9 @@ fun UpdateDeleteStudentContent(
     val classOptions = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
 
     var schoolExpanded by rememberSaveable { mutableStateOf(false) }
-    val schoolOptions = remember { DEFAULT_SCHOOLS.map { it.name } }
+    val schoolOptions = remember(uiState.availableSchools) {
+        uiState.availableSchools.ifEmpty { DEFAULT_SCHOOLS.map { it.name } }
+    }
 
     var genderExpanded by rememberSaveable { mutableStateOf(false) }
     val genderOptions = listOf("Male", "Female", "Other")

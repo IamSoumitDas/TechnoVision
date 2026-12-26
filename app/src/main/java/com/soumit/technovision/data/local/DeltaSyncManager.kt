@@ -782,6 +782,7 @@ class DeltaSyncManager(
             id = doc.id,
             fullName = doc.getString("fullName") ?: "",
             studentClass = doc.getString("studentClass") ?: "",
+            schoolId = doc.getString("schoolId") ?: "",
             school = doc.getString("school") ?: "",
             dob = doc.getString("dob") ?: "",
             gender = doc.getString("gender") ?: "",

@@ -6,8 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.soumit.technovision.data.model.SessionCycle
 import com.soumit.technovision.data.model.StudentModel
-import com.soumit.technovision.data.model.resolveSchoolByName
 import com.soumit.technovision.data.repository.AuditLogRepository
+import com.soumit.technovision.data.repository.SchoolRepository
 import com.soumit.technovision.data.repository.StudentRepository
 import com.soumit.technovision.navigation.Screen
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,6 +23,7 @@ data class UpdateDeleteStudentUiState(
     val fullName: String = "",
     val selectedClass: String = "",
     val selectedSchool: String = "",
+    val availableSchools: List<String> = emptyList(),
     val selectedGender: String = "",
     val dob: String = "",
     val admissionDate: String = "",
@@ -59,7 +60,8 @@ class UpdateDeleteStudentViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val studentRepository: StudentRepository,
     private val auditLogRepository: AuditLogRepository,
-    private val networkMonitor: com.soumit.technovision.util.NetworkMonitor? = null
+    private val networkMonitor: com.soumit.technovision.util.NetworkMonitor? = null,
+    private val schoolRepository: SchoolRepository? = null
 ) : ViewModel() {
 
     private val studentId: String = savedStateHandle.get<String>("studentId")
@@ -70,8 +72,18 @@ class UpdateDeleteStudentViewModel @Inject constructor(
     val uiState: StateFlow<UpdateDeleteStudentUiState> = _uiState.asStateFlow()
 
     init {
+        observeSchools()
         loadStudent()
         observeNetwork()
+    }
+
+    private fun observeSchools() {
+        val repo = schoolRepository ?: return
+        viewModelScope.launch {
+            repo.schoolsFlow.collect { schools ->
+                _uiState.update { it.copy(availableSchools = schools.map { s -> s.name }) }
+            }
+        }
     }
 
     private fun observeNetwork() {
@@ -175,7 +187,8 @@ class UpdateDeleteStudentViewModel @Inject constructor(
         }
 
         val cleanPhone = s.phone.replace(Regex("\\s+"), "")
-        val resolvedSchool = resolveSchoolByName(s.selectedSchool)
+        val resolvedSchool = schoolRepository?.allSchoolsFlow?.value
+            ?.firstOrNull { it.name.equals(s.selectedSchool.trim(), ignoreCase = true) }
         val studentModel = (loadedStudent ?: StudentModel(id = studentId)).copy(
             id = studentId,
             fullName = s.fullName.trim(),

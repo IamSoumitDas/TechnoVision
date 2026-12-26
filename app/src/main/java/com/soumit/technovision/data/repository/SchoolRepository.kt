@@ -56,8 +56,14 @@ class FirestoreSchoolRepository(
                 _allSchoolsFlow.value = entities.map { it.toModel() }
             }
         }
-        repositoryScope.launch {
-            refresh()
+        val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+        auth.addAuthStateListener { firebaseAuth ->
+            if (firebaseAuth.currentUser != null) {
+                repositoryScope.launch { refresh() }
+            }
+        }
+        if (auth.currentUser != null) {
+            repositoryScope.launch { refresh() }
         }
     }
 
@@ -74,8 +80,10 @@ class FirestoreSchoolRepository(
             if (entities.isNotEmpty()) {
                 schoolDao.upsertAll(entities)
             }
+            android.util.Log.d("SchoolRepository", "Synced ${entities.size} schools from Firestore")
             Result.success(Unit)
         } catch (e: Exception) {
+            android.util.Log.e("SchoolRepository", "Failed to sync schools from Firestore", e)
             Result.failure(e)
         }
     }

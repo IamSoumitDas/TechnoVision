@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.data.repository.AuthRepository
 import com.soumit.technovision.data.repository.FeeRepository
+import com.soumit.technovision.data.repository.SchoolRepository
 import com.soumit.technovision.data.repository.StudentRepository
 import com.soumit.technovision.domain.usecase.CalculateBillingDuesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -50,7 +51,8 @@ class AllStudentsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val calculateBillingDuesUseCase: CalculateBillingDuesUseCase,
     private val defaultDispatcher: CoroutineDispatcher,
-    private val deltaSyncManager: com.soumit.technovision.data.local.DeltaSyncManager? = null
+    private val deltaSyncManager: com.soumit.technovision.data.local.DeltaSyncManager? = null,
+    private val schoolRepository: SchoolRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AllStudentsUiState())
@@ -220,6 +222,7 @@ class AllStudentsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
             runCatching {
+                schoolRepository?.refresh()
                 deltaSyncManager?.syncStudents(force = true)
                 deltaSyncManager?.syncFees(force = true)
             }
