@@ -169,7 +169,17 @@ class FirestoreAuditLogRepository(
         meta: Map<String, Any>
     ): String {
         val parts = mutableListOf<String>()
-        if (targetId.isNotBlank()) parts.add("ID: $targetId")
+        val hideTargetId = action in setOf(
+            AuditAction.ATT_SAVED,
+            AuditAction.TATT_REQ,
+            AuditAction.TATT_OK,
+            AuditAction.TATT_NO,
+            AuditAction.SESSION_END,
+            AuditAction.ENQ_BULK_DEL,
+            AuditAction.ENQ_IMPORT,
+            AuditAction.CALL_BULK_DEL
+        )
+        if (targetId.isNotBlank() && !hideTargetId) parts.add("ID: $targetId")
         meta.forEach { (k, v) ->
             when (k) {
                 "amt" -> parts.add("₹$v")

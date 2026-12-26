@@ -153,12 +153,12 @@ fun PortalDashboardSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = section.title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp)
+                .padding(top = 10.dp, bottom = 6.dp, start = 4.dp)
         )
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -204,9 +204,9 @@ fun PortalActionCard(
         modifier = modifier
             .fillMaxWidth()
             .height(cardHeight),
-        shape = MaterialTheme.shapes.large,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
@@ -217,9 +217,9 @@ fun PortalActionCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)),
+                    .size(44.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

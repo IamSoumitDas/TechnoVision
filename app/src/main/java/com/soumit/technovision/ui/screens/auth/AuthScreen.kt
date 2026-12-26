@@ -109,13 +109,7 @@ fun AuthContent(
                     text = stringResource(R.string.auth_app_title),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-
-                Text(
-                    text = stringResource(R.string.auth_sign_in_prompt),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.padding(bottom = 32.dp)
                 )
 
@@ -125,7 +119,7 @@ fun AuthContent(
                     onValueChange = onEmailChange,
                     label = { Text(stringResource(R.string.auth_email_label)) },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(16.dp),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Email,
                         imeAction = ImeAction.Next
@@ -143,7 +137,7 @@ fun AuthContent(
                     onValueChange = onPasswordChange,
                     label = { Text(stringResource(R.string.auth_password_label)) },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(16.dp),
                     visualTransformation = if (uiState.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
@@ -197,10 +191,10 @@ fun AuthContent(
                 } else {
                     Button(
                         onClick = onLogin,
-                        shape = MaterialTheme.shapes.medium,
+                        shape = androidx.compose.foundation.shape.CircleShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
+                            .height(52.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.auth_login_button),
@@ -214,16 +208,16 @@ fun AuthContent(
                 if (uiState.statusMessage != null) {
                     Spacer(modifier = Modifier.height(20.dp))
                     Surface(
-                        color = if (uiState.isError) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
-                        else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
-                        shape = RoundedCornerShape(8.dp),
+                        color = if (uiState.isError) MaterialTheme.colorScheme.errorContainer
+                        else MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = uiState.statusMessage,
-                            color = if (uiState.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            color = if (uiState.isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(12.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                         )
                     }
                 }

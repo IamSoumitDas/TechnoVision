@@ -272,7 +272,14 @@ class FirestoreStaffRepository(
 
     override suspend fun deleteStaff(id: String): Result<Unit> {
         return try {
-            firestore.collection("users").document(id).delete().await()
+            firestore.collection("users").document(id)
+                .update(
+                    mapOf(
+                        "status" to "TERMINATED",
+                        "terminatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                    )
+                )
+                .await()
             val removed = _staffFlow.value.find { it.id == id }
             _staffFlow.value = _staffFlow.value.filter { it.id != id }
             val updatedMap = _usersMapFlow.value.toMutableMap()

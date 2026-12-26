@@ -430,14 +430,33 @@ fun PaymentHistoryContent(
     }
 }
 
+private fun richPaymentHistoryPreview(): List<com.soumit.technovision.data.model.FeePaymentModel> {
+    val base = com.soumit.technovision.ui.common.PreviewData.feePayments
+    if (base.isEmpty()) return emptyList()
+    val amounts = listOf(500L, 1000L, 750L, 1200L, 600L, 1500L, 500L, 900L)
+    val students = com.soumit.technovision.ui.common.PreviewData.students
+    return amounts.mapIndexed { idx, amt ->
+        val template = base[idx % base.size]
+        val student = students[idx % students.size]
+        template.copy(
+            id = "pay_preview_$idx",
+            studentId = student.id,
+            studentName = student.fullName,
+            amountPaid = amt
+        )
+    }
+}
+
 @Preview(name = "Light Mode", showBackground = true)
 @Composable
 fun PaymentHistoryScreenPreviewLight() {
+    val items = richPaymentHistoryPreview()
     TechnoVisionTheme(darkTheme = false) {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.PAYMENTS) {
             PaymentHistoryContent(
                 uiState = PaymentHistoryUiState(
-                    paymentHistory = com.soumit.technovision.ui.common.PreviewData.feePayments,
+                    paymentHistory = items,
+                    filteredPayments = items,
                     studentsMap = com.soumit.technovision.ui.common.PreviewData.studentsMap,
                     isLoading = false,
                     currentUserRole = "owner"
@@ -454,11 +473,13 @@ fun PaymentHistoryScreenPreviewLight() {
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun PaymentHistoryScreenPreviewDark() {
+    val items = richPaymentHistoryPreview()
     TechnoVisionTheme(darkTheme = true) {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.PAYMENTS) {
             PaymentHistoryContent(
                 uiState = PaymentHistoryUiState(
-                    paymentHistory = com.soumit.technovision.ui.common.PreviewData.feePayments,
+                    paymentHistory = items,
+                    filteredPayments = items,
                     studentsMap = com.soumit.technovision.ui.common.PreviewData.studentsMap,
                     isLoading = false,
                     currentUserRole = "owner"

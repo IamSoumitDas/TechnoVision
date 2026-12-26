@@ -459,66 +459,59 @@ fun DateAttendanceGroupCard(
 ) {
     val headingText = remember(dateStr) { formatDateHeading(dateStr) }
 
-    Card(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CalendarToday,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(8.dp).size(20.dp)
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = headingText,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = Icons.Default.CalendarToday,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = headingText,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
+            Text(
+                text = "${records.size} batch${if (records.size == 1) "" else "es"}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                records.forEach { record ->
-                    key(record.id.ifBlank { "${record.date}_${record.timeSlot}" }) {
-                        BatchAttendanceItemCard(
-                            record = record,
-                            userMap = userMap,
-                            teacherAttendanceMap = teacherAttendanceMap,
-                            fallbackTeacherMap = fallbackTeacherMap,
-                            onClick = { onRecordClick(record) }
-                        )
-                    }
-                }
+        records.forEachIndexed { index, record ->
+            val isFirst = index == 0
+            val isLast = index == records.lastIndex
+            val itemShape = RoundedCornerShape(
+                topStart = if (isFirst) 24.dp else 6.dp,
+                topEnd = if (isFirst) 24.dp else 6.dp,
+                bottomStart = if (isLast) 24.dp else 6.dp,
+                bottomEnd = if (isLast) 24.dp else 6.dp
+            )
+            key(record.id.ifBlank { "${record.date}_${record.timeSlot}" }) {
+                BatchAttendanceItemCard(
+                    record = record,
+                    userMap = userMap,
+                    teacherAttendanceMap = teacherAttendanceMap,
+                    fallbackTeacherMap = fallbackTeacherMap,
+                    shape = itemShape,
+                    onClick = { onRecordClick(record) }
+                )
             }
         }
     }
@@ -530,95 +523,92 @@ fun BatchAttendanceItemCard(
     userMap: Map<String, String>,
     teacherAttendanceMap: Map<String, String> = emptyMap(),
     fallbackTeacherMap: Map<String, String> = emptyMap(),
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(20.dp),
     onClick: () -> Unit
 ) {
-    val teacherName = remember(record, userMap, teacherAttendanceMap, fallbackTeacherMap) {
-        resolveTeacherName(record, userMap, teacherAttendanceMap, fallbackTeacherMap)
+    val totalStudents = record.totalPresent + record.totalAbsent
+    val ratio = if (totalStudents > 0) record.totalPresent.toFloat() / totalStudents.toFloat() else 0f
+    val percent = (ratio * 100).toInt()
+    val (pillBg, pillFg) = when {
+        totalStudents == 0 -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        percent >= 80 -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        percent >= 50 -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
     }
+    val pillLabel = if (totalStudents > 0) "${record.totalPresent}/$totalStudents · $percent%" else "${record.totalPresent} Present"
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        modifier = Modifier
-            .fillMaxWidth(),
-        tonalElevation = 1.dp
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(6.dp)
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Schedule,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(6.dp).size(18.dp)
+                        tint = pillFg,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = record.timeSlot,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = record.timeSlot,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-
-                    if (record.submittedByUid.isNotBlank() && teacherName.isNotBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = "By: $teacherName",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                        }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        color = pillBg,
+                        shape = androidx.compose.foundation.shape.CircleShape
+                    ) {
+                        Text(
+                            text = pillLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = pillFg,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
                     }
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = "View details",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = "${record.totalPresent} Present",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-
-                Icon(
-                    imageVector = Icons.Default.ChevronRight,
-                    contentDescription = "View details",
-                    tint = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(18.dp)
+            if (totalStudents > 0) {
+                LinearProgressIndicator(
+                    progress = { ratio.coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp),
+                    color = pillFg,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    drawStopIndicator = {},
+                    gapSize = 0.dp
                 )
             }
         }
@@ -662,5 +652,41 @@ fun AttendanceHistoryScreenPreviewDark() {
                 onCloseDetail = {}
             )
         }
+    }
+}
+
+@Preview(name = "Attendance Detail (Light)", showBackground = true)
+@Composable
+fun AttendanceDetailPreviewLight() {
+    val sample = com.soumit.technovision.ui.common.PreviewData.attendanceRecords.first()
+    TechnoVisionTheme(darkTheme = false) {
+        AttendanceDetailInlineCard(
+            record = sample,
+            uiState = AttendanceHistoryUiState(
+                attendanceRecords = com.soumit.technovision.ui.common.PreviewData.attendanceRecords,
+                studentsMap = com.soumit.technovision.ui.common.PreviewData.studentsMap,
+                userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
+                isLoading = false
+            ),
+            onClearSelection = {}
+        )
+    }
+}
+
+@Preview(name = "Attendance Detail (Dark)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun AttendanceDetailPreviewDark() {
+    val sample = com.soumit.technovision.ui.common.PreviewData.attendanceRecords.first()
+    TechnoVisionTheme(darkTheme = true) {
+        AttendanceDetailInlineCard(
+            record = sample,
+            uiState = AttendanceHistoryUiState(
+                attendanceRecords = com.soumit.technovision.ui.common.PreviewData.attendanceRecords,
+                studentsMap = com.soumit.technovision.ui.common.PreviewData.studentsMap,
+                userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
+                isLoading = false
+            ),
+            onClearSelection = {}
+        )
     }
 }

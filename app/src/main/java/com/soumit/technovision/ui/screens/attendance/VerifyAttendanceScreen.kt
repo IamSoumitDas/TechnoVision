@@ -328,16 +328,15 @@ fun AdminVerifyRequestCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
-                isVerified -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                isRejected -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.15f)
-                else -> MaterialTheme.colorScheme.surface
+                isVerified -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                isRejected -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
+                else -> MaterialTheme.colorScheme.surfaceContainerLow
             }
         ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = if (isVerified || isRejected) 0.dp else 1.dp
-        )
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
@@ -413,34 +412,41 @@ fun AdminVerifyRequestCard(
                 isPending -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedButton(
+                        FilledTonalButton(
                             onClick = { showRejectDialog = true },
                             enabled = isOnline,
-                            modifier = Modifier
-                                .weight(1f),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer
                             ),
-                            border = BorderStroke(1.dp, if (isOnline) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline)
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp).padding(end = 4.dp))
-                            Text("Reject")
+                            Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Reject", fontWeight = FontWeight.SemiBold)
                         }
 
                         Button(
                             onClick = onVerify,
                             enabled = isOnline,
+                            shape = androidx.compose.foundation.shape.CircleShape,
                             modifier = Modifier
-                                .weight(1.5f)
+                                .weight(1f)
+                                .height(46.dp)
                         ) {
                             if (!isOnline) {
-                                Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.size(16.dp).padding(end = 4.dp))
-                                Text("Offline")
+                                Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Offline", fontWeight = FontWeight.SemiBold)
                             } else {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp).padding(end = 4.dp))
-                                Text("Verify")
+                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Verify", fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -510,9 +516,9 @@ private fun VerifyDateGroupCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column {
             Row(
@@ -734,28 +740,35 @@ private fun VerifySessionInlineRow(
         if (isPending) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { showRejectDialog = true },
                     enabled = isOnline,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                    ),
                     modifier = Modifier
-                        .height(32.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
+                        .weight(1f)
+                        .height(44.dp)
                 ) {
-                    Text("Reject", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Reject", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
                 Button(
                     onClick = onVerify,
                     enabled = isOnline,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
                     modifier = Modifier
-                        .height(32.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        .weight(1f)
+                        .height(44.dp)
                 ) {
-                    Text("Verify", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Verify", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

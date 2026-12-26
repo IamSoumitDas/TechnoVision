@@ -19,6 +19,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WifiOff
 import com.soumit.technovision.ui.common.LocalDeviceUiConfig
@@ -89,7 +92,7 @@ fun TakeAttendanceContent(
     onSaveAttendance: () -> Unit
 ) {
     val context = LocalContext.current
-    var timeSlotExpanded by rememberSaveable { mutableStateOf(false) }
+
     val uiConfig = LocalDeviceUiConfig.current
     val gridState = rememberLazyGridState()
 
@@ -132,39 +135,78 @@ fun TakeAttendanceContent(
             )
         },
         bottomBar = {
-            Surface(
-                tonalElevation = 3.dp,
-                shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = 3.dp,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier
+                        .widthIn(max = if (uiConfig.isExpanded) 820.dp else Dp.Unspecified)
+                        .fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
-                            .widthIn(max = if (uiConfig.isExpanded) 860.dp else Dp.Unspecified)
                             .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = if (uiConfig.isTv) 48.dp else 16.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        val totalCount = uiState.presentCount + uiState.absentCount
+                        val ratio = if (totalCount > 0) uiState.presentCount.toFloat() / totalCount.toFloat() else 0f
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Present: ${uiState.presentCount}  |  Absent: ${uiState.absentCount}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = androidx.compose.foundation.shape.CircleShape
+                                ) {
+                                    Text(
+                                        text = "${uiState.presentCount} Present",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Surface(
+                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                                    shape = androidx.compose.foundation.shape.CircleShape
+                                ) {
+                                    Text(
+                                        text = "${uiState.absentCount} Absent",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
 
                             Text(
                                 text = uiState.currentDate,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.outline
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (totalCount > 0) {
+                            LinearProgressIndicator(
+                                progress = { ratio.coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                drawStopIndicator = {},
+                                gapSize = 0.dp
                             )
                         }
 
@@ -235,51 +277,29 @@ fun TakeAttendanceContent(
                 modifier = Modifier.padding(bottom = 6.dp)
             )
 
-            ExposedDropdownMenuBox(
-                expanded = timeSlotExpanded,
-                onExpandedChange = { timeSlotExpanded = !timeSlotExpanded },
+            androidx.compose.foundation.lazy.LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
             ) {
-                OutlinedTextField(
-                    value = uiState.selectedTimeSlot,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Active Time Slot") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = timeSlotExpanded) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                )
-                ExposedDropdownMenu(
-                    expanded = timeSlotExpanded,
-                    onDismissRequest = { timeSlotExpanded = false }
-                ) {
-                    AttendanceUtils.BATCH_TIME_SLOTS.forEach { slot ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(slot)
-                                    if (slot == autoTimeSlot) {
-                                        Text(
-                                            text = "Current",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            },
-                            onClick = {
-                                onSelectTimeSlot(slot)
-                                timeSlotExpanded = false
-                            }
-                        )
-                    }
+                items(AttendanceUtils.BATCH_TIME_SLOTS.size) { index ->
+                    val slot = AttendanceUtils.BATCH_TIME_SLOTS[index]
+                    val isSelected = uiState.selectedTimeSlot == slot
+                    val isCurrent = slot == autoTimeSlot
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onSelectTimeSlot(slot) },
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        label = {
+                            Text(
+                                text = if (isCurrent) "$slot · Now" else slot,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1
+                            )
+                        }
+                    )
                 }
             }
 
@@ -391,8 +411,9 @@ fun TakeAttendanceContent(
                         GridCells.Fixed(1)
                     },
                     state = gridState,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 136.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     // Scheduled Students Section
@@ -696,6 +717,15 @@ fun AttendanceStudentCard(
     onRemove: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val initials = remember(student.fullName) {
+        student.fullName
+            .trim()
+            .split(" ")
+            .mapNotNull { it.firstOrNull()?.uppercaseChar()?.toString() }
+            .take(2)
+            .joinToString("")
+            .ifEmpty { "ST" }
+    }
     Card(
         onClick = {
             if (!isReadOnly) {
@@ -703,22 +733,37 @@ fun AttendanceStudentCard(
             }
         },
         modifier = modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isPresent) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
             } else {
-                MaterialTheme.colorScheme.surface
+                MaterialTheme.colorScheme.surfaceContainerLow
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isPresent) 0.dp else 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = if (isPresent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = initials,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isPresent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -727,18 +772,18 @@ fun AttendanceStudentCard(
                     Text(
                         text = student.fullName,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
 
                     if (isOutOfSchedule) {
                         Surface(
                             color = MaterialTheme.colorScheme.tertiaryContainer,
-                            shape = MaterialTheme.shapes.extraSmall
+                            shape = androidx.compose.foundation.shape.CircleShape
                         ) {
                             Text(
-                                text = "Out of Schedule",
+                                text = "Extra",
                                 style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -749,14 +794,18 @@ fun AttendanceStudentCard(
                 Spacer(modifier = Modifier.height(2.dp))
 
                 Text(
-                    text = "Class: ${student.studentClass} | School: ${student.school}",
+                    text = listOfNotNull(
+                        student.studentClass.takeIf { it.isNotBlank() }?.let { "Class $it" },
+                        student.school.takeIf { it.isNotBlank() }
+                    ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
 
                 if (isOutOfSchedule && regularScheduleInfo != null) {
                     Text(
-                        text = "Regular slot: $regularScheduleInfo",
+                        text = "Regular: $regularScheduleInfo",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.tertiary
                     )
@@ -795,19 +844,31 @@ fun AttendanceStudentCard(
     }
 }
 
+private fun richTakeAttendancePreviewState(): TakeAttendanceUiState {
+    val all = com.soumit.technovision.ui.common.PreviewData.students
+    val scheduled = all.take(4)
+    val extra = all.drop(4).take(1)
+    return TakeAttendanceUiState(
+        allStudents = all,
+        scheduledStudents = scheduled,
+        additionalStudents = extra,
+        attendanceStates = buildMap {
+            scheduled.forEachIndexed { idx, s -> put(s.id, idx != 2) }
+            extra.forEach { put(it.id, true) }
+        },
+        userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
+        currentUserName = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.fullName,
+        isLoadingStudents = false
+    )
+}
+
 @Preview(name = "Light Mode", showBackground = true)
 @Composable
 fun TakeAttendanceScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
             TakeAttendanceContent(
-                uiState = TakeAttendanceUiState(
-                    allStudents = com.soumit.technovision.ui.common.PreviewData.students,
-                    attendanceStates = mapOf("student_01" to true, "student_04" to true, "student_09" to false),
-                    userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
-                    currentUserName = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.fullName,
-                    isLoadingStudents = false
-                ),
+                uiState = richTakeAttendancePreviewState(),
                 onBack = {},
                 onNavigateToHistory = {},
                 onSelectTimeSlot = {},
@@ -829,13 +890,7 @@ fun TakeAttendanceScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.ATTENDANCE) {
             TakeAttendanceContent(
-                uiState = TakeAttendanceUiState(
-                    allStudents = com.soumit.technovision.ui.common.PreviewData.students,
-                    attendanceStates = mapOf("student_01" to true, "student_04" to true, "student_09" to false),
-                    userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
-                    currentUserName = com.soumit.technovision.ui.common.PreviewData.facultyStaff1.fullName,
-                    isLoadingStudents = false
-                ),
+                uiState = richTakeAttendancePreviewState(),
                 onBack = {},
                 onNavigateToHistory = {},
                 onSelectTimeSlot = {},

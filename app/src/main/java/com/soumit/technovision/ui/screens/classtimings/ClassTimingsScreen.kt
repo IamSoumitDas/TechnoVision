@@ -60,6 +60,81 @@ fun ClassTimingsContent(
     val uiConfig = LocalDeviceUiConfig.current
     val todayGridState = rememberLazyGridState()
     val weekGridState = rememberLazyGridState()
+    var selectedBatchForSheet by remember { mutableStateOf<Pair<String, List<StudentModel>>?>(null) }
+
+    selectedBatchForSheet?.let { (slotLabel, batchStudents) ->
+        ModalBottomSheet(
+            onDismissRequest = { selectedBatchForSheet = null },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = slotLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "${batchStudents.size} student${if (batchStudents.size == 1) "" else "s"} scheduled",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                batchStudents.forEach { s ->
+                    val initials = remember(s.fullName) {
+                        s.fullName.trim().split(" ")
+                            .mapNotNull { it.firstOrNull()?.uppercaseChar()?.toString() }
+                            .take(2).joinToString("").ifEmpty { "ST" }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = initials,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = s.fullName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = listOfNotNull(
+                                    s.studentClass.takeIf { it.isNotBlank() }?.let { "Class $it" },
+                                    s.school.takeIf { it.isNotBlank() }
+                                ).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -140,6 +215,7 @@ fun ClassTimingsContent(
                                 TimeSlotBatchCard(
                                     timeSlot = slot,
                                     students = students,
+                                    onClick = { selectedBatchForSheet = slot to students },
                                     modifier = Modifier
                                         .animateItem()
                                 )
@@ -202,87 +278,50 @@ fun ClassTimingsContent(
 fun TimeSlotBatchCard(
     timeSlot: String,
     students: List<StudentModel>,
+    onClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    Card(
+    Surface(
+        onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Schedule,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = timeSlot,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = MaterialTheme.shapes.small
-                ) {
-                    Text(
-                        text = "${students.size} Enrolled",
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Schedule,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = timeSlot,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                students.forEach { student ->
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = student.fullName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = MaterialTheme.shapes.extraSmall
-                            ) {
-                                Text(
-                                    text = "Class ${student.studentClass}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
-                        }
-                    }
-                }
+            Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    text = "${students.size} student${if (students.size == 1) "" else "s"}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
             }
         }
     }
@@ -296,8 +335,9 @@ fun DayScheduleCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -364,14 +404,33 @@ fun DayScheduleCard(
     }
 }
 
-@Preview(name = "Light Mode", showBackground = true)
+private fun richClassTimingsPreviewStudents(): List<StudentModel> {
+    val base = com.soumit.technovision.ui.common.PreviewData.students
+    val today = AttendanceUtils.getTodayDayName()
+    val slots = AttendanceUtils.BATCH_TIME_SLOTS
+    val days = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+    return base.mapIndexed { idx, s ->
+        val slot1 = slots[idx % slots.size]
+        val slot2 = slots[(idx + 2) % slots.size]
+        val otherDay = days[(idx + 1) % days.size]
+        s.copy(
+            weeklySchedule = mapOf(
+                today to slot1,
+                otherDay to slot2
+            )
+        )
+    }
+}
+
+@Preview(name = "Today (Light)", showBackground = true)
 @Composable
 fun ClassTimingsScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.TIMINGS) {
             ClassTimingsContent(
                 uiState = ClassTimingsUiState(
-                    studentList = com.soumit.technovision.ui.common.PreviewData.students,
+                    studentList = richClassTimingsPreviewStudents(),
+                    selectedView = "Today",
                     isLoading = false
                 ),
                 onBack = {},
@@ -381,14 +440,33 @@ fun ClassTimingsScreenPreviewLight() {
     }
 }
 
-@Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Today (Dark)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun ClassTimingsScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.TIMINGS) {
             ClassTimingsContent(
                 uiState = ClassTimingsUiState(
-                    studentList = com.soumit.technovision.ui.common.PreviewData.students,
+                    studentList = richClassTimingsPreviewStudents(),
+                    selectedView = "Today",
+                    isLoading = false
+                ),
+                onBack = {},
+                onViewSelected = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "This Week (Light)", showBackground = true)
+@Composable
+fun ClassTimingsWeekPreviewLight() {
+    TechnoVisionTheme(darkTheme = false) {
+        PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.TIMINGS) {
+            ClassTimingsContent(
+                uiState = ClassTimingsUiState(
+                    studentList = richClassTimingsPreviewStudents(),
+                    selectedView = "This Week",
                     isLoading = false
                 ),
                 onBack = {},

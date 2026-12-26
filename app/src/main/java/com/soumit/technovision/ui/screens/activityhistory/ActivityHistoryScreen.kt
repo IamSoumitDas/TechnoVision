@@ -123,13 +123,29 @@ fun ActivityHistoryContent(
         }
     }
 
+    var selectedActor by remember { mutableStateOf("All") }
+    val actorFilterOptions = remember(uiState.logs, uiState.userMap) {
+        uiState.logs
+            .map { it.performedBy }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .map { id ->
+                val name = uiState.userMap[id]
+                    ?: uiState.userMap[id.lowercase()]
+                    ?: uiState.userMap[id.trim()]
+                    ?: id
+                id to name
+            }
+            .sortedBy { it.second.lowercase() }
+    }
+
     val filteredLogs = remember(
         uiState.logs,
         logDates,
         uiState.showAllHistory,
         uiState.selectedCustomDate,
-        uiState.selectedTimeSlot,
         uiState.selectedCategory,
+        selectedActor,
         todayDateStr
     ) {
         uiState.logs.filter { log ->
@@ -141,10 +157,6 @@ fun ActivityHistoryContent(
                 else -> logDate == todayDateStr
             }
 
-            val matchesSlot = uiState.selectedTimeSlot == "All Slots" ||
-                log.details.contains(uiState.selectedTimeSlot, ignoreCase = true) ||
-                log.action.contains(uiState.selectedTimeSlot, ignoreCase = true)
-
             val matchesCategory = when (uiState.selectedCategory) {
                 "Attendance" -> log.action.contains("Attendance", ignoreCase = true)
                 "Students" -> log.action.contains("Student", ignoreCase = true)
@@ -153,7 +165,9 @@ fun ActivityHistoryContent(
                 else -> true
             }
 
-            matchesDate && matchesSlot && matchesCategory
+            val matchesActor = selectedActor == "All" || log.performedBy == selectedActor
+
+            matchesDate && matchesCategory && matchesActor
         }
     }
 
@@ -294,25 +308,25 @@ fun ActivityHistoryContent(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Filter by Class Slot",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.outline,
-                    fontWeight = FontWeight.SemiBold
-                )
+            if (actorFilterOptions.isNotEmpty()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    classTimeSlots.forEach { slot ->
+                    FilterChip(
+                        selected = selectedActor == "All",
+                        onClick = { selectedActor = "All" },
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        label = { Text("All Users", style = MaterialTheme.typography.labelSmall) }
+                    )
+                    actorFilterOptions.forEach { (actorId, actorName) ->
                         FilterChip(
-                            selected = uiState.selectedTimeSlot == slot,
-                            onClick = { onTimeSlotSelected(slot) },
-                            label = { Text(slot, style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier
+                            selected = selectedActor == actorId,
+                            onClick = { selectedActor = actorId },
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            label = { Text(actorName, style = MaterialTheme.typography.labelSmall) }
                         )
                     }
                 }
@@ -456,36 +470,83 @@ fun ActivityHistoryContent(
                                     else -> dateStr
                                 }
                                 Surface(
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = MaterialTheme.shapes.small,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                                    color = androidx.compose.ui.graphics.Color.Transparent,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
                                             text = friendlyHeader,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                         Text(
                                             text = "${logsForDate.size} event${if (logsForDate.size > 1) "s" else ""}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
                             }
-                            items(logsForDate, key = { it.id }, contentType = { "system_log_item" }) { log ->
-                                LogCard(
-                                    log = log,
-                                    userMap = uiState.userMap,
-                                    modifier = Modifier
-                                        .animateItem()
-                                )
+                            val groupedByAction = logsForDate.groupBy { it.action }
+                            groupedByAction.forEach { (actionTitle, actionLogs) ->
+                                item(
+                                    key = "sub_${dateStr}_$actionTitle",
+                                    span = { GridItemSpan(maxLineSpan) },
+                                    contentType = "action_header"
+                                ) {
+                                    val actionIcon = when {
+                                        actionTitle.contains("Payment", ignoreCase = true) -> Icons.Default.Payments
+                                        actionTitle.contains("Attendance", ignoreCase = true) -> Icons.Default.FactCheck
+                                        actionTitle.contains("Student", ignoreCase = true) -> Icons.Default.Person
+                                        actionTitle.contains("Staff", ignoreCase = true) -> Icons.Default.Badge
+                                        else -> Icons.Default.Info
+                                    }
+                                    val actionColor = when {
+                                        actionTitle.contains("Delete", ignoreCase = true) ||
+                                            actionTitle.contains("Reject", ignoreCase = true) -> MaterialTheme.colorScheme.error
+                                        actionTitle.contains("Payment", ignoreCase = true) -> MaterialTheme.colorScheme.primary
+                                        actionTitle.contains("Attendance", ignoreCase = true) -> MaterialTheme.colorScheme.tertiary
+                                        else -> MaterialTheme.colorScheme.secondary
+                                    }
+                                    Surface(
+                                        color = actionColor.copy(alpha = 0.12f),
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier
+                                            .padding(top = 10.dp, bottom = 4.dp)
+                                            .wrapContentWidth(Alignment.Start)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = actionIcon,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(14.dp),
+                                                tint = actionColor
+                                            )
+                                            Text(
+                                                text = actionTitle,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = actionColor
+                                            )
+                                        }
+                                    }
+                                }
+                                items(actionLogs, key = { it.id }, contentType = { "system_log_item" }) { log ->
+                                    LogCard(
+                                        log = log,
+                                        userMap = uiState.userMap,
+                                        modifier = Modifier.animateItem()
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -603,28 +664,25 @@ fun LogCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    color = actionColor.copy(alpha = 0.12f),
-                    shape = MaterialTheme.shapes.small
-                ) {
+                if (log.performedBy.isNotBlank()) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = actionIcon,
+                            imageVector = Icons.Default.AccountCircle,
                             contentDescription = null,
                             modifier = Modifier.size(14.dp),
-                            tint = actionColor
+                            tint = MaterialTheme.colorScheme.outline
                         )
                         Text(
-                            text = log.action,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = actionColor
+                            text = "By: $displayName",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline
                         )
                     }
+                } else {
+                    Spacer(modifier = Modifier.width(1.dp))
                 }
 
                 Text(
@@ -634,57 +692,26 @@ fun LogCard(
                 )
             }
 
-            if (matchedSlot != null) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                    shape = MaterialTheme.shapes.extraSmall
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Schedule,
-                            contentDescription = null,
-                            modifier = Modifier.size(12.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = matchedSlot,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
-            }
-
             Text(
                 text = log.details,
                 style = MaterialTheme.typography.bodyMedium
             )
-
-            if (log.performedBy.isNotBlank()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AccountCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.outline
-                    )
-                    Text(
-                        text = "By: $displayName",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                }
-            }
         }
     }
+}
+
+private fun richActivityHistoryPreviewLogs(): List<LogModel> {
+    val nowSec = System.currentTimeMillis() / 1000
+    val owner = com.soumit.technovision.ui.common.PreviewData.ownerStaff
+    val faculty = com.soumit.technovision.ui.common.PreviewData.facultyStaff1
+    return listOf(
+        LogModel(id = "l1", action = "Payment Recorded", details = "${owner.fullName} recorded a ₹500 payment for Aarav Sharma", performedBy = owner.id, timestamp = com.google.firebase.Timestamp(nowSec - 600, 0)),
+        LogModel(id = "l2", action = "Payment Recorded", details = "${owner.fullName} recorded a ₹1,000 payment for Diya Banerjee", performedBy = owner.id, timestamp = com.google.firebase.Timestamp(nowSec - 1800, 0)),
+        LogModel(id = "l3", action = "Batch Attendance Saved", details = "${faculty.fullName} saved attendance for 3:00 PM - 5:00 PM (12 present, 2 absent)", performedBy = faculty.id, timestamp = com.google.firebase.Timestamp(nowSec - 3600, 0)),
+        LogModel(id = "l4", action = "Batch Attendance Saved", details = "${faculty.fullName} saved attendance for 11:00 AM - 1:00 PM (9 present, 1 absent)", performedBy = faculty.id, timestamp = com.google.firebase.Timestamp(nowSec - 7200, 0)),
+        LogModel(id = "l5", action = "Student Updated", details = "${owner.fullName} updated Rohan Das", performedBy = owner.id, timestamp = com.google.firebase.Timestamp(nowSec - 86400, 0)),
+        LogModel(id = "l6", action = "Faculty Attendance Requested", details = "${faculty.fullName} requested attendance for 5:00 PM - 7:00 PM", performedBy = faculty.id, timestamp = com.google.firebase.Timestamp(nowSec - 90000, 0))
+    )
 }
 
 @Preview(name = "Light Mode", showBackground = true)
@@ -694,8 +721,9 @@ fun ActivityHistoryScreenPreviewLight() {
         PreviewAdaptiveNavScaffold {
             ActivityHistoryContent(
                 uiState = ActivityHistoryUiState(
-                    logs = com.soumit.technovision.ui.common.PreviewData.systemLogs,
+                    logs = richActivityHistoryPreviewLogs(),
                     userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
+                    showAllHistory = true,
                     isLoading = false
                 ),
                 onBack = {},
@@ -715,8 +743,9 @@ fun ActivityHistoryScreenPreviewDark() {
         PreviewAdaptiveNavScaffold {
             ActivityHistoryContent(
                 uiState = ActivityHistoryUiState(
-                    logs = com.soumit.technovision.ui.common.PreviewData.systemLogs,
+                    logs = richActivityHistoryPreviewLogs(),
                     userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
+                    showAllHistory = true,
                     isLoading = false
                 ),
                 onBack = {},

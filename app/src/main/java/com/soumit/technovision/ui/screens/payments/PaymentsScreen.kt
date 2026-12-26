@@ -439,10 +439,10 @@ fun PaymentsContent(
                                         uiState.filteredStudents.take(15).forEach { student ->
                                             Card(
                                                 onClick = { onSelectStudent(student) },
-                                                modifier = Modifier
-                                                    .fillMaxWidth(),
-                                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                                             ) {
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -520,9 +520,11 @@ fun PaymentsContent(
 
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-                                )
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                ),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -559,13 +561,15 @@ fun PaymentsContent(
                             }
 
                             Card(
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
                                 colors = CardDefaults.cardColors(
                                     containerColor = when {
-                                        balanceDue > 0 -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
-                                        balanceDue < 0 -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
-                                        else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                                        balanceDue > 0 -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
+                                        balanceDue < 0 -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)
+                                        else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
                                     }
                                 ),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -800,8 +804,9 @@ fun PaymentHistoryCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),

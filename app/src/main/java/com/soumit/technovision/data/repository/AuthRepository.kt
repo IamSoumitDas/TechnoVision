@@ -179,6 +179,15 @@ class FirebaseAuthRepository(
             val user = authResult.user
                 ?: return Result.failure(IllegalStateException("Authentication succeeded but user was null."))
 
+            val userDoc = firestore.collection("users").document(user.uid).get().await()
+            val accountStatus = userDoc.getString("status")?.trim()?.uppercase()
+            if (accountStatus == "TERMINATED") {
+                signOut()
+                return Result.failure(
+                    IllegalStateException("Your account has been terminated. Please contact the owner.")
+                )
+            }
+
             val roleResult = refreshUserRole(user.uid)
             if (roleResult.isSuccess) {
                 Result.success(roleResult.getOrThrow())

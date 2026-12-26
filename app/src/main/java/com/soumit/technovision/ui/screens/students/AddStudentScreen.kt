@@ -201,8 +201,9 @@ fun AddStudentContent(
             val personalFamilySection: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -284,8 +285,9 @@ fun AddStudentContent(
             val academicDetailsSection: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -414,8 +416,9 @@ fun AddStudentContent(
             val scheduleSection: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
                         modifier = Modifier
@@ -503,8 +506,9 @@ fun AddStudentContent(
             val contactBillingSection: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -632,13 +636,31 @@ fun AddStudentContent(
     }
 }
 
+private fun sampleAddStudentPreviewState(): AddStudentUiState {
+    val s = com.soumit.technovision.ui.common.PreviewData.students.first()
+    return AddStudentUiState(
+        fullName = s.fullName,
+        selectedClass = s.studentClass,
+        selectedSchool = s.school,
+        availableSchools = DEFAULT_SCHOOLS.map { it.name },
+        selectedGender = s.gender.ifBlank { "Male" },
+        dob = s.dob,
+        admissionDate = s.admissionDate,
+        fatherName = s.fatherName,
+        motherName = s.motherName,
+        monthlyInstallment = s.monthlyInstallment.toString(),
+        phone = s.phone,
+        altPhone = s.altPhone
+    )
+}
+
 @Preview(name = "Light Mode", showBackground = true)
 @Composable
 fun AddStudentScreenPreviewLight() {
     TechnoVisionTheme(darkTheme = false) {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.STUDENTS) {
             AddStudentContent(
-                uiState = AddStudentUiState(),
+                uiState = sampleAddStudentPreviewState(),
                 onBack = {},
                 onFullNameChanged = {},
                 onClassChanged = {},
@@ -664,7 +686,7 @@ fun AddStudentScreenPreviewDark() {
     TechnoVisionTheme(darkTheme = true) {
         PreviewAdaptiveNavScaffold(selectedTab = PreviewNavTab.STUDENTS) {
             AddStudentContent(
-                uiState = AddStudentUiState(),
+                uiState = sampleAddStudentPreviewState(),
                 onBack = {},
                 onFullNameChanged = {},
                 onClassChanged = {},

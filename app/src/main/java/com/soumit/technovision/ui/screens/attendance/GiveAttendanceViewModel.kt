@@ -22,6 +22,7 @@ import java.util.Locale
 
 data class GiveAttendanceUiState(
     val requests: List<TeacherAttendanceRequestModel> = emptyList(),
+    val userMap: Map<String, String> = emptyMap(),
     val teacherName: String = "",
     val teacherId: String = "",
     val selectedDateStr: String = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date()),
@@ -46,8 +47,19 @@ class GiveAttendanceViewModel @javax.inject.Inject constructor(
 
     init {
         determineInitialSlot()
+        observeUsersMap()
         observeTeacherAndRequests()
         observeNetwork()
+    }
+
+    private fun observeUsersMap() {
+        viewModelScope.launch {
+            staffRepository.getUsersMapStream()
+                .catch { }
+                .collect { map ->
+                    _uiState.update { it.copy(userMap = map) }
+                }
+        }
     }
 
     private fun observeNetwork() {
