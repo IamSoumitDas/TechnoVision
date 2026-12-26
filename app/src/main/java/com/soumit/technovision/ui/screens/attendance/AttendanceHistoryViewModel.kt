@@ -82,19 +82,8 @@ class AttendanceHistoryViewModel @javax.inject.Inject constructor(
             ) { records, students, users, teacherRequests, logs ->
                 val sMap = students.associateBy { it.id }
 
-                // 1. Augment userMap with teacherId -> teacherName from teacher attendance requests
-                val augmentedUserMap = users.toMutableMap()
-                teacherRequests
-                    .filter { !it.status.equals("Rejected", ignoreCase = true) }
-                    .forEach { req ->
-                        val tId = req.teacherId.trim()
-                        val tName = req.teacherName.trim()
-                        if (tId.isNotBlank() && tName.isNotBlank() && !AttendanceUtils.isPlaceholderName(tName)) {
-                            augmentedUserMap.putIfAbsent(tId, tName)
-                        }
-                    }
-
-                // 2. Build teacherAttendanceMap for (date, slot) -> teacherName from strictly verified requests
+                // 1. Build teacherAttendanceMap for (date, slot) -> teacherName from strictly verified requests
+                val augmentedUserMap = users
                 val teacherMap = mutableMapOf<String, String>()
                 val verifiedRequests = teacherRequests
                     .filter {
@@ -102,8 +91,7 @@ class AttendanceHistoryViewModel @javax.inject.Inject constructor(
                     }
 
                 for (req in verifiedRequests) {
-                    val resolvedTeacherName = req.teacherName.takeIf { name -> name.isNotBlank() && !AttendanceUtils.isPlaceholderName(name) }
-                        ?: augmentedUserMap[req.teacherId]
+                    val resolvedTeacherName = augmentedUserMap[req.teacherId]
                         ?: augmentedUserMap[req.teacherId.lowercase()]
                         ?: ""
 
@@ -161,8 +149,7 @@ class AttendanceHistoryViewModel @javax.inject.Inject constructor(
                         !it.status.equals("Verified", ignoreCase = true)
                     }
                     .forEach { req ->
-                        val resolvedTeacherName = req.teacherName.takeIf { name -> name.isNotBlank() && !AttendanceUtils.isPlaceholderName(name) }
-                            ?: augmentedUserMap[req.teacherId]
+                        val resolvedTeacherName = augmentedUserMap[req.teacherId]
                             ?: augmentedUserMap[req.teacherId.lowercase()]
                             ?: ""
 

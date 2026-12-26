@@ -271,7 +271,6 @@ class ComprehensiveStressAndFuzzingTest {
                 TeacherAttendanceRequestModel(
                     id = "r1",
                     teacherId = "t1",
-                    teacherName = "Prof. Xavier",
                     date = curDateStr,
                     timeSlot = "9:00 AM - 11:00 AM", // 2 hours
                     status = "Verified"
@@ -283,7 +282,6 @@ class ComprehensiveStressAndFuzzingTest {
                 TeacherAttendanceRequestModel(
                     id = "r2",
                     teacherId = "t1",
-                    teacherName = "Prof. Xavier",
                     date = curDateStr,
                     timeSlot = "11:00 AM - 1:00 PM",
                     status = "Rejected"
@@ -295,7 +293,6 @@ class ComprehensiveStressAndFuzzingTest {
                 TeacherAttendanceRequestModel(
                     id = "r3",
                     teacherId = "t1",
-                    teacherName = "Prof. Xavier",
                     date = "15-05-2022",
                     timeSlot = "1:00 PM - 3:00 PM", // 2 hours
                     status = "Verified"
@@ -471,7 +468,6 @@ class ComprehensiveStressAndFuzzingTest {
             val req1 = TeacherAttendanceRequestModel(
                 id = "req_1",
                 teacherId = "t1",
-                teacherName = "Teacher One",
                 date = "19-11-2026",
                 timeSlot = "9:00 AM - 11:00 AM",
                 status = "Pending"
@@ -479,7 +475,6 @@ class ComprehensiveStressAndFuzzingTest {
             val req2 = TeacherAttendanceRequestModel(
                 id = "req_2",
                 teacherId = "t2",
-                teacherName = "Teacher Two",
                 date = "19-11-2026",
                 timeSlot = "11:00 AM - 1:00 PM",
                 status = "Pending"

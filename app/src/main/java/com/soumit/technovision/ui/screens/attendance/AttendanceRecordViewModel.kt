@@ -37,7 +37,7 @@ data class AttendanceRecordUiState(
     val teacherSummaries: List<TeacherSummary>
         get() {
             val byTeacher = verifiedRequests.groupBy {
-                userMap[it.teacherId] ?: userMap[it.teacherName] ?: it.teacherName.ifBlank { "Faculty Member" }
+                userMap[it.teacherId] ?: "Faculty Member"
             }
             return byTeacher.map { (name, list) ->
                 val monthList = list.filter { req ->

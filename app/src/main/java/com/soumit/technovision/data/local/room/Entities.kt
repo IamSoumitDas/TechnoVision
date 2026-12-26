@@ -168,8 +168,6 @@ data class TeacherAttendanceEntity(
     val id: String,
     @ColumnInfo(name = "teacher_id")
     val teacherId: String,
-    @ColumnInfo(name = "teacher_name", defaultValue = "''")
-    val teacherName: String = "",
     val date: String,
     @ColumnInfo(name = "time_slot")
     val timeSlot: String,

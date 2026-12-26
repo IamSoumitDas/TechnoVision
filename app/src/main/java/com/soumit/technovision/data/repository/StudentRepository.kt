@@ -226,8 +226,6 @@ class FirestoreStudentRepository(
                 "monthlyInstallment" to student.monthlyInstallment,
                 "phone" to student.phone.trim(),
                 "altPhone" to student.altPhone.trim(),
-                "email" to student.email.trim(),
-                "batchTimeSlot" to student.batchTimeSlot.trim(),
                 "weeklySchedule" to student.weeklySchedule,
                 "totalPaid" to 0L,
                 "isDeleted" to false,
@@ -262,8 +260,6 @@ class FirestoreStudentRepository(
                 "monthlyInstallment" to student.monthlyInstallment,
                 "phone" to student.phone.trim(),
                 "altPhone" to student.altPhone.trim(),
-                "email" to student.email.trim(),
-                "batchTimeSlot" to student.batchTimeSlot.trim(),
                 "weeklySchedule" to student.weeklySchedule,
                 "status" to student.status,
                 "statusUpdatedAt" to student.statusUpdatedAt,
@@ -319,12 +315,16 @@ class FirestoreStudentRepository(
     }
 
     private fun parseStudent(doc: DocumentSnapshot): StudentModel {
+        val rawSchoolId = doc.getString("schoolId") ?: ""
+        val resolvedSchoolName = com.soumit.technovision.data.model.resolveSchoolById(rawSchoolId)?.name
+            ?: doc.getString("school")
+            ?: rawSchoolId
         return StudentModel(
             id = doc.id,
             fullName = doc.getString("fullName") ?: "",
             studentClass = doc.getString("studentClass") ?: "",
-            schoolId = doc.getString("schoolId") ?: "",
-            school = doc.getString("school") ?: "",
+            schoolId = rawSchoolId,
+            school = resolvedSchoolName,
             dob = doc.getString("dob") ?: "",
             gender = doc.getString("gender") ?: "",
             admissionDate = doc.getString("admissionDate") ?: "",

@@ -642,21 +642,18 @@ class CrashFuzzingAndEdgeCasesTest {
                     listOf(
                         com.soumit.technovision.data.model.TeacherAttendanceRequestModel(
                             id = "t1",
-                            teacherName = "Rejected Teacher",
                             date = "20-11-2026",
                             timeSlot = "9:00 AM - 11:00 AM",
                             status = "Rejected"
                         ),
                         com.soumit.technovision.data.model.TeacherAttendanceRequestModel(
                             id = "t2",
-                            teacherName = "Pending Teacher",
                             date = "20-11-2026",
                             timeSlot = "11:00 AM - 1:00 PM",
                             status = "Pending"
                         ),
                         com.soumit.technovision.data.model.TeacherAttendanceRequestModel(
                             id = "t3",
-                            teacherName = "Verified Teacher",
                             date = "20-11-2026",
                             timeSlot = "1:00 PM - 3:00 PM",
                             status = "Verified"

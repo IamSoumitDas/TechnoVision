@@ -252,14 +252,14 @@ class CallsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(CallsUiState())
     val uiState: StateFlow<CallsUiState> = _uiState.asStateFlow()
 
+    private var rawEnquiries: List<EnquiryModel> = emptyList()
+    private var rawCallLogs: List<CallLogModel> = emptyList()
+    private var usersMap: Map<String, String> = emptyMap()
+
     init {
         loadData()
         loadCurrentStaff()
     }
-
-    private var rawEnquiries: List<EnquiryModel> = emptyList()
-    private var rawCallLogs: List<CallLogModel> = emptyList()
-    private var usersMap: Map<String, String> = emptyMap()
 
     private fun publishResolvedCallLogs() {
         val enqMap = rawEnquiries.associateBy { it.id }

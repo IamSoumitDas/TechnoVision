@@ -569,7 +569,6 @@ private fun DayGiveAttendancePreview() {
             GiveAttendanceContent(
                 uiState = GiveAttendanceUiState(
                     requests = PreviewData.teacherAttendanceRequests,
-                    teacherName = PreviewData.facultyStaff1.fullName,
                     teacherId = PreviewData.facultyStaff1.id,
                     isLoading = false
                 ),
@@ -1330,7 +1329,6 @@ private fun DayGiveAttendanceEmptyPreview() {
             GiveAttendanceContent(
                 uiState = GiveAttendanceUiState(
                     requests = emptyList(),
-                    teacherName = PreviewData.facultyStaff1.fullName,
                     teacherId = PreviewData.facultyStaff1.id,
                     isLoading = false
                 ),

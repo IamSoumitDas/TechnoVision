@@ -20,7 +20,6 @@ data class AttendanceRecordModel(
 data class TeacherAttendanceRequestModel(
     val id: String = "",
     val teacherId: String = "",
-    val teacherName: String = "",
     val date: String = "",
     val timeSlot: String = "",
     val status: String = "Pending", // "Pending", "Verified", "Rejected"

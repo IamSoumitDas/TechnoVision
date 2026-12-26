@@ -135,12 +135,10 @@ fun AttendanceRecordContent(
             } ?: true
 
             val resolvedTeacher = uiState.userMap[record.teacherId]
-                ?: uiState.userMap[record.teacherName]
-                ?: record.teacherName.ifBlank { "Faculty Member" }
+                ?: "Faculty Member"
 
             val matchesTeacher = selectedTeacherFilter == null ||
-                    resolvedTeacher.equals(selectedTeacherFilter, ignoreCase = true) ||
-                    record.teacherName.equals(selectedTeacherFilter, ignoreCase = true)
+                    resolvedTeacher.equals(selectedTeacherFilter, ignoreCase = true)
 
             val matchesStatus = when (selectedStatusFilter) {
                 "Verified" -> record.status.equals("Verified", ignoreCase = true)
@@ -743,7 +741,7 @@ internal fun attendanceStatusColor(status: String): Color {
 @Composable
 fun AttendanceLogCard(
     record: TeacherAttendanceRequestModel,
-    resolvedTeacherName: String = record.teacherName.ifBlank { "Faculty Member" },
+    resolvedTeacherName: String = "Faculty Member",
     userMap: Map<String, String> = emptyMap(),
     onDaySelected: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -986,7 +984,6 @@ fun AttendanceRecordNov18Preview() {
         TeacherAttendanceRequestModel(
             id = "nov18_1",
             teacherId = "staff_faculty_01",
-            teacherName = "Soumit Das",
             date = "18-11-2026",
             timeSlot = "9:00 AM - 11:00 AM",
             status = "Verified",
@@ -996,7 +993,6 @@ fun AttendanceRecordNov18Preview() {
         TeacherAttendanceRequestModel(
             id = "nov18_2",
             teacherId = "staff_faculty_01",
-            teacherName = "Soumit Das",
             date = "18-11-2026",
             timeSlot = "4:00 PM - 6:00 PM",
             status = "Verified",
@@ -1006,7 +1002,6 @@ fun AttendanceRecordNov18Preview() {
         TeacherAttendanceRequestModel(
             id = "nov18_3",
             teacherId = "staff_faculty_02",
-            teacherName = "Rinki Das",
             date = "18-11-2026",
             timeSlot = "11:00 AM - 1:00 PM",
             status = "Pending",
@@ -1015,7 +1010,6 @@ fun AttendanceRecordNov18Preview() {
         TeacherAttendanceRequestModel(
             id = "nov18_4",
             teacherId = "staff_faculty_03",
-            teacherName = "Dr. Subhashis Chatterjee",
             date = "18-11-2026",
             timeSlot = "2:00 PM - 4:00 PM",
             status = "Rejected",
@@ -1155,7 +1149,6 @@ fun AttendanceLogCardVariantsPreview() {
                     record = TeacherAttendanceRequestModel(
                         id = "preview_pending",
                         teacherId = "staff_faculty_02",
-                        teacherName = "Rinki Das",
                         date = "18-11-2026",
                         timeSlot = "11:00 AM - 1:00 PM",
                         status = "Pending",
@@ -1169,7 +1162,6 @@ fun AttendanceLogCardVariantsPreview() {
                     record = TeacherAttendanceRequestModel(
                         id = "preview_rejected",
                         teacherId = "staff_faculty_03",
-                        teacherName = "Dr. Subhashis Chatterjee Roy Choudhury",
                         date = "10-11-2026",
                         timeSlot = "5:00 PM - 7:00 PM",
                         status = "Rejected",
@@ -1218,8 +1210,7 @@ private fun DateAttendanceGroupCard(
         group.records
             .groupBy { record ->
                 userMap[record.teacherId]
-                    ?: userMap[record.teacherName]
-                    ?: record.teacherName.ifBlank { "Faculty Member" }
+                    ?: "Faculty Member"
             }
             .entries
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.key })
@@ -1423,7 +1414,6 @@ fun DateAttendanceGroupCardPreview() {
             TeacherAttendanceRequestModel(
                 id = "opt_1",
                 teacherId = "staff_faculty_01",
-                teacherName = "Soumit Das",
                 date = "18-11-2026",
                 timeSlot = "9:00 AM - 11:00 AM",
                 status = "Verified",
@@ -1433,7 +1423,6 @@ fun DateAttendanceGroupCardPreview() {
             TeacherAttendanceRequestModel(
                 id = "opt_1b",
                 teacherId = "staff_faculty_01",
-                teacherName = "Soumit Das",
                 date = "18-11-2026",
                 timeSlot = "4:00 PM - 6:00 PM",
                 status = "Verified",
@@ -1443,7 +1432,6 @@ fun DateAttendanceGroupCardPreview() {
             TeacherAttendanceRequestModel(
                 id = "opt_2",
                 teacherId = "staff_faculty_02",
-                teacherName = "Rinki Das",
                 date = "18-11-2026",
                 timeSlot = "11:00 AM - 1:00 PM",
                 status = "Pending",
@@ -1452,7 +1440,6 @@ fun DateAttendanceGroupCardPreview() {
             TeacherAttendanceRequestModel(
                 id = "opt_3",
                 teacherId = "staff_faculty_03",
-                teacherName = "Dr. Subhashis Chatterjee",
                 date = "18-11-2026",
                 timeSlot = "2:00 PM - 4:00 PM",
                 status = "Rejected",
@@ -1469,7 +1456,6 @@ fun DateAttendanceGroupCardPreview() {
             TeacherAttendanceRequestModel(
                 id = "opt_4",
                 teacherId = "staff_faculty_02",
-                teacherName = "Rinki Das",
                 date = "17-11-2026",
                 timeSlot = "10:00 AM - 12:00 PM",
                 status = "Verified",
@@ -1479,7 +1465,6 @@ fun DateAttendanceGroupCardPreview() {
             TeacherAttendanceRequestModel(
                 id = "opt_5",
                 teacherId = "staff_faculty_02",
-                teacherName = "Rinki Das",
                 date = "17-11-2026",
                 timeSlot = "2:00 PM - 4:00 PM",
                 status = "Pending",
@@ -1488,7 +1473,6 @@ fun DateAttendanceGroupCardPreview() {
             TeacherAttendanceRequestModel(
                 id = "opt_6",
                 teacherId = "staff_faculty_01",
-                teacherName = "Soumit Das",
                 date = "17-11-2026",
                 timeSlot = "4:00 PM - 6:00 PM",
                 status = "Verified",

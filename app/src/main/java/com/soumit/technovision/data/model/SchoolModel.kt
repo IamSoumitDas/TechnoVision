@@ -45,3 +45,6 @@ val DEFAULT_SCHOOLS: List<SchoolModel> = listOf(
 
 fun resolveSchoolByName(name: String): SchoolModel? =
     DEFAULT_SCHOOLS.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+
+fun resolveSchoolById(id: String): SchoolModel? =
+    DEFAULT_SCHOOLS.firstOrNull { it.id == id.trim() }

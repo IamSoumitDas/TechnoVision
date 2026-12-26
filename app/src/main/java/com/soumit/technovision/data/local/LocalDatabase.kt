@@ -63,12 +63,14 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
         } else {
             emptyMap()
         }
+        val resolvedSchoolName = com.soumit.technovision.data.model.resolveSchoolById(entity.schoolId)?.name
+            ?: entity.school.ifBlank { entity.schoolId }
         val student = StudentModel(
             id = entity.id,
             fullName = entity.fullName,
             studentClass = entity.studentClass,
             schoolId = entity.schoolId,
-            school = entity.school,
+            school = resolvedSchoolName,
             dob = entity.dob,
             gender = entity.gender,
             fatherName = entity.fatherName,
@@ -151,7 +153,6 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
         val req = TeacherAttendanceRequestModel(
             id = entity.id,
             teacherId = entity.teacherId,
-            teacherName = entity.teacherName,
             date = entity.date,
             timeSlot = entity.timeSlot,
             status = entity.status,
@@ -486,7 +487,6 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
         return TeacherAttendanceEntity(
             id = req.id,
             teacherId = req.teacherId,
-            teacherName = req.teacherName,
             date = req.date,
             timeSlot = req.timeSlot,
             status = req.status,

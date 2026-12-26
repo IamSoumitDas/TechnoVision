@@ -284,11 +284,6 @@ private fun AttendanceDetailInlineCard(
     uiState: AttendanceHistoryUiState,
     onClearSelection: (() -> Unit)?
 ) {
-    val formattedDate = remember(record.date) { formatDateHeading(record.date) }
-    val detailTeacherName = remember(record, uiState.userMap, uiState.teacherAttendanceMap, uiState.fallbackTeacherMap) {
-        resolveTeacherName(record, uiState.userMap, uiState.teacherAttendanceMap, uiState.fallbackTeacherMap)
-    }
-
     Card(
         modifier = Modifier.fillMaxSize(),
         shape = RoundedCornerShape(16.dp),
@@ -313,12 +308,6 @@ private fun AttendanceDetailInlineCard(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
-                    /*Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "$formattedDate • ${record.timeSlot} • By: $detailTeacherName",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
-                    )*/
                 }
                 if (onClearSelection != null) {
                     IconButton(onClick = onClearSelection) {
@@ -342,9 +331,12 @@ private fun AttendanceDetailBody(
     uiState: AttendanceHistoryUiState,
     modifier: Modifier = Modifier
 ) {
-    val presentNames = remember(record, uiState.studentsMap) {
+    val additionalIdsSet = remember(record.additionalStudentIds) {
+        record.additionalStudentIds.toSet()
+    }
+    val presentStudents = remember(record, uiState.studentsMap, additionalIdsSet) {
         record.presentStudentIds.map { id ->
-            uiState.studentsMap[id]?.fullName ?: id
+            Triple(id, uiState.studentsMap[id]?.fullName ?: id, id in additionalIdsSet)
         }
     }
     val absentNames = remember(record.absentStudentIds, uiState.studentsMap) {
@@ -357,61 +349,24 @@ private fun AttendanceDetailBody(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        /*Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-            shape = RoundedCornerShape(10.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "Students Present",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Text(
-                    text = "${record.totalPresent} Attended",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }*/
-
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Present (${presentNames.size})",
+                text = "Present (${presentStudents.size})",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
 
-            if (presentNames.isEmpty()) {
+            if (presentStudents.isEmpty()) {
                 Text(
                     text = "No students recorded as present.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
             } else {
-                presentNames.forEach { name ->
+                presentStudents.forEach { (_, name, isOutOfSchedule) ->
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                         shape = RoundedCornerShape(8.dp),
@@ -431,8 +386,23 @@ private fun AttendanceDetailBody(
                             Text(
                                 text = name,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
+                            if (isOutOfSchedule) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                                    shape = MaterialTheme.shapes.extraSmall
+                                ) {
+                                    Text(
+                                        text = "Out of Schedule",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -488,7 +458,6 @@ fun DateAttendanceGroupCard(
     modifier: Modifier = Modifier
 ) {
     val headingText = remember(dateStr) { formatDateHeading(dateStr) }
-    val totalStudentsPresentOnDate = remember(records) { records.sumOf { it.totalPresent } }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -532,25 +501,8 @@ fun DateAttendanceGroupCard(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        /*Text(
-                            text = "${records.size} ${if (records.size == 1) "Batch Session" else "Batch Sessions"} • $totalStudentsPresentOnDate Present",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline
-                        )*/
                     }
                 }
-
-                /*Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Text(
-                        text = dateStr,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                }*/
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))

@@ -419,7 +419,6 @@ object PreviewData {
         TeacherAttendanceRequestModel(
             id = "tar_01",
             teacherId = "staff_faculty_01",
-            teacherName = "Soumit Das",
             date = "18-11-2026",
             timeSlot = "9:00 AM - 11:00 AM",
             status = "Verified",
@@ -429,7 +428,6 @@ object PreviewData {
         TeacherAttendanceRequestModel(
             id = "tar_02",
             teacherId = "staff_faculty_02",
-            teacherName = "Rinki Das",
             date = "18-11-2026",
             timeSlot = "11:00 AM - 1:00 PM",
             status = "Pending",
@@ -438,7 +436,6 @@ object PreviewData {
         TeacherAttendanceRequestModel(
             id = "tar_03",
             teacherId = "staff_faculty_03",
-            teacherName = "Priya Sengupta",
             date = "17-11-2026",
             timeSlot = "5:00 PM - 7:00 PM",
             status = "Verified",
@@ -448,7 +445,6 @@ object PreviewData {
         TeacherAttendanceRequestModel(
             id = "tar_04",
             teacherId = "staff_faculty_01",
-            teacherName = "Soumit Das",
             date = "16-11-2026",
             timeSlot = "3:30 PM - 5:00 PM",
             status = "Verified",
@@ -458,7 +454,6 @@ object PreviewData {
         TeacherAttendanceRequestModel(
             id = "tar_05",
             teacherId = "staff_faculty_01",
-            teacherName = "Soumit Das",
             date = "14-11-2026",
             timeSlot = "9:00 AM - 11:00 AM",
             status = "Verified",
@@ -468,7 +463,6 @@ object PreviewData {
         TeacherAttendanceRequestModel(
             id = "tar_06",
             teacherId = "staff_faculty_02",
-            teacherName = "Rinki Das",
             date = "13-11-2026",
             timeSlot = "1:00 PM - 3:00 PM",
             status = "Verified",
@@ -478,7 +472,6 @@ object PreviewData {
         TeacherAttendanceRequestModel(
             id = "tar_07",
             teacherId = "staff_faculty_03",
-            teacherName = "Priya Sengupta",
             date = "12-11-2026",
             timeSlot = "7:00 PM - 9:00 PM",
             status = "Verified",
@@ -488,7 +481,6 @@ object PreviewData {
         TeacherAttendanceRequestModel(
             id = "tar_08",
             teacherId = "staff_faculty_01",
-            teacherName = "Soumit Das",
             date = "10-11-2026",
             timeSlot = "5:00 PM - 7:00 PM",
             status = "Rejected",
@@ -498,7 +490,6 @@ object PreviewData {
         TeacherAttendanceRequestModel(
             id = "tar_09",
             teacherId = "staff_faculty_02",
-            teacherName = "Rinki Das",
             date = "28-10-2026",
             timeSlot = "9:00 AM - 11:00 AM",
             status = "Verified",

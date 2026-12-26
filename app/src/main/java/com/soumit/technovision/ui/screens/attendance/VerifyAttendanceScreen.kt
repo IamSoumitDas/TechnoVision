@@ -302,7 +302,7 @@ fun AdminVerifyRequestCard(
             text = {
                 Text(
                     "Reject attendance request for " +
-                            "${request.teacherName.ifBlank { "this faculty member" }} for slot " +
+                            "this faculty member for slot " +
                             "${request.timeSlot} on ${request.date}?\n\n" +
                             "This releases the time slot so it can be requested again."
                 )
@@ -352,7 +352,7 @@ fun AdminVerifyRequestCard(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = request.teacherName.ifBlank { "Faculty Member" },
+                        text = "Faculty Member",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -495,8 +495,7 @@ private fun VerifyDateGroupCard(
         group.records
             .groupBy { record ->
                 userMap[record.teacherId]
-                    ?: userMap[record.teacherName]
-                    ?: record.teacherName.ifBlank { "Faculty Member" }
+                    ?: "Faculty Member"
             }
             .entries
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.key })
@@ -635,7 +634,7 @@ private fun VerifySessionInlineRow(
             text = {
                 Text(
                     "Reject attendance request for " +
-                            "${request.teacherName.ifBlank { "this faculty member" }} for slot " +
+                            "this faculty member for slot " +
                             "${request.timeSlot} on ${request.date}?\n\n" +
                             "This releases the time slot so it can be requested again."
                 )
@@ -769,7 +768,6 @@ private fun sampleVerifyPreviewRequests(): List<TeacherAttendanceRequestModel> {
         TeacherAttendanceRequestModel(
             id = "vp_1",
             teacherId = "staff_faculty_01",
-            teacherName = "Soumit Das",
             date = "18-11-2026",
             timeSlot = "9:00 AM - 11:00 AM",
             status = "Verified",
@@ -779,7 +777,6 @@ private fun sampleVerifyPreviewRequests(): List<TeacherAttendanceRequestModel> {
         TeacherAttendanceRequestModel(
             id = "vp_2",
             teacherId = "staff_faculty_01",
-            teacherName = "Soumit Das",
             date = "18-11-2026",
             timeSlot = "4:00 PM - 6:00 PM",
             status = "Pending",
@@ -788,7 +785,6 @@ private fun sampleVerifyPreviewRequests(): List<TeacherAttendanceRequestModel> {
         TeacherAttendanceRequestModel(
             id = "vp_3",
             teacherId = "staff_faculty_02",
-            teacherName = "Rinki Das",
             date = "18-11-2026",
             timeSlot = "11:00 AM - 1:00 PM",
             status = "Pending",
@@ -797,7 +793,6 @@ private fun sampleVerifyPreviewRequests(): List<TeacherAttendanceRequestModel> {
         TeacherAttendanceRequestModel(
             id = "vp_4",
             teacherId = "staff_faculty_03",
-            teacherName = "Dr. Subhashis Chatterjee",
             date = "18-11-2026",
             timeSlot = "2:00 PM - 4:00 PM",
             status = "Rejected",
@@ -807,7 +802,6 @@ private fun sampleVerifyPreviewRequests(): List<TeacherAttendanceRequestModel> {
         TeacherAttendanceRequestModel(
             id = "vp_5",
             teacherId = "staff_faculty_02",
-            teacherName = "Rinki Das",
             date = "17-11-2026",
             timeSlot = "10:00 AM - 12:00 PM",
             status = "Verified",
@@ -817,7 +811,6 @@ private fun sampleVerifyPreviewRequests(): List<TeacherAttendanceRequestModel> {
         TeacherAttendanceRequestModel(
             id = "vp_6",
             teacherId = "staff_faculty_02",
-            teacherName = "Rinki Das",
             date = "17-11-2026",
             timeSlot = "2:00 PM - 4:00 PM",
             status = "Pending",

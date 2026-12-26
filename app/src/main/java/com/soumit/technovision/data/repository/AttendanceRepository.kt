@@ -348,7 +348,6 @@ class FirestoreAttendanceRepository(
         return TeacherAttendanceRequestModel(
             id = doc.id,
             teacherId = doc.getString("teacherId") ?: "",
-            teacherName = "",
             date = doc.getString("date") ?: "",
             timeSlot = doc.getString("timeSlot") ?: "",
             status = doc.getString("status") ?: "Pending",

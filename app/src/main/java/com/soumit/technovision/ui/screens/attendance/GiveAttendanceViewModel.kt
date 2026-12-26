@@ -92,7 +92,7 @@ class GiveAttendanceViewModel @javax.inject.Inject constructor(
                     ?: defaultName
 
                 val teacherRequests = if (currentUid.isNotBlank()) {
-                    allRequests.filter { it.teacherId == currentUid || it.teacherName.equals(resolvedName, ignoreCase = true) }
+                    allRequests.filter { it.teacherId == currentUid }
                 } else {
                     emptyList()
                 }
@@ -159,7 +159,6 @@ class GiveAttendanceViewModel @javax.inject.Inject constructor(
 
             val req = TeacherAttendanceRequestModel(
                 teacherId = teacherId,
-                teacherName = teacherName,
                 date = state.selectedDateStr,
                 timeSlot = state.selectedTimeSlot,
                 status = "Pending",
