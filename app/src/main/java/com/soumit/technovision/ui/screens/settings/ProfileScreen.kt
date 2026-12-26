@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.LockReset
@@ -93,6 +94,7 @@ fun ProfileScreen(
         onSendEmailVerification = viewModel::sendEmailVerification,
         onSendPasswordReset = viewModel::sendPasswordReset,
         onChangePassword = viewModel::changePassword,
+        onUpdateName = viewModel::updateUserName,
         onSignOut = { viewModel.signOut(onSignedOut) }
     )
 }
@@ -105,10 +107,12 @@ fun ProfileContent(
     onSendEmailVerification: () -> Unit = {},
     onSendPasswordReset: () -> Unit = {},
     onChangePassword: (String, String, () -> Unit) -> Unit = { _, _, _ -> },
+    onUpdateName: (String, () -> Unit) -> Unit = { _, _ -> },
     onSignOut: () -> Unit
 ) {
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
     var showChangePasswordDialog by rememberSaveable { mutableStateOf(false) }
+    var showEditNameDialog by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val context = LocalContext.current
 
@@ -232,7 +236,26 @@ fun ProfileContent(
                         ProfileInfoRow(
                             icon = Icons.Default.Person,
                             label = "Name",
-                            value = uiState.userName
+                            value = uiState.userName,
+                            trailing = {
+                                IconButton(
+                                    onClick = { showEditNameDialog = true },
+                                    enabled = uiState.isOnline && !uiState.isUpdatingName
+                                ) {
+                                    if (uiState.isUpdatingName) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Edit,
+                                            contentDescription = "Edit Name",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
                         )
                         if (uiState.userEmail.isNotBlank()) {
                             ProfileDivider()
@@ -422,6 +445,19 @@ fun ProfileContent(
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
+    }
+
+    if (showEditNameDialog) {
+        EditNameDialog(
+            currentName = uiState.userName,
+            isLoading = uiState.isUpdatingName,
+            onDismiss = { if (!uiState.isUpdatingName) showEditNameDialog = false },
+            onConfirm = { newName ->
+                onUpdateName(newName) {
+                    showEditNameDialog = false
+                }
+            }
+        )
     }
 
     if (showChangePasswordDialog) {
@@ -632,6 +668,76 @@ private fun ChangePasswordDialog(
                 enabled = !isLoading
             ) {
                 Text(stringResource(R.string.common_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun EditNameDialog(
+    currentName: String,
+    isLoading: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var name by rememberSaveable(currentName) { mutableStateOf(currentName) }
+    var errorText by rememberSaveable { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = { Text("Edit Name") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        errorText = null
+                    },
+                    label = { Text("Full Name") },
+                    singleLine = true,
+                    enabled = !isLoading,
+                    isError = errorText != null,
+                    supportingText = errorText?.let { err -> { Text(err) } },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val trimmed = name.trim()
+                    if (trimmed.isBlank()) {
+                        errorText = "Name cannot be empty."
+                    } else if (trimmed == currentName.trim()) {
+                        onDismiss()
+                    } else {
+                        onConfirm(trimmed)
+                    }
+                },
+                enabled = !isLoading
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
+                    Text("Save")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isLoading) {
+                Text("Cancel")
             }
         }
     )

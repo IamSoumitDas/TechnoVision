@@ -310,7 +310,7 @@ class ComprehensiveStressAndFuzzingTest {
             assertEquals(1, summaries.size)
 
             val xavierSummary = summaries.first()
-            assertEquals("Prof. Xavier", xavierSummary.teacherName)
+            assertEquals("Faculty Member", xavierSummary.teacherName)
             assertEquals(1, xavierSummary.monthClassesCount)
             assertEquals(2, xavierSummary.allTimeClassesCount)
             assertEquals(2.0, xavierSummary.monthHours, 0.001)
@@ -561,13 +561,7 @@ class ComprehensiveStressAndFuzzingTest {
             assertEquals(2, vm.uiState.value.paymentHistory.size)
             assertEquals("owner", vm.uiState.value.currentUserRole)
 
-            // Filter by method
-            vm.onMethodFilterChanged("UPI")
-            assertEquals(1, vm.uiState.value.filteredPayments.size)
-            assertEquals(800L, vm.uiState.value.filteredPayments.first().amountPaid)
-
             // Filter by search query
-            vm.onMethodFilterChanged("All")
             vm.onSearchQueryChanged("Term 1")
             assertEquals(1, vm.uiState.value.filteredPayments.size)
             assertEquals(1200L, vm.uiState.value.filteredPayments.first().amountPaid)

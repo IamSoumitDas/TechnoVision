@@ -20,7 +20,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -84,13 +83,11 @@ fun SettingsScreen(
         onOledBlackChanged = viewModel::setOledBlack,
         onShowEmailInDashboardChanged = viewModel::setShowEmailInDashboard,
         onShowBirthdayMonthViewChanged = viewModel::setShowBirthdayMonthView,
-        onSyncNow = viewModel::syncNow,
         onOpenNetworkMode = { openNetworkModeSettings(context) },
         onSignOut = { viewModel.signOut(onSignedOut) }
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsContent(
     uiState: SettingsUiState,
@@ -101,7 +98,6 @@ fun SettingsContent(
     onOledBlackChanged: (Boolean) -> Unit = {},
     onShowEmailInDashboardChanged: (Boolean) -> Unit = {},
     onShowBirthdayMonthViewChanged: (Boolean) -> Unit = {},
-    onSyncNow: () -> Unit,
     onOpenNetworkMode: () -> Unit = {},
     onSignOut: () -> Unit = {}
 ) {
@@ -293,7 +289,7 @@ fun SettingsContent(
 
                     SettingsSwitchRow(
                         icon = Icons.Default.Contrast,
-                        title = "AMOLED Black",
+                        title = "OLED Black",
                         checked = uiState.oledBlack,
                         onCheckedChange = onOledBlackChanged
                     )
@@ -324,7 +320,6 @@ fun SettingsContent(
                     SettingsSwitchRow(
                         icon = Icons.Default.CalendarMonth,
                         title = "Birthday Calendar Month View",
-                        subtitle = "Show the Month View tab",
                         checked = uiState.showBirthdayMonthView,
                         onCheckedChange = onShowBirthdayMonthViewChanged
                     )
@@ -365,32 +360,6 @@ fun SettingsContent(
                             MaterialTheme.colorScheme.error
                         },
                         onClick = null
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-
-                    SettingsActionRow(
-                        icon = Icons.Default.Sync,
-                        title = "Sync Now",
-                        enabled = uiState.isOnline && !uiState.isSyncing,
-                        trailing = {
-                            if (uiState.isSyncing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        },
-                        onClick = onSyncNow
                     )
 
                     HorizontalDivider(
@@ -553,7 +522,6 @@ private fun SettingsActionRow(
 private fun SettingsSwitchRow(
     icon: ImageVector,
     title: String,
-    subtitle: String? = null,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -580,13 +548,6 @@ private fun SettingsSwitchRow(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            if (!subtitle.isNullOrBlank()) {
-                /*Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )*/
-            }
         }
         Switch(
             checked = checked,
@@ -671,7 +632,6 @@ internal fun SettingsScreenPreviewLight() {
                 onBack = {},
                 onThemeModeSelected = {},
                 onDynamicColorChanged = {},
-                onSyncNow = {},
                 onSignOut = {}
             )
         }
@@ -703,7 +663,6 @@ internal fun SettingsScreenPreviewDark() {
                 onBack = {},
                 onThemeModeSelected = {},
                 onDynamicColorChanged = {},
-                onSyncNow = {},
                 onSignOut = {}
             )
         }

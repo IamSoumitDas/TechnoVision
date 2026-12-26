@@ -40,7 +40,6 @@ data class SettingsUiState(
     val showBirthdayMonthView: Boolean = false,
     val supportsDynamicColor: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     val isOnline: Boolean = true,
-    val isSyncing: Boolean = false,
     val lastSyncedMillis: Long? = null,
     val currentVersionName: String = "1.0.0",
     val currentVersionCode: Long = 1L,
@@ -176,38 +175,6 @@ class SettingsViewModel @Inject constructor(
 
     fun setShowBirthdayMonthView(enabled: Boolean) {
         settingsPreferences.setShowBirthdayMonthView(enabled)
-    }
-
-    fun syncNow() {
-        if (!_uiState.value.isOnline) {
-            _uiState.update { it.copy(errorMessage = "Connect to the internet to sync data.") }
-            return
-        }
-        if (_uiState.value.isSyncing) return
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSyncing = true, errorMessage = null, userMessage = null) }
-            val results = listOf(
-                deltaSyncManager.syncStudents(force = true),
-                deltaSyncManager.syncFees(force = true),
-                deltaSyncManager.syncAttendance(force = true),
-                deltaSyncManager.syncTeacherAttendance(force = true),
-                deltaSyncManager.syncEnquiries(force = true),
-                deltaSyncManager.syncCallLogs(force = true)
-            )
-
-            val firstFailure = results.firstOrNull { it.isFailure }?.exceptionOrNull()
-            _uiState.update {
-                if (firstFailure == null) {
-                    it.copy(isSyncing = false, userMessage = "All records synced")
-                } else {
-                    it.copy(
-                        isSyncing = false,
-                        errorMessage = firstFailure.localizedMessage ?: "Some records failed to sync"
-                    )
-                }
-            }
-        }
     }
 
     fun sendEmailVerification() {

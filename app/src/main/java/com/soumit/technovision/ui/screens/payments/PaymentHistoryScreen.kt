@@ -53,7 +53,6 @@ fun PaymentHistoryScreen(
         uiState = uiState,
         onBack = onBack,
         onSearchQueryChange = viewModel::onSearchQueryChanged,
-        onMethodFilterChange = viewModel::onMethodFilterChanged,
         onSetPaymentToDelete = viewModel::setPaymentToDelete,
         onConfirmDeletePayment = { viewModel.deletePayment {} }
     )
@@ -65,7 +64,6 @@ fun PaymentHistoryContent(
     uiState: PaymentHistoryUiState,
     onBack: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
-    onMethodFilterChange: (String) -> Unit,
     onSetPaymentToDelete: (FeePaymentModel?) -> Unit,
     onConfirmDeletePayment: () -> Unit
 ) {
@@ -323,20 +321,19 @@ fun PaymentHistoryContent(
                             tint = MaterialTheme.colorScheme.outline
                         )
                         Text(
-                            text = if (uiState.searchQuery.isNotBlank() || uiState.selectedMethodFilter != "All") {
-                                "No payment records match filters"
+                            text = if (uiState.searchQuery.isNotBlank()) {
+                                "No payment records match search"
                             } else {
                                 "No payments recorded yet"
                             },
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.outline
                         )
-                        if (uiState.searchQuery.isNotBlank() || uiState.selectedMethodFilter != "All") {
+                        if (uiState.searchQuery.isNotBlank()) {
                             TextButton(onClick = {
                                 onSearchQueryChange("")
-                                onMethodFilterChange("All")
                             }) {
-                                Text("Reset Filters")
+                                Text("Clear Search")
                             }
                         }
                     }
@@ -447,7 +444,6 @@ fun PaymentHistoryScreenPreviewLight() {
                 ),
                 onBack = {},
                 onSearchQueryChange = {},
-                onMethodFilterChange = {},
                 onSetPaymentToDelete = {},
                 onConfirmDeletePayment = {}
             )
@@ -469,7 +465,6 @@ fun PaymentHistoryScreenPreviewDark() {
                 ),
                 onBack = {},
                 onSearchQueryChange = {},
-                onMethodFilterChange = {},
                 onSetPaymentToDelete = {},
                 onConfirmDeletePayment = {}
             )

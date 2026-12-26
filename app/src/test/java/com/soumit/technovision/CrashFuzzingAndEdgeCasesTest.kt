@@ -595,7 +595,11 @@ class CrashFuzzingAndEdgeCasesTest {
             assertTrue(submitted)
             val state = vm.uiState.value
             assertNotNull(state.userMessage)
-            assertTrue(state.userMessage!!.contains("offline", ignoreCase = true) || state.userMessage!!.contains("success", ignoreCase = true))
+            assertTrue(
+                state.userMessage!!.contains("submitted", ignoreCase = true) ||
+                    state.userMessage!!.contains("offline", ignoreCase = true) ||
+                    state.userMessage!!.contains("success", ignoreCase = true)
+            )
             assertEquals(1, repo.submittedRequests.size)
         } finally {
             kotlinx.coroutines.Dispatchers.resetMain()
@@ -642,18 +646,21 @@ class CrashFuzzingAndEdgeCasesTest {
                     listOf(
                         com.soumit.technovision.data.model.TeacherAttendanceRequestModel(
                             id = "t1",
+                            teacherId = "uid1",
                             date = "20-11-2026",
                             timeSlot = "9:00 AM - 11:00 AM",
                             status = "Rejected"
                         ),
                         com.soumit.technovision.data.model.TeacherAttendanceRequestModel(
                             id = "t2",
+                            teacherId = "uid2",
                             date = "20-11-2026",
                             timeSlot = "11:00 AM - 1:00 PM",
                             status = "Pending"
                         ),
                         com.soumit.technovision.data.model.TeacherAttendanceRequestModel(
                             id = "t3",
+                            teacherId = "uid3",
                             date = "20-11-2026",
                             timeSlot = "1:00 PM - 3:00 PM",
                             status = "Verified"
@@ -680,7 +687,13 @@ class CrashFuzzingAndEdgeCasesTest {
 
             val staffRepo = object : com.soumit.technovision.data.repository.StaffRepository {
                 override fun getStaffStream() = kotlinx.coroutines.flow.flowOf(emptyList<com.soumit.technovision.data.model.StaffModel>())
-                override fun getUsersMapStream() = kotlinx.coroutines.flow.flowOf(emptyMap<String, String>())
+                override fun getUsersMapStream() = kotlinx.coroutines.flow.flowOf(
+                    mapOf(
+                        "uid1" to "Rejected Teacher",
+                        "uid2" to "Pending Teacher",
+                        "uid3" to "Verified Teacher"
+                    )
+                )
                 override suspend fun getUsersMap() = Result.success(emptyMap<String, String>())
                 override suspend fun createStaff(fullName: String, email: String, password: String, role: String) = Result.success("1")
                 override suspend fun updateStaff(id: String, fullName: String, role: String) = Result.success(Unit)

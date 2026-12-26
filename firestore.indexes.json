@@ -22,11 +22,6 @@
       "indexes": []
     },
     {
-      "collectionGroup": "students",
-      "fieldPath": "email",
-      "indexes": []
-    },
-    {
       "collectionGroup": "fee_payments",
       "fieldPath": "remarks",
       "indexes": []
@@ -44,11 +39,6 @@
     {
       "collectionGroup": "attendance",
       "fieldPath": "additionalStudentIds",
-      "indexes": []
-    },
-    {
-      "collectionGroup": "system_logs",
-      "fieldPath": "details",
       "indexes": []
     }
   ]

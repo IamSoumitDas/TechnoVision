@@ -23,7 +23,6 @@ data class PaymentHistoryUiState(
     val studentsMap: Map<String, StudentModel> = emptyMap(),
     val isLoading: Boolean = true,
     val searchQuery: String = "",
-    val selectedMethodFilter: String = "All",
     val currentUserRole: String = "",
     val paymentToDelete: FeePaymentModel? = null,
     val isDeletingPayment: Boolean = false,
@@ -81,24 +80,20 @@ class PaymentHistoryViewModel @javax.inject.Inject constructor(
     }
 
     private fun computeFilteredPayments(state: PaymentHistoryUiState): List<FeePaymentModel> {
-        val methodFilter = state.selectedMethodFilter
         val q = state.searchQuery.trim()
         val sMap = state.studentsMap
-        if (methodFilter == "All" && q.isBlank()) {
+        if (q.isBlank()) {
             return state.paymentHistory
         }
         return state.paymentHistory.filter { payment ->
-            val matchesMethod = true
             val student = sMap[payment.studentId]
-            val matchesQuery = q.isBlank() ||
-                    payment.studentName.contains(q, ignoreCase = true) ||
+            payment.studentName.contains(q, ignoreCase = true) ||
                     payment.remarks.contains(q, ignoreCase = true) ||
                     payment.receivedBy.contains(q, ignoreCase = true) ||
                     payment.amountPaid.toString().contains(q) ||
                     (student?.fullName?.contains(q, ignoreCase = true) == true) ||
                     (student?.studentClass?.contains(q, ignoreCase = true) == true) ||
                     (student?.school?.contains(q, ignoreCase = true) == true)
-            matchesMethod && matchesQuery
         }
     }
 
@@ -158,10 +153,6 @@ class PaymentHistoryViewModel @javax.inject.Inject constructor(
 
     fun onSearchQueryChanged(query: String) {
         updateState { it.copy(searchQuery = query) }
-    }
-
-    fun onMethodFilterChanged(method: String) {
-        updateState { it.copy(selectedMethodFilter = method) }
     }
 
     fun setPaymentToDelete(payment: FeePaymentModel?) {

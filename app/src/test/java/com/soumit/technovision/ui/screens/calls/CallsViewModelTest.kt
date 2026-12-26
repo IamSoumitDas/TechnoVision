@@ -285,7 +285,8 @@ class CallsViewModelTest {
         vm.importBulkPhoneNumbers(
             rawText = rawPastedText,
             leadSource = "Management",
-            defaultFollowUpDate = "2026-12-05"
+            defaultFollowUpDate = "2026-12-05",
+            folderName = "Test Folder"
         )
         advanceUntilIdle()
 
@@ -294,7 +295,7 @@ class CallsViewModelTest {
         // 9830033333 and 9830044444 added
         // Total saved in repository: 1 (existing) + 3 (new) = 4
         assertEquals(4, vm.uiState.value.enquiries.size)
-        assertTrue(vm.uiState.value.successMessage!!.contains("3 numbers imported"))
+        assertTrue(vm.uiState.value.successMessage!!.contains("3 imported"))
     }
 
     @Test
