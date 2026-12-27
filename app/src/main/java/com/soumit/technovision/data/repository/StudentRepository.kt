@@ -94,15 +94,7 @@ class FirestoreStudentRepository(
                 val schoolsMapFlow = schoolRepository?.schoolsByIdFlow ?: flowOf(emptyMap())
                 combine(database.studentsFlow, schoolsMapFlow) { students, schoolsById ->
                     students.map { student ->
-                        val school = schoolsById[student.schoolId.trim()]
-                        if (school != null) {
-                            student.copy(
-                                school = school.name,
-                                sessionCycle = school.sessionCycle
-                            )
-                        } else {
-                            student
-                        }
+                        resolveSchool(student, schoolsById)
                     }
                 }.collect { resolvedStudents ->
                     _studentsFlow.value = resolvedStudents
@@ -114,12 +106,31 @@ class FirestoreStudentRepository(
         }
     }
 
+    private fun resolveSchool(
+        student: StudentModel,
+        schoolsById: Map<String, com.soumit.technovision.data.model.SchoolModel>? = null
+    ): StudentModel {
+        val school = if (schoolsById != null) {
+            schoolsById[student.schoolId.trim()]
+        } else {
+            schoolRepository?.resolveSchool(student.schoolId)
+        }
+        return if (school != null) {
+            student.copy(
+                school = school.name,
+                sessionCycle = school.sessionCycle
+            )
+        } else {
+            student
+        }
+    }
+
     override suspend fun prewarm(): Result<Unit> {
         val database = db
         if (database != null) {
             val cached = database.getAllStudents()
             if (cached.isNotEmpty()) {
-                _studentsFlow.value = cached
+                _studentsFlow.value = cached.map { resolveSchool(it) }
                 _isLoaded.value = true
             }
         }
@@ -158,7 +169,7 @@ class FirestoreStudentRepository(
         if (database != null) {
             val localList = database.getAllStudents()
             if (localList.isNotEmpty()) {
-                return Result.success(localList)
+                return Result.success(localList.map { resolveSchool(it) })
             }
         }
         return try {
@@ -207,7 +218,7 @@ class FirestoreStudentRepository(
         }
         val local = db?.getStudent(studentId)
         if (local != null) {
-            return Result.success(local)
+            return Result.success(resolveSchool(local))
         }
         return try {
             val doc = firestore.collection("students").document(studentId).get().await()
