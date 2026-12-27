@@ -176,16 +176,42 @@ fun PaymentHistoryContent(
     }
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    var isSearchActive by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(uiState.searchQuery.isNotBlank())
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text("Payment History") },
+                title = {
+                    com.soumit.technovision.ui.common.TopBarSearchTitle(
+                        title = "Payment History",
+                        isSearchActive = isSearchActive,
+                        query = uiState.searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        placeholder = "Search by student, staff, remarks..."
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = {
+                        if (isSearchActive) {
+                            onSearchQueryChange("")
+                            isSearchActive = false
+                        } else {
+                            onBack()
+                        }
+                    }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
+                },
+                actions = {
+                    com.soumit.technovision.ui.common.TopBarSearchAction(
+                        isSearchActive = isSearchActive,
+                        query = uiState.searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        onSearchActiveChange = { isSearchActive = it }
+                    )
                 },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -278,27 +304,6 @@ fun PaymentHistoryContent(
                     }
                 }
             }
-
-            // Search Bar
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = onSearchQueryChange,
-                modifier = Modifier
-                    .fillMaxWidth(),
-                placeholder = { Text("Search by student, staff, remarks...") },
-                leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = "Search")
-                },
-                trailingIcon = {
-                    if (uiState.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearchQueryChange("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Clear search")
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium
-            )
 
             // Main Content Area
             if (uiState.isLoading) {

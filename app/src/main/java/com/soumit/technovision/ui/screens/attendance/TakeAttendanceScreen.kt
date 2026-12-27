@@ -277,31 +277,13 @@ fun TakeAttendanceContent(
                 modifier = Modifier.padding(bottom = 6.dp)
             )
 
-            androidx.compose.foundation.lazy.LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp)
-            ) {
-                items(AttendanceUtils.BATCH_TIME_SLOTS.size) { index ->
-                    val slot = AttendanceUtils.BATCH_TIME_SLOTS[index]
-                    val isSelected = uiState.selectedTimeSlot == slot
-                    val isCurrent = slot == autoTimeSlot
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onSelectTimeSlot(slot) },
-                        shape = androidx.compose.foundation.shape.CircleShape,
-                        label = {
-                            Text(
-                                text = if (isCurrent) "$slot · Now" else slot,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                maxLines = 1
-                            )
-                        }
-                    )
-                }
-            }
+            com.soumit.technovision.ui.common.AppFilterChipRow(
+                items = AttendanceUtils.BATCH_TIME_SLOTS,
+                selectedItem = uiState.selectedTimeSlot,
+                onItemSelected = onSelectTimeSlot,
+                label = { slot -> if (slot == autoTimeSlot) "$slot · Now" else slot },
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
 
             // Duplicate Attendance Warning Banner
             uiState.existingAttendanceInfo?.let { existing ->

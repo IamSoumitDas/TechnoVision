@@ -93,16 +93,42 @@ fun AttendanceHistoryContent(
     val uiConfig = LocalDeviceUiConfig.current
     val gridState = rememberLazyGridState()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    var isSearchActive by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(uiState.searchQuery.isNotBlank())
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text("Attendance History") },
+                title = {
+                    com.soumit.technovision.ui.common.TopBarSearchTitle(
+                        title = "Attendance History",
+                        isSearchActive = isSearchActive,
+                        query = uiState.searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        placeholder = "Search by date, slot, faculty, or student..."
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = {
+                        if (isSearchActive) {
+                            onSearchQueryChange("")
+                            isSearchActive = false
+                        } else {
+                            onBack()
+                        }
+                    }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
+                },
+                actions = {
+                    com.soumit.technovision.ui.common.TopBarSearchAction(
+                        isSearchActive = isSearchActive,
+                        query = uiState.searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        onSearchActiveChange = { isSearchActive = it }
+                    )
                 },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -119,23 +145,6 @@ fun AttendanceHistoryContent(
                 .padding(padding)
                 .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 12.dp)
         ) {
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = onSearchQueryChange,
-                placeholder = { Text("Search by date, slot, faculty, or student...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
-                trailingIcon = {
-                    if (uiState.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearchQueryChange("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Clear")
-                        }
-                    }
-                },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp)
-            )
 
             /*Row(
                 modifier = Modifier
@@ -240,41 +249,15 @@ fun AttendanceHistoryContent(
 
     // Detail Dialog on Compact/Medium screens
     if (!uiConfig.isExpanded && uiState.selectedRecord != null) {
-        val record = uiState.selectedRecord
-        val formattedDate = remember(record.date) { formatDateHeading(record.date) }
-        val detailTeacherName = remember(record, uiState.userMap, uiState.teacherAttendanceMap, uiState.fallbackTeacherMap) {
-            resolveTeacherName(record, uiState.userMap, uiState.teacherAttendanceMap, uiState.fallbackTeacherMap)
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = onCloseDetail
+        ) {
+            AttendanceDetailDialogContent(
+                record = uiState.selectedRecord,
+                uiState = uiState,
+                onClose = onCloseDetail
+            )
         }
-
-        AlertDialog(
-            onDismissRequest = onCloseDetail,
-            title = {
-                Column {
-                    Text(text = "Attendance Details", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "$formattedDate • ${record.timeSlot} • By: $detailTeacherName",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                }
-            },
-            text = {
-                AttendanceDetailBody(
-                    record = record,
-                    uiState = uiState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 400.dp)
-                        .verticalScroll(rememberScrollState())
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = onCloseDetail) {
-                    Text("Close")
-                }
-            }
-        )
     }
 }
 
@@ -487,11 +470,6 @@ fun DateAttendanceGroupCard(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            Text(
-                text = "${records.size} batch${if (records.size == 1) "" else "es"}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
 
         records.forEachIndexed { index, record ->
@@ -655,12 +633,86 @@ fun AttendanceHistoryScreenPreviewDark() {
     }
 }
 
+@Composable
+private fun AttendanceDetailDialogContent(
+    record: AttendanceRecordModel,
+    uiState: AttendanceHistoryUiState,
+    onClose: () -> Unit
+) {
+    val detailTeacherName = remember(record, uiState.userMap, uiState.teacherAttendanceMap, uiState.fallbackTeacherMap) {
+        resolveTeacherName(record, uiState.userMap, uiState.teacherAttendanceMap, uiState.fallbackTeacherMap)
+    }
+
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 6.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val teacherColor = MaterialTheme.colorScheme.secondary
+                Surface(
+                    color = teacherColor.copy(alpha = 0.12f),
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.wrapContentWidth(Alignment.Start)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = teacherColor
+                        )
+                        Text(
+                            text = detailTeacherName,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = teacherColor
+                        )
+                    }
+                }
+
+                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            AttendanceDetailBody(
+                record = record,
+                uiState = uiState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            )
+        }
+    }
+}
+
 @Preview(name = "Attendance Detail (Light)", showBackground = true)
 @Composable
 fun AttendanceDetailPreviewLight() {
     val sample = com.soumit.technovision.ui.common.PreviewData.attendanceRecords.first()
     TechnoVisionTheme(darkTheme = false) {
-        AttendanceDetailInlineCard(
+        AttendanceDetailDialogContent(
             record = sample,
             uiState = AttendanceHistoryUiState(
                 attendanceRecords = com.soumit.technovision.ui.common.PreviewData.attendanceRecords,
@@ -668,7 +720,7 @@ fun AttendanceDetailPreviewLight() {
                 userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
                 isLoading = false
             ),
-            onClearSelection = {}
+            onClose = {}
         )
     }
 }
@@ -678,7 +730,7 @@ fun AttendanceDetailPreviewLight() {
 fun AttendanceDetailPreviewDark() {
     val sample = com.soumit.technovision.ui.common.PreviewData.attendanceRecords.first()
     TechnoVisionTheme(darkTheme = true) {
-        AttendanceDetailInlineCard(
+        AttendanceDetailDialogContent(
             record = sample,
             uiState = AttendanceHistoryUiState(
                 attendanceRecords = com.soumit.technovision.ui.common.PreviewData.attendanceRecords,
@@ -686,7 +738,7 @@ fun AttendanceDetailPreviewDark() {
                 userMap = com.soumit.technovision.ui.common.PreviewData.userMap,
                 isLoading = false
             ),
-            onClearSelection = {}
+            onClose = {}
         )
     }
 }

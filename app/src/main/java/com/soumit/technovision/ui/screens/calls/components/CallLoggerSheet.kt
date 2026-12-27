@@ -178,35 +178,25 @@ fun CallLoggerBottomSheet(
             Column {
                 Text("Call Type", style = MaterialTheme.typography.labelMedium)
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CallLogModel.CALL_TYPES.forEach { ct ->
-                        FilterChip(
-                            selected = callType == ct,
-                            onClick = { callType = ct },
-                            label = { Text(ct) }
-                        )
-                    }
-                }
+                com.soumit.technovision.ui.common.AppFilterChipRow(
+                    items = CallLogModel.CALL_TYPES,
+                    selectedItem = callType,
+                    onItemSelected = { callType = it },
+                    label = { it }
+                )
             }
 
             // Outcome Selection
             Column {
                 Text("Call Outcome", style = MaterialTheme.typography.labelMedium)
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    CallLogModel.OUTCOMES.forEach { oc ->
-                        FilterChip(
-                            selected = outcome == oc,
-                            onClick = { outcome = oc },
-                            label = { Text(oc) }
-                        )
-                    }
-                }
+                com.soumit.technovision.ui.common.AppFilterChipRow(
+                    items = CallLogModel.OUTCOMES,
+                    selectedItem = outcome,
+                    onItemSelected = { outcome = it },
+                    label = { it },
+                    horizontalSpacing = 6.dp
+                )
             }
 
             // Optional Status Update
@@ -214,20 +204,13 @@ fun CallLoggerBottomSheet(
                 Column {
                     Text("Status", style = MaterialTheme.typography.labelMedium)
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        EnquiryModel.STATUS_OPTIONS.forEach { st ->
-                            FilterChip(
-                                selected = updatedStatus == st,
-                                onClick = { updatedStatus = st },
-                                label = { Text(st) }
-                            )
-                        }
-                    }
+                    com.soumit.technovision.ui.common.AppFilterChipRow(
+                        items = EnquiryModel.STATUS_OPTIONS,
+                        selectedItem = updatedStatus,
+                        onItemSelected = { updatedStatus = it },
+                        label = { it.orEmpty() },
+                        horizontalSpacing = 6.dp
+                    )
                 }
 
                 // Next Follow-up Date with Quick Chips

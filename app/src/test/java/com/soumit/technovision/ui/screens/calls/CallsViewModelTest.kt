@@ -267,11 +267,12 @@ class CallsViewModelTest {
 
     @Test
     fun testBulkImportPhoneNumbersFiltersDuplicatesAndParses() = runTest(testDispatcher) {
-        val vm = CallsViewModel(fakeEnquiryRepo, fakeAuthRepo)
+        val callsVm = CallsViewModel(fakeEnquiryRepo, fakeAuthRepo)
+        val bulkVm = BulkImportViewModel(fakeEnquiryRepo)
         advanceUntilIdle()
 
         // Pre-existing number
-        vm.saveEnquiry("Existing Student", "9830011111", "Class 10", "New", "Walk-in", "", "")
+        callsVm.saveEnquiry("Existing Student", "9830011111", "Class 10", "New", "Walk-in", "", "")
         advanceUntilIdle()
 
         val rawPastedText = """
@@ -282,7 +283,7 @@ class CallsViewModelTest {
             9830044444
         """.trimIndent()
 
-        vm.importBulkPhoneNumbers(
+        bulkVm.importBulkPhoneNumbers(
             rawText = rawPastedText,
             leadSource = "Management",
             defaultFollowUpDate = "2026-12-05",
@@ -294,8 +295,8 @@ class CallsViewModelTest {
         // 9830022222 appeared twice (deduplicated)
         // 9830033333 and 9830044444 added
         // Total saved in repository: 1 (existing) + 3 (new) = 4
-        assertEquals(4, vm.uiState.value.enquiries.size)
-        assertTrue(vm.uiState.value.successMessage!!.contains("3 imported"))
+        assertEquals(4, bulkVm.uiState.value.enquiries.size)
+        assertTrue(bulkVm.uiState.value.successMessage!!.contains("3 imported"))
     }
 
     @Test

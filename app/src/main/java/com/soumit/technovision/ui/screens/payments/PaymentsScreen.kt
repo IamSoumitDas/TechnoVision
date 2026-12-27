@@ -343,15 +343,43 @@ fun PaymentsContent(
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val uiConfig = LocalDeviceUiConfig.current
+    var isSearchActive by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(uiState.searchQuery.isNotBlank())
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text("Payments") },
+                title = {
+                    com.soumit.technovision.ui.common.TopBarSearchTitle(
+                        title = "Payments",
+                        isSearchActive = isSearchActive,
+                        query = uiState.searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        placeholder = "Search by name, class, or phone..."
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = {
+                        if (isSearchActive) {
+                            onSearchQueryChange("")
+                            isSearchActive = false
+                        } else {
+                            onBack()
+                        }
+                    }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    if (uiState.selectedStudent == null || uiState.selectedStudent.id.isBlank()) {
+                        com.soumit.technovision.ui.common.TopBarSearchAction(
+                            isSearchActive = isSearchActive,
+                            query = uiState.searchQuery,
+                            onQueryChange = onSearchQueryChange,
+                            onSearchActiveChange = { isSearchActive = it }
+                        )
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -395,23 +423,6 @@ fun PaymentsContent(
                             )
 
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(
-                                    value = uiState.searchQuery,
-                                    onValueChange = onSearchQueryChange,
-                                    label = { Text("Search Student") },
-                                    placeholder = { Text("Search by name, class, or phone...") },
-                                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                                    trailingIcon = {
-                                        if (uiState.searchQuery.isNotBlank()) {
-                                            IconButton(onClick = { onSearchQueryChange("") }) {
-                                                Icon(Icons.Default.Close, contentDescription = "Clear search")
-                                            }
-                                        }
-                                    },
-                                    singleLine = true,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                )
 
                                 if (uiState.filteredStudents.isEmpty()) {
                                     Card(

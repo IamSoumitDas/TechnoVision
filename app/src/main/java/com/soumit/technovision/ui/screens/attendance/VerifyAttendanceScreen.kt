@@ -85,6 +85,15 @@ fun VerifyAttendanceContent(
     val uiConfig = LocalDeviceUiConfig.current
     val gridState = rememberLazyGridState()
 
+    val statusCounts = remember(uiState.requests) {
+        mapOf(
+            "All" to uiState.requests.size,
+            "Pending" to uiState.requests.count { it.status.trim().equals("Pending", ignoreCase = true) },
+            "Verified" to uiState.requests.count { it.status.trim().equals("Verified", ignoreCase = true) },
+            "Rejected" to uiState.requests.count { it.status.trim().equals("Rejected", ignoreCase = true) }
+        )
+    }
+
     val filteredRequests = remember(uiState.requests, selectedFilter) {
         when (selectedFilter) {
             "Pending" -> uiState.requests.filter { it.status.trim().equals("Pending", ignoreCase = true) }
@@ -196,43 +205,35 @@ fun VerifyAttendanceContent(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                filterOptions.forEach { filter ->
-                    val isSelected = selectedFilter == filter
+            com.soumit.technovision.ui.common.AppFilterChipRow(
+                items = filterOptions,
+                selectedItem = selectedFilter,
+                onItemSelected = { selectedFilter = it },
+                label = { filter -> attendanceStatusFilterLabel(filter, statusCounts[filter] ?: 0) },
+                boldSelectedLabel = true,
+                colors = { filter, _ ->
                     val chipColor = attendanceStatusColor(filter)
                     val isStatusChip = filter != "All"
-                    FilterChip(
+                    FilterChipDefaults.filterChipColors(
+                        containerColor = if (isStatusChip) chipColor.copy(alpha = 0.06f) else Color.Transparent,
+                        labelColor = if (isStatusChip) chipColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        selectedContainerColor = chipColor.copy(alpha = 0.14f),
+                        selectedLabelColor = chipColor
+                    )
+                },
+                border = { filter, isSelected ->
+                    val chipColor = attendanceStatusColor(filter)
+                    val isStatusChip = filter != "All"
+                    FilterChipDefaults.filterChipBorder(
+                        enabled = true,
                         selected = isSelected,
-                        onClick = { selectedFilter = filter },
-                        label = {
-                            Text(
-                                text = filter,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        },
-                        modifier = Modifier,
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = if (isStatusChip) chipColor.copy(alpha = 0.06f) else Color.Transparent,
-                            labelColor = if (isStatusChip) chipColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                            selectedContainerColor = chipColor.copy(alpha = 0.14f),
-                            selectedLabelColor = chipColor
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = isSelected,
-                            borderColor = if (isStatusChip) chipColor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant,
-                            selectedBorderColor = chipColor.copy(alpha = 0.55f),
-                            borderWidth = 1.dp,
-                            selectedBorderWidth = 1.dp
-                        )
+                        borderColor = if (isStatusChip) chipColor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant,
+                        selectedBorderColor = chipColor.copy(alpha = 0.55f),
+                        borderWidth = 1.dp,
+                        selectedBorderWidth = 1.dp
                     )
                 }
-            }
+            )
 
             if (uiState.isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

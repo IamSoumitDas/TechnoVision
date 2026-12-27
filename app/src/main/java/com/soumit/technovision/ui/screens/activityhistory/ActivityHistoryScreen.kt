@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -197,6 +199,7 @@ fun ActivityHistoryContent(
     }
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    var showFilterDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -206,6 +209,11 @@ fun ActivityHistoryContent(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showFilterDialog = true }) {
+                        Icon(Icons.Default.FilterList, contentDescription = "Filter")
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -224,127 +232,39 @@ fun ActivityHistoryContent(
                 .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilterChip(
-                    selected = !uiState.showAllHistory && uiState.selectedCustomDate == null,
-                    onClick = {
-                        onShowAllHistoryChanged(false)
-                        onCustomDateSelected(null)
-                    },
-                    modifier = Modifier,
-                    label = { Text("Today ($todayLogsCount)") },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Default.Today,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                )
-
-                FilterChip(
-                    selected = uiState.showAllHistory && uiState.selectedCustomDate == null,
-                    onClick = {
-                        onShowAllHistoryChanged(true)
-                        onCustomDateSelected(null)
-                    },
-                    modifier = Modifier,
-                    label = { Text("All History") },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Default.History,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                )
-
-                if (uiState.selectedCustomDate != null) {
-                    InputChip(
-                        selected = true,
-                        onClick = { showDatePicker = true },
-                        modifier = Modifier,
-                        label = { Text(uiState.selectedCustomDate) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.DateRange,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        trailingIcon = {
-                            IconButton(
-                                onClick = { onCustomDateSelected(null) },
-                                modifier = Modifier.size(16.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    contentDescription = "Clear Custom Date",
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                    )
-                } else {
-                    OutlinedButton(
-                        onClick = { showDatePicker = true },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier
-                    ) {
-                        Icon(
-                            Icons.Default.DateRange,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Pick Date", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
-
-            if (actorFilterOptions.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+            if (showFilterDialog) {
+                androidx.compose.ui.window.Dialog(
+                    onDismissRequest = { showFilterDialog = false }
                 ) {
-                    FilterChip(
-                        selected = selectedActor == "All",
-                        onClick = { selectedActor = "All" },
-                        shape = androidx.compose.foundation.shape.CircleShape,
-                        label = { Text("All Users", style = MaterialTheme.typography.labelSmall) }
-                    )
-                    actorFilterOptions.forEach { (actorId, actorName) ->
-                        FilterChip(
-                            selected = selectedActor == actorId,
-                            onClick = { selectedActor = actorId },
-                            shape = androidx.compose.foundation.shape.CircleShape,
-                            label = { Text(actorName, style = MaterialTheme.typography.labelSmall) }
+                    Surface(
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        tonalElevation = 6.dp
+                    ) {
+                        ActivityFilterDialogContent(
+                            showAllHistory = uiState.showAllHistory,
+                            selectedCustomDate = uiState.selectedCustomDate,
+                            actorFilterOptions = actorFilterOptions,
+                            selectedActor = selectedActor,
+                            categories = categories,
+                            selectedCategory = uiState.selectedCategory,
+                            onShowAllHistoryChanged = onShowAllHistoryChanged,
+                            onCustomDateSelected = onCustomDateSelected,
+                            onOpenDatePicker = {
+                                showFilterDialog = false
+                                showDatePicker = true
+                            },
+                            onActorSelected = { selectedActor = it },
+                            onCategorySelected = onCategorySelected,
+                            onReset = {
+                                onShowAllHistoryChanged(true)
+                                onCustomDateSelected(null)
+                                selectedActor = "All"
+                                onCategorySelected("All")
+                            },
+                            onDone = { showFilterDialog = false }
                         )
                     }
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                categories.forEach { category ->
-                    FilterChip(
-                        selected = uiState.selectedCategory == category,
-                        onClick = { onCategorySelected(category) },
-                        label = { Text(category) },
-                        modifier = Modifier
-                    )
                 }
             }
 
@@ -457,7 +377,7 @@ fun ActivityHistoryContent(
                         GridCells.Fixed(1)
                     },
                     state = gridState,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
@@ -484,67 +404,32 @@ fun ActivityHistoryContent(
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.primary
                                         )
-                                        Text(
-                                            text = "${logsForDate.size} event${if (logsForDate.size > 1) "s" else ""}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
                                     }
                                 }
                             }
-                            val groupedByAction = logsForDate.groupBy { it.action }
-                            groupedByAction.forEach { (actionTitle, actionLogs) ->
-                                item(
-                                    key = "sub_${dateStr}_$actionTitle",
-                                    span = { GridItemSpan(maxLineSpan) },
-                                    contentType = "action_header"
-                                ) {
-                                    val actionIcon = when {
-                                        actionTitle.contains("Payment", ignoreCase = true) -> Icons.Default.Payments
-                                        actionTitle.contains("Attendance", ignoreCase = true) -> Icons.Default.FactCheck
-                                        actionTitle.contains("Student", ignoreCase = true) -> Icons.Default.Person
-                                        actionTitle.contains("Staff", ignoreCase = true) -> Icons.Default.Badge
-                                        else -> Icons.Default.Info
-                                    }
-                                    val actionColor = when {
-                                        actionTitle.contains("Delete", ignoreCase = true) ||
-                                            actionTitle.contains("Reject", ignoreCase = true) -> MaterialTheme.colorScheme.error
-                                        actionTitle.contains("Payment", ignoreCase = true) -> MaterialTheme.colorScheme.primary
-                                        actionTitle.contains("Attendance", ignoreCase = true) -> MaterialTheme.colorScheme.tertiary
-                                        else -> MaterialTheme.colorScheme.secondary
-                                    }
-                                    Surface(
-                                        color = actionColor.copy(alpha = 0.12f),
-                                        shape = MaterialTheme.shapes.small,
-                                        modifier = Modifier
-                                            .padding(top = 10.dp, bottom = 4.dp)
-                                            .wrapContentWidth(Alignment.Start)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = actionIcon,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(14.dp),
-                                                tint = actionColor
-                                            )
-                                            Text(
-                                                text = actionTitle,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = actionColor
-                                            )
-                                        }
-                                    }
-                                }
-                                items(actionLogs, key = { it.id }, contentType = { "system_log_item" }) { log ->
+                            val groupedByPerson = logsForDate.groupBy { log ->
+                                uiState.userMap[log.performedBy]
+                                    ?: uiState.userMap[log.performedBy.lowercase()]
+                                    ?: log.performedBy.ifBlank { "System" }
+                            }
+                            groupedByPerson.forEach { (personName, personLogs) ->
+                                itemsIndexed(personLogs, key = { _, it -> it.id }, contentType = { _, _ -> "system_log_item" }) { index, log ->
+                                    val isFirst = index == 0
+                                    val isLast = index == personLogs.lastIndex
+                                    val cardShape = RoundedCornerShape(
+                                        topStart = if (isFirst) 24.dp else 6.dp,
+                                        topEnd = if (isFirst) 24.dp else 6.dp,
+                                        bottomStart = if (isLast) 24.dp else 6.dp,
+                                        bottomEnd = if (isLast) 24.dp else 6.dp
+                                    )
                                     LogCard(
                                         log = log,
                                         userMap = uiState.userMap,
-                                        modifier = Modifier.animateItem()
+                                        shape = cardShape,
+                                        personHeader = if (isFirst) "$personName • ${personLogs.size}" else null,
+                                        modifier = Modifier
+                                            .animateItem()
+                                            .padding(top = if (isFirst) 6.dp else 0.dp)
                                     )
                                 }
                             }
@@ -605,11 +490,13 @@ fun ActivityHistoryContent(
 fun LogCard(
     log: LogModel,
     userMap: Map<String, String>,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(20.dp),
+    personHeader: String? = null,
     modifier: Modifier = Modifier
 ) {
     val formattedTime = remember(log.timestamp) {
         if (log.timestamp != null) {
-            val sdf = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US)
+            val sdf = SimpleDateFormat("hh:mm a", Locale.US)
             sdf.format(log.timestamp.toDate())
         } else {
             "Just now"
@@ -650,8 +537,9 @@ fun LogCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
@@ -659,41 +547,35 @@ fun LogCard(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (log.performedBy.isNotBlank()) {
+            if (personHeader != null) {
+                val headerColor = MaterialTheme.colorScheme.secondary
+                Surface(
+                    color = headerColor.copy(alpha = 0.12f),
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.wrapContentWidth(Alignment.Start)
+                ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.AccountCircle,
+                            imageVector = Icons.Default.Person,
                             contentDescription = null,
                             modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.outline
+                            tint = headerColor
                         )
                         Text(
-                            text = "By: $displayName",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                            text = personHeader,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = headerColor
                         )
                     }
-                } else {
-                    Spacer(modifier = Modifier.width(1.dp))
                 }
-
-                Text(
-                    text = formattedTime,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
-                )
             }
-
             Text(
-                text = log.details,
+                text = if (formattedTime.isNotBlank()) "${log.details} • $formattedTime" else log.details,
                 style = MaterialTheme.typography.bodyMedium
             )
         }
@@ -736,6 +618,129 @@ fun ActivityHistoryScreenPreviewLight() {
     }
 }
 
+@Composable
+private fun ActivityFilterDialogContent(
+    showAllHistory: Boolean,
+    selectedCustomDate: String?,
+    actorFilterOptions: List<Pair<String, String>>,
+    selectedActor: String,
+    categories: List<String>,
+    selectedCategory: String,
+    onShowAllHistoryChanged: (Boolean) -> Unit,
+    onCustomDateSelected: (String?) -> Unit,
+    onOpenDatePicker: () -> Unit,
+    onActorSelected: (String) -> Unit,
+    onCategorySelected: (String) -> Unit,
+    onReset: () -> Unit,
+    onDone: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Filter Activity",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            TextButton(onClick = onReset) {
+                Text("Reset")
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Date", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = showAllHistory && selectedCustomDate == null,
+                    onClick = {
+                        onShowAllHistoryChanged(true)
+                        onCustomDateSelected(null)
+                    },
+                    label = { Text("All History") },
+                    leadingIcon = {
+                        Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                )
+                if (selectedCustomDate != null) {
+                    InputChip(
+                        selected = true,
+                        onClick = onOpenDatePicker,
+                        label = { Text(selectedCustomDate) },
+                        leadingIcon = {
+                            Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                        trailingIcon = {
+                            IconButton(
+                                onClick = { onCustomDateSelected(null) },
+                                modifier = Modifier.size(16.dp)
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear Custom Date", modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    )
+                } else {
+                    OutlinedButton(
+                        onClick = onOpenDatePicker,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Pick Date", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+
+        if (actorFilterOptions.isNotEmpty()) {
+            val actorItems = listOf("All" to "All Users") + actorFilterOptions
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("User", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                com.soumit.technovision.ui.common.AppFilterChipRow(
+                    items = actorItems,
+                    selectedItem = actorItems.firstOrNull { it.first == selectedActor } ?: actorItems.first(),
+                    onItemSelected = { onActorSelected(it.first) },
+                    label = { it.second },
+                    horizontalSpacing = 6.dp
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Category", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            com.soumit.technovision.ui.common.AppFilterChipRow(
+                items = categories,
+                selectedItem = selectedCategory,
+                onItemSelected = onCategorySelected,
+                label = { it },
+                horizontalSpacing = 6.dp
+            )
+        }
+
+        Button(
+            onClick = onDone,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Done")
+        }
+    }
+}
+
+
+
 @Preview(name = "Dark Mode", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun ActivityHistoryScreenPreviewDark() {
@@ -753,6 +758,63 @@ fun ActivityHistoryScreenPreviewDark() {
                 onCustomDateSelected = {},
                 onTimeSlotSelected = {},
                 onCategorySelected = {}
+            )
+        }
+    }
+}
+
+
+@Preview(name = "Filter Dialog - Light", showBackground = true)
+@Composable
+fun ActivityFilterDialogPreviewLight() {
+    TechnoVisionTheme(darkTheme = false) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp
+        ) {
+            ActivityFilterDialogContent(
+                showAllHistory = true,
+                selectedCustomDate = null,
+                actorFilterOptions = listOf("u1" to "Soumit", "u2" to "Ananya"),
+                selectedActor = "All",
+                categories = listOf("All", "Payments", "Attendance", "Students"),
+                selectedCategory = "All",
+                onShowAllHistoryChanged = {},
+                onCustomDateSelected = {},
+                onOpenDatePicker = {},
+                onActorSelected = {},
+                onCategorySelected = {},
+                onReset = {},
+                onDone = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "Filter Dialog - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun ActivityFilterDialogPreviewDark() {
+    TechnoVisionTheme(darkTheme = true) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp
+        ) {
+            ActivityFilterDialogContent(
+                showAllHistory = true,
+                selectedCustomDate = null,
+                actorFilterOptions = listOf("u1" to "Soumit", "u2" to "Ananya"),
+                selectedActor = "All",
+                categories = listOf("All", "Payments", "Attendance", "Students"),
+                selectedCategory = "All",
+                onShowAllHistoryChanged = {},
+                onCustomDateSelected = {},
+                onOpenDatePicker = {},
+                onActorSelected = {},
+                onCategorySelected = {},
+                onReset = {},
+                onDone = {}
             )
         }
     }

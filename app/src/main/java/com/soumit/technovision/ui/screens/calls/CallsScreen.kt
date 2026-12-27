@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PhoneMissed
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -46,7 +45,6 @@ import com.soumit.technovision.ui.common.adaptiveScreenPadding
 import com.soumit.technovision.ui.common.safeDialPhone
 import com.soumit.technovision.ui.common.safeOpenWhatsApp
 import com.soumit.technovision.ui.screens.calls.components.AddEditEnquiryBottomSheet
-import com.soumit.technovision.ui.screens.calls.components.BulkImportBottomSheet
 import com.soumit.technovision.ui.screens.calls.components.CallLogCard
 import com.soumit.technovision.ui.screens.calls.components.CallLoggerBottomSheet
 import com.soumit.technovision.ui.screens.calls.components.EnquiryCard
@@ -109,9 +107,6 @@ fun CallsScreen(
         onOpenCallLogger = viewModel::openCallLogger,
         onCloseCallLogger = viewModel::closeCallLogger,
         onSaveCallRecord = viewModel::saveCallRecord,
-        onOpenBulkImport = viewModel::openBulkImport,
-        onCloseBulkImport = viewModel::closeBulkImport,
-        onImportBulkNumbers = viewModel::importBulkPhoneNumbers,
         onDialLead = { enquiry ->
             if (uiConfig.hasTelephony) {
                 viewModel.onInitiatedCall(enquiry)
@@ -147,7 +142,6 @@ fun CallsScreen(
         onFolderFilterSelect = viewModel::selectFolderFilter,
         onCallStateFilterSelect = viewModel::selectCallStateFilter,
         onMoveSelectedToFolder = viewModel::moveSelectedToFolder,
-        onPreviewBulkNumbers = viewModel::previewBulkNumbers,
         onStartCallingQueue = {
             viewModel.startCallingQueue()?.let { lead ->
                 if (uiConfig.hasTelephony) {
@@ -178,9 +172,6 @@ fun CallsContent(
     onOpenCallLogger: (EnquiryModel?) -> Unit,
     onCloseCallLogger: () -> Unit,
     onSaveCallRecord: (lead: EnquiryModel?, callType: String, outcome: String, notes: String, status: String?, callbackDate: String?, updatedName: String?, updatedClass: String?) -> Unit,
-    onOpenBulkImport: () -> Unit,
-    onCloseBulkImport: () -> Unit,
-    onImportBulkNumbers: (rawText: String, source: String, date: String, folderName: String) -> Unit,
     onDialLead: (EnquiryModel) -> Unit,
     onWhatsAppPhone: (String) -> Unit,
     onDismissPostCallPrompt: () -> Unit,
@@ -195,7 +186,6 @@ fun CallsContent(
     onFolderFilterSelect: (String) -> Unit = {},
     onCallStateFilterSelect: (CallStateFilter) -> Unit = {},
     onMoveSelectedToFolder: (String) -> Unit = {},
-    onPreviewBulkNumbers: (String) -> BulkImportPreview = { BulkImportPreview(0, 0, 0) },
     onStartCallingQueue: () -> Unit = {},
     onStopCallingQueue: () -> Unit = {}
 ) {
@@ -284,6 +274,15 @@ fun CallsContent(
         )
     }
 
+    var isSearchActive by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(uiState.searchQuery.isNotBlank())
+    }
+    val searchPlaceholder = when (uiState.selectedTab) {
+        0 -> "Search by name, phone, class..."
+        1 -> "Search follow-ups..."
+        else -> "Search call logs..."
+    }
+
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -292,7 +291,13 @@ fun CallsContent(
                     if (uiState.isSelectionMode) {
                         Text("${uiState.selectedIds.size} selected")
                     } else {
-                        Text("Calls")
+                        com.soumit.technovision.ui.common.TopBarSearchTitle(
+                            title = "Calls",
+                            isSearchActive = isSearchActive,
+                            query = uiState.searchQuery,
+                            onQueryChange = onSearchChange,
+                            placeholder = searchPlaceholder
+                        )
                     }
                 },
                 navigationIcon = {
@@ -304,7 +309,14 @@ fun CallsContent(
                             )
                         }
                     } else {
-                        IconButton(onClick = onBack) {
+                        IconButton(onClick = {
+                            if (isSearchActive) {
+                                onSearchChange("")
+                                isSearchActive = false
+                            } else {
+                                onBack()
+                            }
+                        }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Back"
@@ -356,6 +368,12 @@ fun CallsContent(
                             )
                         }
                     } else {
+                        com.soumit.technovision.ui.common.TopBarSearchAction(
+                            isSearchActive = isSearchActive,
+                            query = uiState.searchQuery,
+                            onQueryChange = onSearchChange,
+                            onSearchActiveChange = { isSearchActive = it }
+                        )
                         if (uiState.selectedTab == 0) {
                             IconButton(
                                 onClick = if (uiState.isQueueMode) onStopCallingQueue else onStartCallingQueue,
@@ -372,14 +390,6 @@ fun CallsContent(
                             Icon(
                                 imageVector = Icons.Default.Checklist,
                                 contentDescription = "Select Items"
-                            )
-                        }
-                        IconButton(
-                            onClick = onOpenBulkImport,
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
-                                contentDescription = "Import Numbers"
                             )
                         }
                     }
@@ -528,16 +538,6 @@ fun CallsContent(
         )
     }
 
-    // Quick Import Numbers Modal Sheet
-    if (uiState.isBulkImportOpen) {
-        BulkImportBottomSheet(
-            existingFolders = uiState.folderNames,
-            onPreviewNumbers = onPreviewBulkNumbers,
-            onDismiss = onCloseBulkImport,
-            onImport = onImportBulkNumbers
-        )
-    }
-
     // Quick Post-Call Prompt Modal Sheet
     if (uiState.isPostCallPromptVisible && uiState.pendingPostCallLead != null) {
         PostCallPromptBottomSheet(
@@ -569,24 +569,6 @@ private fun EnquiriesTabContent(
     val innerHorizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp
 
     Column(modifier = Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = uiState.searchQuery,
-            onValueChange = onSearchChange,
-            placeholder = { Text("Search by name, phone, class...") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = {
-                if (uiState.searchQuery.isNotBlank()) {
-                    IconButton(onClick = { onSearchChange("") }) {
-                        Icon(Icons.Default.Close, contentDescription = "Clear")
-                    }
-                }
-            },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = innerHorizontal, vertical = 8.dp)
-        )
-
         // Folder Cards view when at top level with folders and not actively searching
         val showFolderCards = uiState.selectedFolderFilter == "All" &&
             uiState.searchQuery.isBlank() &&
@@ -705,24 +687,16 @@ private fun EnquiriesTabContent(
         }
 
         // Predefined call-state chips inside a folder (or during global search)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = innerHorizontal, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            CallStateFilter.entries.forEach { stateFilter ->
+        com.soumit.technovision.ui.common.AppFilterChipRow(
+            items = CallStateFilter.entries,
+            selectedItem = uiState.selectedCallStateFilter,
+            onItemSelected = onCallStateFilterSelect,
+            label = { stateFilter ->
                 val count = uiState.callStateCounts[stateFilter] ?: 0
-                FilterChip(
-                    selected = uiState.selectedCallStateFilter == stateFilter,
-                    onClick = { onCallStateFilterSelect(stateFilter) },
-                    label = {
-                        Text(if (count > 0) "${stateFilter.label} ($count)" else stateFilter.label)
-                    },
-                )
-            }
-        }
+                if (count > 0) "${stateFilter.label} ($count)" else stateFilter.label
+            },
+            contentPadding = PaddingValues(horizontal = innerHorizontal, vertical = 4.dp)
+        )
 
         val enquiries = uiState.filteredEnquiries
         if (enquiries.isEmpty()) {
@@ -802,12 +776,6 @@ private fun FollowUpsTabContent(
     val followUps = uiState.filteredFollowUpsDueList
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TabSearchBar(
-            query = uiState.searchQuery,
-            onQueryChange = onSearchChange,
-            placeholder = "Search follow-ups...",
-            modifier = Modifier.padding(horizontal = innerHorizontal, vertical = 4.dp)
-        )
         if (followUps.isEmpty()) {
         Box(
             modifier = Modifier
@@ -900,12 +868,6 @@ private fun CallLogsTabContent(
     val innerHorizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp
     val gridState = rememberLazyGridState()
     Column(modifier = Modifier.fillMaxSize()) {
-        TabSearchBar(
-            query = searchQuery,
-            onQueryChange = onSearchChange,
-            placeholder = "Search call logs...",
-            modifier = Modifier.padding(horizontal = innerHorizontal, vertical = 4.dp)
-        )
         if (callLogs.isEmpty()) {
         Box(
             modifier = Modifier
@@ -991,30 +953,6 @@ private fun CallLogsTabContent(
     }
 }
 
-@Composable
-private fun TabSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier
-) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text(placeholder) },
-        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Default.Close, contentDescription = "Clear")
-                }
-            }
-        },
-        singleLine = true,
-        modifier = modifier
-            .fillMaxWidth()
-    )
-}
 
 @Composable
 private fun SectionHeader(title: String) {
@@ -1164,9 +1102,6 @@ fun CallsScreenPreviewLight() {
                 onOpenCallLogger = {},
                 onCloseCallLogger = {},
                 onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
-                onOpenBulkImport = {},
-                onCloseBulkImport = {},
-                onImportBulkNumbers = { _, _, _, _ -> },
                 onDialLead = {},
                 onWhatsAppPhone = {},
                 onDismissPostCallPrompt = {},
@@ -1203,9 +1138,6 @@ fun CallsScreenPreviewDark() {
                 onOpenCallLogger = {},
                 onCloseCallLogger = {},
                 onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
-                onOpenBulkImport = {},
-                onCloseBulkImport = {},
-                onImportBulkNumbers = { _, _, _, _ -> },
                 onDialLead = {},
                 onWhatsAppPhone = {},
                 onDismissPostCallPrompt = {},
@@ -1242,9 +1174,6 @@ fun CallsFollowUpsPreview() {
                 onOpenCallLogger = {},
                 onCloseCallLogger = {},
                 onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
-                onOpenBulkImport = {},
-                onCloseBulkImport = {},
-                onImportBulkNumbers = { _, _, _, _ -> },
                 onDialLead = {},
                 onWhatsAppPhone = {},
                 onDismissPostCallPrompt = {},
@@ -1281,9 +1210,6 @@ fun CallsCallLogPreview() {
                 onOpenCallLogger = {},
                 onCloseCallLogger = {},
                 onSaveCallRecord = { _, _, _, _, _, _, _, _ -> },
-                onOpenBulkImport = {},
-                onCloseBulkImport = {},
-                onImportBulkNumbers = { _, _, _, _ -> },
                 onDialLead = {},
                 onWhatsAppPhone = {},
                 onDismissPostCallPrompt = {},

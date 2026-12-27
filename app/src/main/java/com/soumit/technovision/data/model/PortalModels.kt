@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.filled.PhoneCallback
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -53,7 +54,8 @@ object PortalRoleSections {
                 PortalSectionModel(
                     title = "Admission",
                     actions = listOf(
-                        PortalAction("Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { onActionClick("Calls") }
+                        PortalAction("Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { onActionClick("Calls") },
+                        PortalAction("Bulk Import", "Import phone numbers in bulk", Icons.AutoMirrored.Filled.PlaylistAdd) { onActionClick("Bulk Import") }
                     )
                 ),
                 PortalSectionModel(
@@ -88,7 +90,8 @@ object PortalRoleSections {
                 PortalSectionModel(
                     title = "Admission",
                     actions = listOf(
-                        PortalAction("Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { onActionClick("Calls") }
+                        PortalAction("Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { onActionClick("Calls") },
+                        PortalAction("Bulk Import", "Import phone numbers in bulk", Icons.AutoMirrored.Filled.PlaylistAdd) { onActionClick("Bulk Import") }
                     )
                 ),
                 PortalSectionModel(

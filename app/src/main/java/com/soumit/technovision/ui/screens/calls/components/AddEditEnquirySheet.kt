@@ -143,40 +143,26 @@ fun AddEditEnquiryBottomSheet(
             Column {
                 Text("Source", style = MaterialTheme.typography.labelMedium)
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    EnquiryModel.SOURCE_OPTIONS.forEach { src ->
-                        FilterChip(
-                            selected = source == src,
-                            onClick = { source = src },
-                            label = { Text(src) }
-                        )
-                    }
-                }
+                com.soumit.technovision.ui.common.AppFilterChipRow(
+                    items = EnquiryModel.SOURCE_OPTIONS,
+                    selectedItem = source,
+                    onItemSelected = { source = it },
+                    label = { it },
+                    horizontalSpacing = 6.dp
+                )
             }
 
             // Status
             Column {
                 Text("Status", style = MaterialTheme.typography.labelMedium)
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    EnquiryModel.STATUS_OPTIONS.forEach { st ->
-                        FilterChip(
-                            selected = status == st,
-                            onClick = { status = st },
-                            label = { Text(st) }
-                        )
-                    }
-                }
+                com.soumit.technovision.ui.common.AppFilterChipRow(
+                    items = EnquiryModel.STATUS_OPTIONS,
+                    selectedItem = status,
+                    onItemSelected = { status = it },
+                    label = { it },
+                    horizontalSpacing = 6.dp
+                )
             }
 
             // Next Follow-up Date with Quick Date Chips
@@ -255,20 +241,13 @@ fun AddEditEnquiryBottomSheet(
                 )
                 if (existingFolders.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        existingFolders.forEach { existing ->
-                            FilterChip(
-                                selected = folderName.trim().equals(existing, ignoreCase = true),
-                                onClick = { folderName = existing },
-                                label = { Text(existing) }
-                            )
-                        }
-                    }
+                    com.soumit.technovision.ui.common.AppFilterChipRow(
+                        items = existingFolders,
+                        selectedItem = existingFolders.firstOrNull { folderName.trim().equals(it, ignoreCase = true) } ?: "",
+                        onItemSelected = { folderName = it },
+                        label = { it },
+                        horizontalSpacing = 6.dp
+                    )
                 }
             }
 

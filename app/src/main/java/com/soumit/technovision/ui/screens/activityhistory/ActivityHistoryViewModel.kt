@@ -18,7 +18,7 @@ data class ActivityHistoryUiState(
     val logs: List<LogModel> = emptyList(),
     val userMap: Map<String, String> = emptyMap(),
     val isLoading: Boolean = true,
-    val showAllHistory: Boolean = false,
+    val showAllHistory: Boolean = true,
     val selectedCustomDate: String? = null,
     val selectedTimeSlot: String = "All Slots",
     val selectedCategory: String = "All",

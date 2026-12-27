@@ -111,11 +111,10 @@ fun AttendanceRecordContent(
         monthRecords.count { it.status.equals("Verified", ignoreCase = true) }
     }
 
-    val filteredLogRecords = remember(
+    val baseFilteredRecords = remember(
         monthRecords,
         selectedDayInMonth,
         selectedTeacherFilter,
-        selectedStatusFilter,
         uiState.selectedYear,
         uiState.selectedMonth
     ) {
@@ -140,14 +139,27 @@ fun AttendanceRecordContent(
             val matchesTeacher = selectedTeacherFilter == null ||
                     resolvedTeacher.equals(selectedTeacherFilter, ignoreCase = true)
 
-            val matchesStatus = when (selectedStatusFilter) {
+            matchesDay && matchesTeacher
+        }
+    }
+
+    val statusCounts = remember(baseFilteredRecords) {
+        mapOf(
+            "All" to baseFilteredRecords.size,
+            "Verified" to baseFilteredRecords.count { it.status.equals("Verified", ignoreCase = true) },
+            "Pending" to baseFilteredRecords.count { it.status.equals("Pending", ignoreCase = true) },
+            "Rejected" to baseFilteredRecords.count { it.status.equals("Rejected", ignoreCase = true) }
+        )
+    }
+
+    val filteredLogRecords = remember(baseFilteredRecords, selectedStatusFilter) {
+        baseFilteredRecords.filter { record ->
+            when (selectedStatusFilter) {
                 "Verified" -> record.status.equals("Verified", ignoreCase = true)
                 "Pending" -> record.status.equals("Pending", ignoreCase = true)
                 "Rejected" -> record.status.equals("Rejected", ignoreCase = true)
                 else -> true
             }
-
-            matchesDay && matchesTeacher && matchesStatus
         }
     }
 
@@ -389,88 +401,68 @@ fun AttendanceRecordContent(
         }
 
         val logHeaderBlock: @Composable () -> Unit = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Attendance Log (${filteredLogRecords.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+            val statuses = listOf("All", "Verified", "Pending", "Rejected")
+            com.soumit.technovision.ui.common.AppFilterChipRow(
+                items = statuses,
+                selectedItem = selectedStatusFilter,
+                onItemSelected = { selectedStatusFilter = it },
+                label = { status -> attendanceStatusFilterLabel(status, statusCounts[status] ?: 0) },
+                boldSelectedLabel = true,
+                colors = { status, _ ->
+                    val chipColor = attendanceStatusColor(status)
+                    val isStatusChip = status != "All"
+                    FilterChipDefaults.filterChipColors(
+                        containerColor = if (isStatusChip) chipColor.copy(alpha = 0.06f) else Color.Transparent,
+                        labelColor = if (isStatusChip) chipColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        selectedContainerColor = chipColor.copy(alpha = 0.14f),
+                        selectedLabelColor = chipColor
                     )
-
-                    if (selectedDayInMonth != null || selectedTeacherFilter != null || selectedStatusFilter != "All") {
-                        TextButton(
-                            onClick = {
-                                selectedDayInMonth = null
-                                selectedTeacherFilter = null
-                                selectedStatusFilter = "All"
-                            }
-                        ) {
-                            Text("Reset Filters")
+                },
+                border = { status, isSelected ->
+                    val chipColor = attendanceStatusColor(status)
+                    val isStatusChip = status != "All"
+                    FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = if (isStatusChip) chipColor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant,
+                        selectedBorderColor = chipColor.copy(alpha = 0.55f),
+                        borderWidth = 1.dp,
+                        selectedBorderWidth = 1.dp
+                    )
+                },
+                trailingContent = {
+                    if (selectedDayInMonth != null) {
+                    SuggestionChip(
+                        onClick = { selectedDayInMonth = null },
+                        label = {
+                            Text("Day: $selectedDayInMonth $selectedMonthDisplayName ✕")
                         }
-                    }
+                    )
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val statuses = listOf("All", "Verified", "Pending", "Rejected")
-                    statuses.forEach { status ->
-                        val isSelected = selectedStatusFilter == status
-                        val chipColor = attendanceStatusColor(status)
-                        val isStatusChip = status != "All"
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { selectedStatusFilter = status },
-                            label = {
-                                Text(
-                                    text = status,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = if (isStatusChip) chipColor.copy(alpha = 0.06f) else Color.Transparent,
-                                labelColor = if (isStatusChip) chipColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                selectedContainerColor = chipColor.copy(alpha = 0.14f),
-                                selectedLabelColor = chipColor
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = isSelected,
-                                borderColor = if (isStatusChip) chipColor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant,
-                                selectedBorderColor = chipColor.copy(alpha = 0.55f),
-                                borderWidth = 1.dp,
-                                selectedBorderWidth = 1.dp
-                            )
-                        )
-                    }
+                if (selectedTeacherFilter != null) {
+                    SuggestionChip(
+                        onClick = { selectedTeacherFilter = null },
+                        label = {
+                            Text("Faculty: $selectedTeacherFilter ✕")
+                        }
+                    )
+                }
 
-                    if (selectedDayInMonth != null) {
-                        SuggestionChip(
-                            onClick = { selectedDayInMonth = null },
-                            label = {
-                                Text("Day: $selectedDayInMonth $selectedMonthDisplayName ✕")
-                            }
-                        )
-                    }
-
-                    if (selectedTeacherFilter != null) {
-                        SuggestionChip(
-                            onClick = { selectedTeacherFilter = null },
-                            label = {
-                                Text("Faculty: $selectedTeacherFilter ✕")
-                            }
-                        )
-                    }
+                if (selectedDayInMonth != null || selectedTeacherFilter != null || selectedStatusFilter != "All") {
+                    SuggestionChip(
+                        onClick = {
+                            selectedDayInMonth = null
+                            selectedTeacherFilter = null
+                            selectedStatusFilter = "All"
+                        },
+                        label = {
+                            Text("Reset")
+                        }
+                    )
                 }
             }
+            )
         }
 
         if (uiConfig.isExpanded) {
@@ -725,6 +717,9 @@ fun MonthNavigatorCard(
         }
     }
 }
+
+internal fun attendanceStatusFilterLabel(status: String, count: Int): String =
+    if (count > 0) "$status • $count" else status
 
 @Composable
 internal fun attendanceStatusColor(status: String): Color {
@@ -1192,10 +1187,6 @@ private fun DateAttendanceGroupCard(
     onDaySelected: ((Int) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
-    val verifiedCount = group.records.count { it.status.equals("Verified", ignoreCase = true) }
-    val pendingCount = group.records.count { it.status.equals("Pending", ignoreCase = true) }
-    val rejectedCount = group.records.count { it.status.equals("Rejected", ignoreCase = true) }
-
     val teacherGroups = remember(group.records, userMap) {
         group.records
             .groupBy { record ->
@@ -1239,16 +1230,6 @@ private fun DateAttendanceGroupCard(
                         text = group.dateLabel,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = buildString {
-                            append("${group.records.size} ${if (group.records.size == 1) "session" else "sessions"}")
-                            if (verifiedCount > 0) append(" • $verifiedCount Verified")
-                            if (pendingCount > 0) append(" • $pendingCount Pending")
-                            if (rejectedCount > 0) append(" • $rejectedCount Rejected")
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -1297,13 +1278,7 @@ private fun TeacherDayGroupSection(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
-            if (sessions.size > 1) {
-                Text(
-                    text = "• ${sessions.size} sessions",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+
         }
 
         sessions.forEach { record ->

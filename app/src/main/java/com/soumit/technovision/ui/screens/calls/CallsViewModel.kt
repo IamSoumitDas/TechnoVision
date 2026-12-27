@@ -52,7 +52,6 @@ data class CallsUiState(
     val pendingPostCallLead: EnquiryModel? = null,
     val isPostCallPromptVisible: Boolean = false,
     // Bulk Import state
-    val isBulkImportOpen: Boolean = false,
     // Selection mode state
     val isSelectionMode: Boolean = false,
     val selectedIds: Set<String> = emptySet(),
@@ -454,49 +453,6 @@ class CallsViewModel @Inject constructor(
         } ?: list.firstOrNull { it.id != excludeId }
     }
 
-    fun previewBulkNumbers(rawText: String): BulkImportPreview {
-        val tokens = rawText
-            .split("\n", ",", ";", "\t", " ", "|")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-        if (tokens.isEmpty()) return BulkImportPreview(0, 0, 0)
-
-        val existingPhoneToFolder = _uiState.value.enquiries
-            .filter { !it.isDeleted }
-            .associate {
-                it.phone.filter { ch -> ch.isDigit() }.takeLast(10) to it.resolvedFolderName
-            }
-
-        var valid = 0
-        var duplicate = 0
-        var invalid = 0
-        val seenInBatch = mutableSetOf<String>()
-        val duplicateFolders = mutableMapOf<String, Int>()
-
-        for (token in tokens) {
-            val digits = token.filter { it.isDigit() }
-            if (digits.length < 10) {
-                invalid++
-            } else {
-                val normalized = digits.takeLast(10)
-                if (normalized.first() !in '6'..'9') {
-                    invalid++
-                } else {
-                    val existingFolder = existingPhoneToFolder[normalized]
-                    if (existingFolder != null) {
-                        duplicate++
-                        duplicateFolders[existingFolder] = (duplicateFolders[existingFolder] ?: 0) + 1
-                    } else if (!seenInBatch.add(normalized)) {
-                        duplicate++
-                    } else {
-                        valid++
-                    }
-                }
-            }
-        }
-        return BulkImportPreview(valid, duplicate, invalid, duplicateFolders)
-    }
-
     fun setSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
     }
@@ -698,132 +654,6 @@ class CallsViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         errorMessage = result.exceptionOrNull()?.message ?: "Failed to log call"
-                    )
-                }
-            }
-        }
-    }
-
-    fun openBulkImport() {
-        _uiState.update { it.copy(isBulkImportOpen = true) }
-    }
-
-    fun closeBulkImport() {
-        _uiState.update { it.copy(isBulkImportOpen = false) }
-    }
-
-    fun importBulkPhoneNumbers(
-        rawText: String,
-        leadSource: String,
-        defaultFollowUpDate: String = "",
-        folderName: String = ""
-    ) {
-        val cleanFolder = folderName.trim()
-        if (cleanFolder.isBlank()) {
-            _uiState.update {
-                it.copy(errorMessage = "Please enter a folder / school name before importing")
-            }
-            return
-        }
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-
-            // Extract all candidate phone numbers (10 digits)
-            val tokens = rawText.split("\n", ",", ";", "\t", " ", "|")
-            val candidateNumbers = mutableSetOf<String>()
-
-            for (token in tokens) {
-                val digits = token.filter { it.isDigit() }
-                if (digits.length >= 10) {
-                    val tenDigits = digits.takeLast(10)
-                    if (tenDigits.length == 10 && tenDigits.first() in '6'..'9') {
-                        candidateNumbers.add(tenDigits)
-                    }
-                }
-            }
-
-            if (candidateNumbers.isEmpty()) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = "No 10-digit numbers found in pasted text"
-                    )
-                }
-                return@launch
-            }
-
-            // Check existing numbers across all folders
-            val existingPhoneToFolder = _uiState.value.enquiries
-                .filter { !it.isDeleted }
-                .associate {
-                    it.phone.filter { ch -> ch.isDigit() }.takeLast(10) to it.resolvedFolderName
-                }
-
-            val newNumbers = mutableListOf<String>()
-            val duplicateByFolder = mutableMapOf<String, Int>()
-            for (phone in candidateNumbers) {
-                val existingFolder = existingPhoneToFolder[phone]
-                if (existingFolder != null) {
-                    duplicateByFolder[existingFolder] = (duplicateByFolder[existingFolder] ?: 0) + 1
-                } else {
-                    newNumbers.add(phone)
-                }
-            }
-            val duplicateCount = duplicateByFolder.values.sum()
-            val duplicateSummary = duplicateByFolder.entries
-                .sortedByDescending { it.value }
-                .joinToString(", ") { "${it.key}: ${it.value}" }
-
-            if (newNumbers.isEmpty()) {
-                val msg = if (duplicateSummary.isNotBlank()) {
-                    "All numbers already exist ($duplicateSummary)"
-                } else {
-                    "All numbers are already saved in enquiries"
-                }
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        isBulkImportOpen = false,
-                        errorMessage = msg
-                    )
-                }
-                return@launch
-            }
-
-            val newEnquiries = newNumbers.map { phone ->
-                EnquiryModel(
-                    name = "New Enquiry",
-                    phone = phone,
-                    courseOrClass = "",
-                    status = "New",
-                    leadSource = leadSource.ifBlank { "Management" },
-                    nextFollowUpDate = defaultFollowUpDate,
-                    notes = "Imported from phone list",
-                    folderName = cleanFolder
-                )
-            }
-
-            val result = enquiryRepository.saveBulkEnquiries(newEnquiries)
-            if (result.isSuccess) {
-                val addedCount = result.getOrNull() ?: newEnquiries.size
-                val msg = if (duplicateCount > 0) {
-                    "$addedCount imported to \"$cleanFolder\" ($duplicateCount skipped — already in $duplicateSummary)"
-                } else {
-                    "$addedCount numbers imported to \"$cleanFolder\""
-                }
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        isBulkImportOpen = false,
-                        successMessage = msg
-                    )
-                }
-            } else {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = result.exceptionOrNull()?.message ?: "Failed to import numbers"
                     )
                 }
             }

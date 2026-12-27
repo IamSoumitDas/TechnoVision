@@ -90,16 +90,42 @@ fun BirthdayCalendarContent(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val uiConfig = LocalDeviceUiConfig.current
     val innerHorizontal = if (uiConfig.isMediumOrWider) 0.dp else 16.dp
+    var isSearchActive by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(uiState.searchQuery.isNotBlank())
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text("Birthday Calendar") },
+                title = {
+                    com.soumit.technovision.ui.common.TopBarSearchTitle(
+                        title = "Birthday Calendar",
+                        isSearchActive = isSearchActive,
+                        query = uiState.searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        placeholder = "Search by name, class, school, phone..."
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = {
+                        if (isSearchActive) {
+                            onSearchQueryChange("")
+                            isSearchActive = false
+                        } else {
+                            onBack()
+                        }
+                    }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
+                },
+                actions = {
+                    com.soumit.technovision.ui.common.TopBarSearchAction(
+                        isSearchActive = isSearchActive,
+                        query = uiState.searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        onSearchActiveChange = { isSearchActive = it }
+                    )
                 },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -116,55 +142,7 @@ fun BirthdayCalendarContent(
                 .padding(innerPadding)
                 .adaptiveScreenPadding(compactHorizontal = 0.dp, compactVertical = 0.dp)
         ) {
-            // 1. Search Bar & Class Filter Chips
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = innerHorizontal, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    modifier = Modifier
-                        .fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    placeholder = { Text("Search by name, class, school, phone...") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (uiState.searchQuery.isNotBlank()) {
-                            IconButton(onClick = { onSearchQueryChange("") }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear")
-                            }
-                        }
-                    },
-                    singleLine = true
-                )
-
-                if (uiState.availableClasses.size > 1) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        uiState.availableClasses.forEach { className ->
-                            val isSelected = uiState.selectedClassFilter == className
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { onClassFilterSelected(className) },
-                                modifier = Modifier,
-                                label = { Text(if (className == "All") "All Classes" else "Class $className") },
-                                leadingIcon = if (isSelected) {
-                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                } else null
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 2. Today's Celebrations Highlight Banner
+            // 1. Today's Celebrations Highlight Banner
             TodaysCelebrationsBanner(
                 todaysBirthdays = uiState.todaysBirthdays,
                 nextCelebration = uiState.nextUpcomingCelebration,

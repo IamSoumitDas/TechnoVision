@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.filled.PhoneCallback
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -285,7 +286,8 @@ fun AppNavHost(
                     PortalSectionModel(
                         title = "Admission",
                         actions = listOf(
-                            PortalAction("Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.Calls) }
+                            PortalAction("Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.Calls) },
+                            PortalAction("Bulk Import", "Import phone numbers in bulk", Icons.AutoMirrored.Filled.PlaylistAdd) { navController.navigate(Screen.BulkImport) }
                         )
                     ),
                     PortalSectionModel(
@@ -366,7 +368,8 @@ fun AppNavHost(
                     PortalSectionModel(
                         title = "Admission",
                         actions = listOf(
-                            PortalAction("Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.Calls) }
+                            PortalAction("Calls", "Student queries and follow-up calls", Icons.AutoMirrored.Filled.PhoneCallback) { navController.navigate(Screen.Calls) },
+                            PortalAction("Bulk Import", "Import phone numbers in bulk", Icons.AutoMirrored.Filled.PlaylistAdd) { navController.navigate(Screen.BulkImport) }
                         )
                     ),
                     PortalSectionModel(
@@ -408,6 +411,12 @@ fun AppNavHost(
                 onEnrollStudent = { name, phone, course, enquiryId ->
                     navController.navigate(Screen.AddStudentWithPrefill(name, phone, course, enquiryId))
                 }
+            )
+        }
+
+        composable<Screen.BulkImport> {
+            com.soumit.technovision.ui.screens.calls.BulkImportScreen(
+                onBack = { navController.popBackStack() }
             )
         }
 

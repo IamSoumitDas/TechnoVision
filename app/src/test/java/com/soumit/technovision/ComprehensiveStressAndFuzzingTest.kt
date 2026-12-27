@@ -430,7 +430,8 @@ class ComprehensiveStressAndFuzzingTest {
             auditRepo.logs.add(LogModel(id = "l2", action = "Student Enrolled", details = "New admission"))
             auditRepo.logs.add(LogModel(id = "l3", action = "Attendance Verified", details = "Slot [9:00 AM - 11:00 AM]"))
 
-            val vm = ActivityHistoryViewModel(auditRepo, staffRepo)
+            val studentRepo = FakeStudentRepo()
+            val vm = ActivityHistoryViewModel(auditRepo, staffRepo, studentRepo)
             testScheduler.advanceUntilIdle()
 
             val state = vm.uiState.value

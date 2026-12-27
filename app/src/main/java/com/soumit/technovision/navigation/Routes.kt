@@ -85,6 +85,9 @@ sealed interface Screen {
 
     @Serializable
     data object Profile : Screen
+
+    @Serializable
+    data object BulkImport : Screen
 }
 
 object Routes {
@@ -93,6 +96,7 @@ object Routes {
     const val FACULTY_HOME = "faculty_home"
     const val RECEPTIONIST_HOME = "receptionist_home"
     const val CALLS = "calls"
+    const val BULK_IMPORT = "bulk_import"
     const val ADD_STUDENT = "add_student"
     const val STUDENT_VIEWER = "student_viewer/{studentId}"
     const val MANAGE_STAFF = "manage_staff"

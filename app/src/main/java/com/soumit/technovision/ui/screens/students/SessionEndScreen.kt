@@ -377,36 +377,19 @@ private fun SessionEndStudentCard(
                 )
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                FilterChip(
-                    selected = item.selectedOutcome == SessionEndOutcome.PROMOTE_CONTINUING,
-                    onClick = { onSelectOutcome(SessionEndOutcome.PROMOTE_CONTINUING) },
-                    label = { Text("Continuing (12m)") }
-                )
-                FilterChip(
-                    selected = item.selectedOutcome == SessionEndOutcome.PROMOTE_WITH_BREAK,
-                    onClick = { onSelectOutcome(SessionEndOutcome.PROMOTE_WITH_BREAK) },
-                    label = { Text("Exam Break (11m)") }
-                )
-                FilterChip(
-                    selected = item.selectedOutcome == SessionEndOutcome.COMPLETE,
-                    onClick = { onSelectOutcome(SessionEndOutcome.COMPLETE) },
-                    label = { Text("Complete") }
-                )
-                FilterChip(
-                    selected = item.selectedOutcome == SessionEndOutcome.DROP_OUT,
-                    onClick = { onSelectOutcome(SessionEndOutcome.DROP_OUT) },
-                    label = { Text("Dropout") }
-                )
-                FilterChip(
-                    selected = item.selectedOutcome == null,
-                    onClick = { onSelectOutcome(null) },
-                    label = { Text("Skip") }
-                )
-            }
+            val outcomeItems: List<Pair<SessionEndOutcome?, String>> = listOf(
+                SessionEndOutcome.PROMOTE_CONTINUING to "Continuing (12m)",
+                SessionEndOutcome.PROMOTE_WITH_BREAK to "Exam Break (11m)",
+                SessionEndOutcome.COMPLETE to "Complete",
+                SessionEndOutcome.DROP_OUT to "Dropout",
+                null to "Skip"
+            )
+            com.soumit.technovision.ui.common.AppFilterChipRow(
+                items = outcomeItems,
+                selectedItem = outcomeItems.firstOrNull { it.first == item.selectedOutcome } ?: outcomeItems.last(),
+                onItemSelected = { onSelectOutcome(it.first) },
+                label = { it.second }
+            )
         }
     }
 }

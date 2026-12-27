@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -147,15 +148,8 @@ fun AllStudentsContent(
     val gridState = rememberLazyGridState()
     var sortMenuExpanded by rememberSaveable { mutableStateOf(false) }
     var isSearchActive by rememberSaveable { mutableStateOf(uiState.searchQuery.isNotBlank()) }
-    val searchFocusRequester = remember { FocusRequester() }
     val classOptions = remember {
         listOf("All", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
-    }
-
-    LaunchedEffect(isSearchActive) {
-        if (isSearchActive) {
-            searchFocusRequester.requestFocus()
-        }
     }
 
     Scaffold(
@@ -163,25 +157,13 @@ fun AllStudentsContent(
         topBar = {
             TopAppBar(
                 title = {
-                    if (isSearchActive) {
-                        TextField(
-                            value = uiState.searchQuery,
-                            onValueChange = onSearchQueryChange,
-                            placeholder = { Text(stringResource(R.string.student_search_hint)) },
-                            singleLine = true,
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(searchFocusRequester)
-                        )
-                    } else {
-                        Text(stringResource(R.string.title_student_directory))
-                    }
+                    com.soumit.technovision.ui.common.TopBarSearchTitle(
+                        title = stringResource(R.string.title_student_directory),
+                        isSearchActive = isSearchActive,
+                        query = uiState.searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        placeholder = stringResource(R.string.student_search_hint)
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = {
@@ -196,20 +178,14 @@ fun AllStudentsContent(
                     }
                 },
                 actions = {
-                    if (isSearchActive) {
-                        IconButton(onClick = {
-                            if (uiState.searchQuery.isNotBlank()) {
-                                onSearchQueryChange("")
-                            } else {
-                                isSearchActive = false
-                            }
-                        }) {
-                            Icon(Icons.Default.Close, contentDescription = "Close search")
-                        }
-                    } else {
-                        IconButton(onClick = { isSearchActive = true }) {
-                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.common_search))
-                        }
+                    com.soumit.technovision.ui.common.TopBarSearchAction(
+                        isSearchActive = isSearchActive,
+                        query = uiState.searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        onSearchActiveChange = { isSearchActive = it }
+                    )
+                    IconButton(onClick = { sortMenuExpanded = true }) {
+                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort & Filter")
                     }
                     if (uiConfig.isTv) {
                         IconButton(
@@ -344,74 +320,6 @@ fun AllStudentsContent(
                             .adaptiveScreenPadding(compactHorizontal = 16.dp, compactVertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                // Quick Filter Chips Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Dues Only Toggle Chip
-                    FilterChip(
-                        selected = uiState.duesOnlyFilter,
-                        onClick = { onDuesOnlyToggled(!uiState.duesOnlyFilter) },
-                        modifier = Modifier,
-                        label = { Text("⚠️ Dues Pending") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
-                            selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    )
-
-                    // Sort Option Dropdown Chip
-                    Box {
-                        FilterChip(
-                            selected = uiState.sortOption != StudentSortOption.NAME_ASC,
-                            onClick = { sortMenuExpanded = true },
-                            modifier = Modifier,
-                            label = { Text("Sort: ${uiState.sortOption.displayName}") },
-                            trailingIcon = {
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-                        )
-                        DropdownMenu(
-                            expanded = sortMenuExpanded,
-                            onDismissRequest = { sortMenuExpanded = false }
-                        ) {
-                            StudentSortOption.entries.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option.displayName) },
-                                    onClick = {
-                                        onSortOptionSelected(option)
-                                        sortMenuExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    // Status Filter Chips
-                    com.soumit.technovision.data.model.StudentStatus.entries.forEach { status ->
-                        FilterChip(
-                            selected = uiState.selectedStatus == status,
-                            onClick = { onStatusFilterSelected(status) },
-                            label = { Text(status.label) }
-                        )
-                    }
-
-                    // Class Filter Chips
-                    classOptions.forEach { className ->
-                        val isSelected = (uiState.selectedClassFilter == className)
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onClassFilterSelected(className) },
-                            modifier = Modifier,
-                            label = { Text(if (className == "All") "All Classes" else "Class $className") }
-                        )
-                    }
-                }
-
                 // Active Filters Summary
                 val activeFiltersCount = (if (uiState.selectedClassFilter != "All") 1 else 0) +
                         (if (uiState.duesOnlyFilter) 1 else 0) +
@@ -444,8 +352,123 @@ fun AllStudentsContent(
             }
         }
     }
+
+    if (sortMenuExpanded) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { sortMenuExpanded = false }
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp
+            ) {
+                SortAndFilterSheetContent(
+                    uiState = uiState,
+                    classOptions = classOptions,
+                    onSortOptionSelected = onSortOptionSelected,
+                    onDuesOnlyToggled = onDuesOnlyToggled,
+                    onStatusFilterSelected = onStatusFilterSelected,
+                    onClassFilterSelected = onClassFilterSelected,
+                    onDone = { sortMenuExpanded = false }
+                )
+            }
+        }
+    }
+    }
 }
+
+@Composable
+private fun SortAndFilterSheetContent(
+    uiState: AllStudentsUiState,
+    classOptions: List<String>,
+    onSortOptionSelected: (StudentSortOption) -> Unit,
+    onDuesOnlyToggled: (Boolean) -> Unit,
+    onStatusFilterSelected: (com.soumit.technovision.data.model.StudentStatus) -> Unit,
+    onClassFilterSelected: (String) -> Unit,
+    onDone: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Sort & Filter",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            TextButton(
+                onClick = {
+                    onSortOptionSelected(StudentSortOption.NAME_ASC)
+                    onDuesOnlyToggled(false)
+                    onStatusFilterSelected(com.soumit.technovision.data.model.StudentStatus.ACTIVE)
+                    onClassFilterSelected("All")
+                }
+            ) {
+                Text("Reset")
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Sort By", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            com.soumit.technovision.ui.common.AppFilterChipRow(
+                items = StudentSortOption.entries,
+                selectedItem = uiState.sortOption,
+                onItemSelected = onSortOptionSelected,
+                label = { it.displayName }
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("Dues Pending Only", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text("Show only students with unpaid fees", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(
+                checked = uiState.duesOnlyFilter,
+                onCheckedChange = onDuesOnlyToggled
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Status", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            com.soumit.technovision.ui.common.AppFilterChipRow(
+                items = com.soumit.technovision.data.model.StudentStatus.entries,
+                selectedItem = uiState.selectedStatus,
+                onItemSelected = onStatusFilterSelected,
+                label = { it.label }
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Class", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            com.soumit.technovision.ui.common.AppFilterChipRow(
+                items = classOptions,
+                selectedItem = uiState.selectedClassFilter,
+                onItemSelected = onClassFilterSelected,
+                label = { className -> if (className == "All") "All Classes" else "Class $className" }
+            )
+        }
+
+        Button(
+            onClick = onDone,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Done")
+        }
+    }
 }
+
 
 private val previewScrollStudents: List<StudentModel> by lazy {
     val base = com.soumit.technovision.ui.common.PreviewData.students
@@ -501,6 +524,42 @@ fun AllStudentsScreenPreviewDark() {
                 onBack = {},
                 onNavigateToViewer = {},
                 onNavigateToUpdateDelete = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "Sort & Filter Sheet - Light", showBackground = true)
+@Composable
+fun SortAndFilterSheetPreviewLight() {
+    TechnoVisionTheme(darkTheme = false) {
+        Surface {
+            SortAndFilterSheetContent(
+                uiState = AllStudentsUiState(duesOnlyFilter = true),
+                classOptions = listOf("All", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"),
+                onSortOptionSelected = {},
+                onDuesOnlyToggled = {},
+                onStatusFilterSelected = {},
+                onClassFilterSelected = {},
+                onDone = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "Sort & Filter Sheet - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun SortAndFilterSheetPreviewDark() {
+    TechnoVisionTheme(darkTheme = true) {
+        Surface {
+            SortAndFilterSheetContent(
+                uiState = AllStudentsUiState(duesOnlyFilter = true),
+                classOptions = listOf("All", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"),
+                onSortOptionSelected = {},
+                onDuesOnlyToggled = {},
+                onStatusFilterSelected = {},
+                onClassFilterSelected = {},
+                onDone = {}
             )
         }
     }
