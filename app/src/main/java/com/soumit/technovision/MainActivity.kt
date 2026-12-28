@@ -23,9 +23,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -96,62 +98,77 @@ class MainActivity : ComponentActivity() {
                         uiState.isLoadingRole || uiState.isLoadingData || uiState.startDestination == null -> {
                             LaunchStage.LOADING
                         }
-                        uiState.isForceUpdateRequired -> LaunchStage.FORCE_UPDATE
                         else -> LaunchStage.READY
                     }
+                    val fixedStartDestination = remember(launchStage == LaunchStage.READY) {
+                        uiState.startDestination ?: Screen.Auth
+                    }
 
-                    AnimatedContent(
-                        targetState = launchStage,
-                        transitionSpec = {
-                            (fadeIn(animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)) +
-                                scaleIn(
-                                    initialScale = 0.97f,
-                                    animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
-                                )) togetherWith
-                                (fadeOut(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
-                                    scaleOut(
-                                        targetScale = 1.05f,
-                                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
-                                    ))
-                        },
-                        label = "launch_stage_transition"
-                    ) { stage ->
-                        when (stage) {
-                            LaunchStage.LOADING -> {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    TechnoVisionLogo(
-                                        modifier = Modifier.size(80.dp),
-                                        isAnimating = true
-                                    )
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        AnimatedContent(
+                            targetState = launchStage,
+                            transitionSpec = {
+                                (fadeIn(animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)) +
+                                    scaleIn(
+                                        initialScale = 0.97f,
+                                        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
+                                    )) togetherWith
+                                    (fadeOut(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
+                                        scaleOut(
+                                            targetScale = 1.05f,
+                                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                                        ))
+                            },
+                            label = "launch_stage_transition"
+                        ) { stage ->
+                            when (stage) {
+                                LaunchStage.LOADING -> {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        TechnoVisionLogo(
+                                            modifier = Modifier.size(80.dp),
+                                            isAnimating = true
+                                        )
+                                    }
                                 }
-                            }
 
-                            LaunchStage.FORCE_UPDATE -> {
-                                UpdateScreen(
-                                    onBack = {},
-                                    isForced = true
-                                )
-                            }
-
-                            LaunchStage.READY -> {
-                                AppNavHost(
-                                    navController = navController,
-                                    startDestination = uiState.startDestination ?: Screen.Auth
-                                )
-                                LaunchedEffect(navController) {
-                                    viewModel.navigationEvents.collect { destination ->
-                                        if (navController.currentDestination?.hasRoute(destination::class) != true) {
-                                            navController.navigate(destination) {
-                                                popUpTo(navController.graph.id) { inclusive = true }
-                                                launchSingleTop = true
+                                LaunchStage.FORCE_UPDATE,
+                                LaunchStage.READY -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .then(
+                                                if (uiState.isForceUpdateRequired) {
+                                                    Modifier.clearAndSetSemantics {}
+                                                } else Modifier
+                                            )
+                                    ) {
+                                        AppNavHost(
+                                            navController = navController,
+                                            startDestination = fixedStartDestination
+                                        )
+                                    }
+                                    LaunchedEffect(navController) {
+                                        viewModel.navigationEvents.collect { destination ->
+                                            if (navController.currentDestination?.hasRoute(destination::class) != true) {
+                                                navController.navigate(destination) {
+                                                    popUpTo(navController.graph.id) { inclusive = true }
+                                                    launchSingleTop = true
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
+                        }
+
+                        if (launchStage == LaunchStage.READY && uiState.isForceUpdateRequired) {
+                            UpdateScreen(
+                                onBack = {},
+                                isForced = true
+                            )
                         }
                     }
                 }

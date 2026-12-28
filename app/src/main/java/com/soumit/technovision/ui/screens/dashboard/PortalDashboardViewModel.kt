@@ -37,7 +37,7 @@ class PortalDashboardViewModel @Inject constructor(
         observeSettings()
     }
 
-    private fun loadUserName() {
+    fun loadUserName() {
         viewModelScope.launch {
             val result = authRepository.getCurrentUserName()
             val name = result.getOrDefault("User")

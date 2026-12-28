@@ -34,7 +34,7 @@ object BirthdayUtils {
     private val dmyRegex = Regex("""^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$""")
     private val ymdRegex = Regex("""^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})$""")
 
-    fun parseDob(dobStr: String): ParsedDate? {
+    fun parseDob(dobStr: String, today: LocalDate = LocalDate.now()): ParsedDate? {
         if (dobStr.isBlank()) return null
         val clean = BillingUtils.normalizeDigits(dobStr.trim())
 
@@ -45,10 +45,13 @@ object BirthdayUtils {
             val day = dStr.toIntOrNull() ?: return null
             val month = mStr.toIntOrNull() ?: return null
             var year = yStr.toIntOrNull() ?: return null
-            if (year < 100) year += 2000
+            if (yStr.length == 2) {
+                val currentYear = today.year
+                year = if (year + 2000 > currentYear) year + 1900 else year + 2000
+            }
             return try {
-                LocalDate.of(year, month, day)
-                ParsedDate(day, month, year)
+                val parsed = LocalDate.of(year, month, day)
+                if (parsed.isAfter(today)) null else ParsedDate(day, month, year)
             } catch (_: Exception) {
                 null
             }
@@ -62,8 +65,8 @@ object BirthdayUtils {
             val month = mStr.toIntOrNull() ?: return null
             val day = dStr.toIntOrNull() ?: return null
             return try {
-                LocalDate.of(year, month, day)
-                ParsedDate(day, month, year)
+                val parsed = LocalDate.of(year, month, day)
+                if (parsed.isAfter(today)) null else ParsedDate(day, month, year)
             } catch (_: Exception) {
                 null
             }
@@ -73,7 +76,7 @@ object BirthdayUtils {
     }
 
     fun calculateBirthdayItem(student: StudentModel, today: LocalDate = LocalDate.now()): StudentBirthdayItem? {
-        val parsed = parseDob(student.dob) ?: return null
+        val parsed = parseDob(student.dob, today) ?: return null
         val day = parsed.day
         val month = parsed.month
         val year = parsed.year
@@ -169,10 +172,11 @@ class BirthdayCalendarViewModel @javax.inject.Inject constructor(
             }
         }
 
+        val maxDayInMonth = state.currentYearMonth.lengthOfMonth()
         val inCurrentMonth = filtered.filter { it.birthMonth == state.currentYearMonth.monthValue }
-            .sortedBy { it.birthDay }
+            .sortedBy { it.birthDay.coerceAtMost(maxDayInMonth) }
 
-        val byDay = inCurrentMonth.groupBy { it.birthDay }
+        val byDay = inCurrentMonth.groupBy { it.birthDay.coerceAtMost(maxDayInMonth) }
 
         val onSelected = state.selectedDate?.let { date ->
             if (date.monthValue == state.currentYearMonth.monthValue && date.year == state.currentYearMonth.year) {

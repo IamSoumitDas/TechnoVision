@@ -21,31 +21,45 @@ class NetworkMonitor @Inject constructor(
     private val _isOnline = MutableStateFlow(checkInitialConnectivity())
     val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
 
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            _isOnline.value = checkInitialConnectivity()
+        }
+
+        override fun onLost(network: Network) {
+            _isOnline.value = checkInitialConnectivity()
+        }
+
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+            _isOnline.value = isNetworkValidated(networkCapabilities)
+        }
+    }
+
     init {
         try {
-            connectivityManager?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) {
-                    _isOnline.value = true
-                }
-
-                override fun onLost(network: Network) {
-                    _isOnline.value = checkInitialConnectivity()
-                }
-
-                override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-                    val hasInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                    _isOnline.value = hasInternet
-                }
-            })
+            connectivityManager?.registerDefaultNetworkCallback(networkCallback)
         } catch (_: Exception) {
             // Handled gracefully in mock / test environments
         }
+    }
+
+    fun unregister() {
+        try {
+            connectivityManager?.unregisterNetworkCallback(networkCallback)
+        } catch (_: Exception) {
+            // Ignore if already unregistered or unavailable in tests
+        }
+    }
+
+    private fun isNetworkValidated(capabilities: NetworkCapabilities): Boolean {
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
     private fun checkInitialConnectivity(): Boolean {
         val cm = connectivityManager ?: return false
         val activeNetwork = cm.activeNetwork ?: return false
         val capabilities = cm.getNetworkCapabilities(activeNetwork) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        return isNetworkValidated(capabilities)
     }
 }

@@ -6,6 +6,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
@@ -60,17 +62,22 @@ fun ClassTimingsContent(
     val uiConfig = LocalDeviceUiConfig.current
     val todayGridState = rememberLazyGridState()
     val weekGridState = rememberLazyGridState()
-    var selectedBatchForSheet by remember { mutableStateOf<Pair<String, List<StudentModel>>?>(null) }
+    var selectedSlotForSheet by remember { mutableStateOf<String?>(null) }
 
-    selectedBatchForSheet?.let { (slotLabel, batchStudents) ->
+    selectedSlotForSheet?.let { slotLabel ->
+        val normSlot = AttendanceUtils.normalizeTimeSlot(slotLabel)
+        val batchStudents = uiState.studentList.filter { student ->
+            student.weeklySchedule[todayName]?.let { AttendanceUtils.normalizeTimeSlot(it) == normSlot } == true
+        }
         ModalBottomSheet(
-            onDismissRequest = { selectedBatchForSheet = null },
+            onDismissRequest = { selectedSlotForSheet = null },
             shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -172,7 +179,15 @@ fun ClassTimingsContent(
                 onSelectedIndexChange = { index -> onViewSelected(viewOptions[index]) },
             )
 
-            if (uiState.isLoading) {
+            if (uiState.errorMessage != null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = uiState.errorMessage,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            } else if (uiState.isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     LoadingIndicator()
                 }
@@ -215,7 +230,7 @@ fun ClassTimingsContent(
                                 TimeSlotBatchCard(
                                     timeSlot = slot,
                                     students = students,
-                                    onClick = { selectedBatchForSheet = slot to students },
+                                    onClick = { selectedSlotForSheet = slot },
                                     modifier = Modifier
                                         .animateItem()
                                 )

@@ -90,15 +90,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun loadUserProfile() {
+    fun loadUserProfile() {
         val currentUser = authRepository.currentUser
         val email = currentUser?.email.orEmpty()
         val fallbackName = currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "User"
-        _uiState.update {
-            it.copy(
+        _uiState.update { state ->
+            val keepExistingName = state.userId == currentUser?.uid.orEmpty() &&
+                state.userName.isNotBlank() &&
+                state.userName != "User"
+            state.copy(
                 userId = currentUser?.uid.orEmpty(),
                 userEmail = email,
-                userName = fallbackName,
+                userName = if (keepExistingName) state.userName else fallbackName,
                 isEmailVerified = currentUser?.isEmailVerified ?: false,
                 accountCreatedMillis = currentUser?.metadata?.creationTimestamp,
                 lastSignInMillis = currentUser?.metadata?.lastSignInTimestamp

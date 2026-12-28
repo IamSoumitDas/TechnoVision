@@ -19,6 +19,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -76,15 +77,19 @@ class SessionEndViewModel @Inject constructor(
 
     private fun observeSchools() {
         viewModelScope.launch {
-            schoolRepository.schoolsFlow.collect { schools ->
-                if (schools.isNotEmpty()) {
-                    _uiState.update { state ->
-                        val selected = schools.firstOrNull { it.id == state.selectedSchool.id } ?: schools.first()
-                        state.copy(schools = schools, selectedSchool = selected)
-                    }
-                    rebuildItems()
+            schoolRepository.schoolsFlow
+                .catch { e ->
+                    _uiState.update { it.copy(resultMessage = e.localizedMessage ?: "Failed to load schools") }
                 }
-            }
+                .collect { schools ->
+                    if (schools.isNotEmpty()) {
+                        _uiState.update { state ->
+                            val selected = schools.firstOrNull { it.id == state.selectedSchool.id } ?: schools.first()
+                            state.copy(schools = schools, selectedSchool = selected)
+                        }
+                        rebuildItems()
+                    }
+                }
         }
     }
 
@@ -99,10 +104,14 @@ class SessionEndViewModel @Inject constructor(
 
     private fun observeStudents() {
         viewModelScope.launch {
-            studentRepository.getStudentsStream().collect { students ->
-                allActiveStudents = students.filter { it.status == StudentStatus.ACTIVE.name }
-                rebuildItems()
-            }
+            studentRepository.getStudentsStream()
+                .catch { e ->
+                    _uiState.update { it.copy(isLoading = false, resultMessage = e.localizedMessage ?: "Failed to load students") }
+                }
+                .collect { students ->
+                    allActiveStudents = students.filter { it.status == StudentStatus.ACTIVE.name }
+                    rebuildItems()
+                }
         }
     }
 
@@ -167,6 +176,7 @@ class SessionEndViewModel @Inject constructor(
 
     fun executeSessionEnd() {
         val state = _uiState.value
+        if (state.isProcessing) return
         if (!state.isOnline) {
             _uiState.update { it.copy(resultMessage = "Connect to the internet to run Session End.") }
             return
@@ -207,18 +217,24 @@ class SessionEndViewModel @Inject constructor(
             val result = studentRepository.processSessionEndBatch(actions)
             if (result.isSuccess) {
                 val count = result.getOrDefault(0)
-                val continuing = actions.count { it.outcome == SessionEndOutcome.PROMOTE_CONTINUING }
-                val withBreak = actions.count { it.outcome == SessionEndOutcome.PROMOTE_WITH_BREAK }
-                val completed = actions.count { it.outcome == SessionEndOutcome.COMPLETE }
-                val droppedOut = actions.count { it.outcome == SessionEndOutcome.DROP_OUT }
                 auditLogRepository.log(
                     action = com.soumit.technovision.data.model.AuditAction.SESSION_END,
                     meta = mapOf("school" to state.selectedSchool.name, "n" to count)
                 )
             }
-            _uiState.update {
-                it.copy(
+            val processedIds = actions.map { it.student.id }.toSet()
+            _uiState.update { current ->
+                current.copy(
                     isProcessing = false,
+                    items = if (result.isSuccess) {
+                        current.items.map { item ->
+                            if (item.student.id in processedIds) {
+                                item.copy(selectedOutcome = null)
+                            } else item
+                        }
+                    } else {
+                        current.items
+                    },
                     resultMessage = if (result.isSuccess) {
                         "Done! Updated ${result.getOrDefault(0)} students for ${state.selectedSchool.name}. Past session records have been saved."
                     } else {
@@ -239,27 +255,35 @@ class SessionEndViewModel @Inject constructor(
     }
 
     private fun matchesSchool(student: StudentModel, school: SchoolModel): Boolean =
-        (student.schoolId.isNotBlank() && student.schoolId == school.id) ||
+        if (student.schoolId.isNotBlank()) {
+            student.schoolId == school.id
+        } else {
             student.school.equals(school.name, ignoreCase = true)
+        }
 
     private fun rebuildItems() {
-        val school = _uiState.value.selectedSchool
-        val counts = _uiState.value.schools.associate { s ->
+        val currentState = _uiState.value
+        val school = currentState.selectedSchool
+        val existingById = currentState.items.associateBy { it.student.id }
+        val counts = currentState.schools.associate { s ->
             s.id to allActiveStudents.count { matchesSchool(it, s) }
         }
         val filtered = allActiveStudents
             .filter { matchesSchool(it, school) }
             .map { student ->
-                val dues = BillingUtils.calculateSessionDues(student, maxBillableMonths = 12)
+                val existing = existingById[student.id]
+                val preservedOutcome = existing?.selectedOutcome
+                val cap = existing?.maxBillableMonths ?: maxMonthsFor(preservedOutcome)
+                val dues = BillingUtils.calculateSessionDues(student, maxBillableMonths = cap)
                 SessionEndStudentItem(
                     student = student,
                     dues = dues,
-                    maxBillableMonths = 12,
-                    selectedOutcome = null,
-                    nextClass = suggestNextClass(student.studentClass)
+                    maxBillableMonths = cap,
+                    selectedOutcome = preservedOutcome,
+                    nextClass = existing?.nextClass ?: suggestNextClass(student.studentClass)
                 )
             }
-        val nextYear = _uiState.value.nextSessionYear.trim()
+        val nextYear = currentState.nextSessionYear.trim()
         val alreadyEnded = filtered.count {
             nextYear.isNotBlank() && it.student.sessionYear.equals(nextYear, ignoreCase = true)
         }
@@ -275,11 +299,27 @@ class SessionEndViewModel @Inject constructor(
 
     private fun suggestNextClass(currentClass: String): String {
         val trimmed = currentClass.trim()
-        val romanIdx = romanClasses.indexOfFirst { it.equals(trimmed, ignoreCase = true) }
-        if (romanIdx != -1) {
-            return if (romanIdx < romanClasses.lastIndex) romanClasses[romanIdx + 1] else trimmed
+        val exactRomanIdx = romanClasses.indexOfFirst { it.equals(trimmed, ignoreCase = true) }
+        if (exactRomanIdx != -1) {
+            return if (exactRomanIdx < romanClasses.lastIndex) romanClasses[exactRomanIdx + 1] else romanClasses.last()
         }
-        val num = trimmed.filter { it.isDigit() }.toIntOrNull() ?: return currentClass
-        return trimmed.replace(num.toString(), (num + 1).toString())
+        val arabicMatch = Regex("""^(?:(?:class|grade|std\.?)\s+)?(\d{1,2})\b""", RegexOption.IGNORE_CASE).find(trimmed)
+        if (arabicMatch != null) {
+            val group = arabicMatch.groups[1] ?: return currentClass
+            val num = group.value.toIntOrNull() ?: return currentClass
+            if (num !in 1..12) return currentClass
+            val nextNum = if (num < 12) num + 1 else 12
+            return trimmed.replaceRange(group.range, nextNum.toString())
+        }
+        val romanMatch = Regex("""^(?:(?:class|grade|std\.?)\s+)?(XII|XI|IX|VIII|VII|VI|IV|V|III|II|I|X)(?:\s|$)""", RegexOption.IGNORE_CASE).find(trimmed)
+        if (romanMatch != null) {
+            val group = romanMatch.groups[1] ?: return currentClass
+            val romanIdx = romanClasses.indexOfFirst { it.equals(group.value, ignoreCase = true) }
+            if (romanIdx != -1) {
+                val nextRoman = if (romanIdx < romanClasses.lastIndex) romanClasses[romanIdx + 1] else romanClasses.last()
+                return trimmed.replaceRange(group.range, nextRoman)
+            }
+        }
+        return currentClass
     }
 }

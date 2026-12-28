@@ -58,7 +58,7 @@ import java.time.ZoneId
 @Composable
 fun CallsScreen(
     onBack: () -> Unit,
-    onEnrollStudent: (name: String, phone: String, course: String, enquiryId: String?) -> Unit,
+    onEnrollStudent: (name: String, phone: String, course: String, enquiryId: String?, folderName: String) -> Unit,
     viewModel: CallsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -177,7 +177,7 @@ fun CallsContent(
     onDismissPostCallPrompt: () -> Unit,
     onQuickLogCall: (outcome: String) -> Unit,
     onOpenCallLoggerFromPrompt: () -> Unit,
-    onEnrollStudent: (name: String, phone: String, course: String, enquiryId: String?) -> Unit,
+    onEnrollStudent: (name: String, phone: String, course: String, enquiryId: String?, folderName: String) -> Unit,
     onToggleSelectionMode: () -> Unit = {},
     onExitSelectionMode: () -> Unit = {},
     onToggleItemSelection: (String) -> Unit = {},
@@ -384,13 +384,19 @@ fun CallsContent(
                                 )
                             }
                         }
-                        IconButton(
-                            onClick = onToggleSelectionMode,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Checklist,
-                                contentDescription = "Select Items"
-                            )
+                        val isShowingFolderCards = uiState.selectedTab == 0 &&
+                            uiState.selectedFolderFilter == "All" &&
+                            uiState.searchQuery.isBlank() &&
+                            uiState.folderNames.isNotEmpty()
+                        if (!isShowingFolderCards) {
+                            IconButton(
+                                onClick = onToggleSelectionMode,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Checklist,
+                                    contentDescription = "Select Items"
+                                )
+                            }
                         }
                     }
                 },
@@ -474,7 +480,7 @@ fun CallsContent(
                         onDeleteClick = onDeleteEnquiry,
                         onEnrollClick = { enquiry ->
                             val cleanName = if (enquiry.isNamePending) "" else enquiry.name
-                            onEnrollStudent(cleanName, enquiry.phone, enquiry.courseOrClass, enquiry.id)
+                            onEnrollStudent(cleanName, enquiry.phone, enquiry.courseOrClass, enquiry.id, enquiry.folderName)
                         },
                         onToggleSelection = onToggleItemSelection
                     )
@@ -490,7 +496,7 @@ fun CallsContent(
                         onDeleteClick = onDeleteEnquiry,
                         onEnrollClick = { enquiry ->
                             val cleanName = if (enquiry.isNamePending) "" else enquiry.name
-                            onEnrollStudent(cleanName, enquiry.phone, enquiry.courseOrClass, enquiry.id)
+                            onEnrollStudent(cleanName, enquiry.phone, enquiry.courseOrClass, enquiry.id, enquiry.folderName)
                         },
                         onToggleSelection = onToggleItemSelection
                     )
@@ -1107,7 +1113,7 @@ fun CallsScreenPreviewLight() {
                 onDismissPostCallPrompt = {},
                 onQuickLogCall = {},
                 onOpenCallLoggerFromPrompt = {},
-                onEnrollStudent = { _, _, _, _ -> }
+                onEnrollStudent = { _, _, _, _, _ -> }
             )
         }
     }
@@ -1143,7 +1149,7 @@ fun CallsScreenPreviewDark() {
                 onDismissPostCallPrompt = {},
                 onQuickLogCall = {},
                 onOpenCallLoggerFromPrompt = {},
-                onEnrollStudent = { _, _, _, _ -> }
+                onEnrollStudent = { _, _, _, _, _ -> }
             )
         }
     }
@@ -1179,7 +1185,7 @@ fun CallsFollowUpsPreview() {
                 onDismissPostCallPrompt = {},
                 onQuickLogCall = {},
                 onOpenCallLoggerFromPrompt = {},
-                onEnrollStudent = { _, _, _, _ -> }
+                onEnrollStudent = { _, _, _, _, _ -> }
             )
         }
     }
@@ -1215,7 +1221,7 @@ fun CallsCallLogPreview() {
                 onDismissPostCallPrompt = {},
                 onQuickLogCall = {},
                 onOpenCallLoggerFromPrompt = {},
-                onEnrollStudent = { _, _, _, _ -> }
+                onEnrollStudent = { _, _, _, _, _ -> }
             )
         }
     }

@@ -46,7 +46,8 @@ fun ActivityHistoryScreen(
         onShowAllHistoryChanged = viewModel::setShowAllHistory,
         onCustomDateSelected = viewModel::setSelectedCustomDate,
         onTimeSlotSelected = viewModel::setSelectedTimeSlot,
-        onCategorySelected = viewModel::setSelectedCategory
+        onCategorySelected = viewModel::setSelectedCategory,
+        onRetry = viewModel::retry
     )
 }
 
@@ -58,7 +59,8 @@ fun ActivityHistoryContent(
     onShowAllHistoryChanged: (Boolean) -> Unit,
     onCustomDateSelected: (String?) -> Unit,
     onTimeSlotSelected: (String) -> Unit,
-    onCategorySelected: (String) -> Unit
+    onCategorySelected: (String) -> Unit,
+    onRetry: () -> Unit = {}
 ) {
     val todayDateStr = remember(uiState.logs) {
         SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
@@ -83,8 +85,18 @@ fun ActivityHistoryContent(
     val categories = listOf("All", "Attendance", "Students", "Payments", "Staff")
 
     if (showDatePicker) {
+        val initialPickerMillis = remember(uiState.selectedCustomDate) {
+            uiState.selectedCustomDate?.let { dateStr ->
+                runCatching {
+                    SimpleDateFormat("dd-MM-yyyy", Locale.US).apply {
+                        timeZone = TimeZone.getTimeZone("UTC")
+                        isLenient = false
+                    }.parse(dateStr)?.time
+                }.getOrNull()
+            } ?: System.currentTimeMillis()
+        }
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = System.currentTimeMillis()
+            initialSelectedDateMillis = initialPickerMillis
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
@@ -125,19 +137,20 @@ fun ActivityHistoryContent(
         }
     }
 
-    var selectedActor by remember { mutableStateOf("All") }
+    var selectedActor by rememberSaveable { mutableStateOf("All") }
     val actorFilterOptions = remember(uiState.logs, uiState.userMap) {
         uiState.logs
-            .map { it.performedBy }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .map { id ->
-                val name = uiState.userMap[id]
-                    ?: uiState.userMap[id.lowercase()]
-                    ?: uiState.userMap[id.trim()]
-                    ?: id
-                id to name
+            .map { log ->
+                val trimmed = log.performedBy.trim()
+                val name = uiState.userMap[log.performedBy]
+                    ?: uiState.userMap[trimmed]
+                    ?: uiState.userMap[trimmed.lowercase()]
+                    ?: trimmed
+                trimmed to name
             }
+            .filter { it.first.isNotBlank() }
+            .distinctBy { it.second.trim().lowercase() }
+            .map { (_, name) -> name to name }
             .sortedBy { it.second.lowercase() }
     }
 
@@ -148,6 +161,7 @@ fun ActivityHistoryContent(
         uiState.selectedCustomDate,
         uiState.selectedCategory,
         selectedActor,
+        uiState.userMap,
         todayDateStr
     ) {
         uiState.logs.filter { log ->
@@ -156,7 +170,7 @@ fun ActivityHistoryContent(
             val matchesDate = when {
                 uiState.selectedCustomDate != null -> logDate == uiState.selectedCustomDate
                 uiState.showAllHistory -> true
-                else -> logDate == todayDateStr
+                else -> logDate == todayDateStr || logDate.isEmpty()
             }
 
             val matchesCategory = when (uiState.selectedCategory) {
@@ -167,7 +181,13 @@ fun ActivityHistoryContent(
                 else -> true
             }
 
-            val matchesActor = selectedActor == "All" || log.performedBy == selectedActor
+            val trimmedBy = log.performedBy.trim()
+            val resolvedActorName = uiState.userMap[log.performedBy]
+                ?: uiState.userMap[trimmedBy]
+                ?: uiState.userMap[trimmedBy.lowercase()]
+                ?: trimmedBy
+            val matchesActor = selectedActor == "All" ||
+                resolvedActorName.equals(selectedActor, ignoreCase = true)
 
             matchesDate && matchesCategory && matchesActor
         }
@@ -268,7 +288,10 @@ fun ActivityHistoryContent(
                 }
             }
 
-            val isFilterActive = uiState.selectedTimeSlot != "All Slots" || uiState.selectedCategory != "All" || uiState.selectedCustomDate != null
+            val isFilterActive = uiState.selectedTimeSlot != "All Slots" ||
+                uiState.selectedCategory != "All" ||
+                uiState.selectedCustomDate != null ||
+                selectedActor != "All"
             if (isFilterActive) {
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
@@ -293,6 +316,8 @@ fun ActivityHistoryContent(
                                 onTimeSlotSelected("All Slots")
                                 onCategorySelected("All")
                                 onCustomDateSelected(null)
+                                onShowAllHistoryChanged(true)
+                                selectedActor = "All"
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                         ) {
@@ -324,6 +349,9 @@ fun ActivityHistoryContent(
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.error
                         )
+                        FilledTonalButton(onClick = onRetry) {
+                            Text("Retry")
+                        }
                     }
                 }
             } else if (uiState.isLoading) {
@@ -408,20 +436,26 @@ fun ActivityHistoryContent(
                                 }
                             }
                             val groupedByPerson = logsForDate.groupBy { log ->
+                                val trimmedBy = log.performedBy.trim()
                                 uiState.userMap[log.performedBy]
-                                    ?: uiState.userMap[log.performedBy.lowercase()]
-                                    ?: log.performedBy.ifBlank { "System" }
+                                    ?: uiState.userMap[trimmedBy]
+                                    ?: uiState.userMap[trimmedBy.lowercase()]
+                                    ?: trimmedBy.ifBlank { "System" }
                             }
                             groupedByPerson.forEach { (personName, personLogs) ->
                                 itemsIndexed(personLogs, key = { _, it -> it.id }, contentType = { _, _ -> "system_log_item" }) { index, log ->
                                     val isFirst = index == 0
                                     val isLast = index == personLogs.lastIndex
-                                    val cardShape = RoundedCornerShape(
-                                        topStart = if (isFirst) 24.dp else 6.dp,
-                                        topEnd = if (isFirst) 24.dp else 6.dp,
-                                        bottomStart = if (isLast) 24.dp else 6.dp,
-                                        bottomEnd = if (isLast) 24.dp else 6.dp
-                                    )
+                                    val cardShape = if (uiConfig.isMediumOrWider) {
+                                        RoundedCornerShape(20.dp)
+                                    } else {
+                                        RoundedCornerShape(
+                                            topStart = if (isFirst) 24.dp else 6.dp,
+                                            topEnd = if (isFirst) 24.dp else 6.dp,
+                                            bottomStart = if (isLast) 24.dp else 6.dp,
+                                            bottomEnd = if (isLast) 24.dp else 6.dp
+                                        )
+                                    }
                                     LogCard(
                                         log = log,
                                         userMap = uiState.userMap,
@@ -685,8 +719,7 @@ private fun ActivityFilterDialogContent(
                         },
                         trailingIcon = {
                             IconButton(
-                                onClick = { onCustomDateSelected(null) },
-                                modifier = Modifier.size(16.dp)
+                                onClick = { onCustomDateSelected(null) }
                             ) {
                                 Icon(Icons.Default.Close, contentDescription = "Clear Custom Date", modifier = Modifier.size(14.dp))
                             }

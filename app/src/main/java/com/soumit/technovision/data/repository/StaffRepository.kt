@@ -8,12 +8,15 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import com.soumit.technovision.data.model.StaffModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -36,11 +39,13 @@ class FirestoreStaffRepository(
 
     companion object {
         private const val USERS_CACHE_TTL_MS = 2L * 60L * 1000L
-        private val STAFF_ROLES_LOWER = setOf("faculty", "receptionist")
+        private val STAFF_ROLES_LOWER = setOf("owner", "faculty", "receptionist")
+        private val secondaryAppLock = Any()
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val fetchMutex = Mutex()
+    private val stateLock = Any()
 
     private val _staffFlow = MutableStateFlow<List<StaffModel>>(emptyList())
     private val _usersMapFlow = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -50,6 +55,9 @@ class FirestoreStaffRepository(
 
     @Volatile
     private var hasLoadedOnce: Boolean = false
+
+    @Volatile
+    private var cacheGeneration: Long = 0L
 
     private fun ensureLoadedAsync() {
         val now = System.currentTimeMillis()
@@ -66,17 +74,20 @@ class FirestoreStaffRepository(
         if (!forceServer && hasLoadedOnce && (now - lastServerFetchMs) < USERS_CACHE_TTL_MS) {
             return@withLock Result.success(_usersMapFlow.value)
         }
+        val startGen = synchronized(stateLock) { cacheGeneration }
 
         return@withLock try {
             // Seed instantly from Firestore local cache on cold start
             if (!hasLoadedOnce) {
                 val cachedSnapshot = try {
                     firestore.collection("users").get(Source.CACHE).await()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {
                     null
                 }
                 if (cachedSnapshot != null && !cachedSnapshot.isEmpty) {
-                    applyDocuments(cachedSnapshot.documents)
+                    applyDocuments(cachedSnapshot.documents, expectedGeneration = startGen)
                 }
             }
 
@@ -90,10 +101,22 @@ class FirestoreStaffRepository(
             val serverSnapshot = kotlinx.coroutines.withTimeout(5000L) {
                 firestore.collection("users").get(Source.SERVER).await()
             }
-            val map = applyDocuments(serverSnapshot.documents)
-            lastServerFetchMs = System.currentTimeMillis()
-            hasLoadedOnce = true
+            val map = applyDocuments(serverSnapshot.documents, expectedGeneration = startGen)
+            synchronized(stateLock) {
+                if (cacheGeneration == startGen) {
+                    lastServerFetchMs = System.currentTimeMillis()
+                    hasLoadedOnce = true
+                }
+            }
             Result.success(map)
+        } catch (e: TimeoutCancellationException) {
+            if (hasLoadedOnce) {
+                Result.success(_usersMapFlow.value)
+            } else {
+                Result.failure(e)
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             if (hasLoadedOnce) {
                 Result.success(_usersMapFlow.value)
@@ -103,7 +126,7 @@ class FirestoreStaffRepository(
         }
     }
 
-    private fun applyDocuments(documents: List<DocumentSnapshot>): Map<String, String> {
+    private fun applyDocuments(documents: List<DocumentSnapshot>, expectedGeneration: Long): Map<String, String> {
         val staffList = mutableListOf<StaffModel>()
         val usersMap = mutableMapOf<String, String>()
 
@@ -114,6 +137,7 @@ class FirestoreStaffRepository(
                 ?: ""
             val email = doc.getString("email") ?: ""
             val role = doc.getString("role") ?: ""
+            val status = doc.getString("status")?.trim()?.uppercase().orEmpty()
             val uid = doc.id
 
             if (fullName.isNotBlank()) {
@@ -126,7 +150,7 @@ class FirestoreStaffRepository(
                 doc.getString("userId")?.takeIf { it.isNotBlank() }?.let { usersMap[it] = fullName }
             }
 
-            if (role.trim().lowercase() in STAFF_ROLES_LOWER) {
+            if (status != "TERMINATED" && role.trim().lowercase() in STAFF_ROLES_LOWER) {
                 staffList.add(
                     StaffModel(
                         id = uid,
@@ -138,9 +162,12 @@ class FirestoreStaffRepository(
             }
         }
 
-        _staffFlow.value = staffList.sortedBy { it.fullName.lowercase() }
-        _usersMapFlow.value = usersMap
-        hasLoadedOnce = true
+        synchronized(stateLock) {
+            if (cacheGeneration != expectedGeneration) return _usersMapFlow.value
+            _staffFlow.value = staffList.sortedBy { it.fullName.lowercase() }
+            _usersMapFlow.value = usersMap
+            hasLoadedOnce = true
+        }
         return usersMap
     }
 
@@ -168,20 +195,23 @@ class FirestoreStaffRepository(
         password: String,
         role: String
     ): Result<String> {
+        val startGen = synchronized(stateLock) { cacheGeneration }
         return try {
-            val primaryApp = FirebaseApp.getInstance()
-            val secondaryApp = try {
-                FirebaseApp.getInstance("SecondaryStaffApp")
-            } catch (_: Exception) {
-                val context = primaryApp.applicationContext
-                val builder = FirebaseOptions.Builder()
-                    .setApiKey(primaryApp.options.apiKey)
-                    .setApplicationId(primaryApp.options.applicationId)
-                    .setProjectId(primaryApp.options.projectId)
-                primaryApp.options.databaseUrl?.let { builder.setDatabaseUrl(it) }
-                primaryApp.options.gcmSenderId?.let { builder.setGcmSenderId(it) }
-                primaryApp.options.storageBucket?.let { builder.setStorageBucket(it) }
-                FirebaseApp.initializeApp(context, builder.build(), "SecondaryStaffApp")
+            val secondaryApp = synchronized(secondaryAppLock) {
+                val primaryApp = FirebaseApp.getInstance()
+                try {
+                    FirebaseApp.getInstance("SecondaryStaffApp")
+                } catch (_: Exception) {
+                    val context = primaryApp.applicationContext
+                    val builder = FirebaseOptions.Builder()
+                        .setApiKey(primaryApp.options.apiKey)
+                        .setApplicationId(primaryApp.options.applicationId)
+                        .setProjectId(primaryApp.options.projectId)
+                    primaryApp.options.databaseUrl?.let { builder.setDatabaseUrl(it) }
+                    primaryApp.options.gcmSenderId?.let { builder.setGcmSenderId(it) }
+                    primaryApp.options.storageBucket?.let { builder.setStorageBucket(it) }
+                    FirebaseApp.initializeApp(context, builder.build(), "SecondaryStaffApp")
+                }
             }
 
             val secondaryAuth = FirebaseAuth.getInstance(secondaryApp)
@@ -209,19 +239,29 @@ class FirestoreStaffRepository(
                     email = trimmedEmail,
                     role = trimmedRole
                 )
-                if (trimmedRole.lowercase() in STAFF_ROLES_LOWER) {
-                    _staffFlow.value = (_staffFlow.value.filter { it.id != uid } + newStaff)
-                        .sortedBy { it.fullName.lowercase() }
+                synchronized(stateLock) {
+                    if (cacheGeneration == startGen) {
+                        if (trimmedRole.lowercase() in STAFF_ROLES_LOWER) {
+                            _staffFlow.update { current ->
+                                (current.filter { it.id != uid } + newStaff).sortedBy { it.fullName.lowercase() }
+                            }
+                        }
+                        _usersMapFlow.update { current ->
+                            current.toMutableMap().apply {
+                                put(uid, trimmedName)
+                                if (trimmedEmail.isNotBlank()) {
+                                    put(trimmedEmail, trimmedName)
+                                    put(trimmedEmail.lowercase(), trimmedName)
+                                }
+                            }
+                        }
+                    }
                 }
-                val updatedMap = _usersMapFlow.value.toMutableMap()
-                updatedMap[uid] = trimmedName
-                if (trimmedEmail.isNotBlank()) {
-                    updatedMap[trimmedEmail] = trimmedName
-                    updatedMap[trimmedEmail.lowercase()] = trimmedName
-                }
-                _usersMapFlow.value = updatedMap
 
                 Result.success(uid)
+            } catch (e: CancellationException) {
+                secondaryAuth.signOut()
+                throw e
             } catch (e: Exception) {
                 try {
                     secondaryAuth.currentUser?.delete()?.await()
@@ -229,12 +269,15 @@ class FirestoreStaffRepository(
                 secondaryAuth.signOut()
                 Result.failure(e)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
     override suspend fun updateStaff(id: String, fullName: String, role: String): Result<Unit> {
+        val startGen = synchronized(stateLock) { cacheGeneration }
         return try {
             val trimmedName = fullName.trim()
             val trimmedRole = role.trim()
@@ -244,33 +287,43 @@ class FirestoreStaffRepository(
             )
             firestore.collection("users").document(id).update(updates).await()
 
-            val existing = _staffFlow.value.find { it.id == id }
-            if (trimmedRole.lowercase() in STAFF_ROLES_LOWER) {
-                val updatedModel = (existing ?: StaffModel(id = id)).copy(
-                    fullName = trimmedName,
-                    role = trimmedRole
-                )
-                _staffFlow.value = (_staffFlow.value.filter { it.id != id } + updatedModel)
-                    .sortedBy { it.fullName.lowercase() }
-            } else {
-                _staffFlow.value = _staffFlow.value.filter { it.id != id }
-            }
+            synchronized(stateLock) {
+                if (cacheGeneration == startGen) {
+                    val existing = _staffFlow.value.find { it.id == id }
+                    if (trimmedRole.lowercase() in STAFF_ROLES_LOWER) {
+                        val updatedModel = (existing ?: StaffModel(id = id)).copy(
+                            fullName = trimmedName,
+                            role = trimmedRole
+                        )
+                        _staffFlow.update { current ->
+                            (current.filter { it.id != id } + updatedModel).sortedBy { it.fullName.lowercase() }
+                        }
+                    } else {
+                        _staffFlow.update { current -> current.filter { it.id != id } }
+                    }
 
-            val updatedMap = _usersMapFlow.value.toMutableMap()
-            updatedMap[id] = trimmedName
-            existing?.email?.takeIf { it.isNotBlank() }?.let { email ->
-                updatedMap[email] = trimmedName
-                updatedMap[email.lowercase()] = trimmedName
+                    _usersMapFlow.update { current ->
+                        current.toMutableMap().apply {
+                            put(id, trimmedName)
+                            existing?.email?.takeIf { it.isNotBlank() }?.let { email ->
+                                put(email, trimmedName)
+                                put(email.lowercase(), trimmedName)
+                            }
+                        }
+                    }
+                }
             }
-            _usersMapFlow.value = updatedMap
 
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
     override suspend fun deleteStaff(id: String): Result<Unit> {
+        val startGen = synchronized(stateLock) { cacheGeneration }
         return try {
             firestore.collection("users").document(id)
                 .update(
@@ -280,25 +333,27 @@ class FirestoreStaffRepository(
                     )
                 )
                 .await()
-            val removed = _staffFlow.value.find { it.id == id }
-            _staffFlow.value = _staffFlow.value.filter { it.id != id }
-            val updatedMap = _usersMapFlow.value.toMutableMap()
-            updatedMap.remove(id)
-            removed?.email?.takeIf { it.isNotBlank() }?.let { email ->
-                updatedMap.remove(email)
-                updatedMap.remove(email.lowercase())
+            synchronized(stateLock) {
+                if (cacheGeneration == startGen) {
+                    _staffFlow.update { current -> current.filter { it.id != id } }
+                    // Keep terminated user in _usersMapFlow so audit logs (e.g. STAFF_DEL) still resolve their name.
+                }
             }
-            _usersMapFlow.value = updatedMap
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
     override fun clearCache() {
-        lastServerFetchMs = 0L
-        hasLoadedOnce = false
-        _staffFlow.value = emptyList()
-        _usersMapFlow.value = emptyMap()
+        synchronized(stateLock) {
+            cacheGeneration++
+            lastServerFetchMs = 0L
+            hasLoadedOnce = false
+            _staffFlow.value = emptyList()
+            _usersMapFlow.value = emptyMap()
+        }
     }
 }

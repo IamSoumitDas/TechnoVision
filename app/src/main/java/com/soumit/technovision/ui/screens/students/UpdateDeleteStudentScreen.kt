@@ -593,7 +593,7 @@ fun UpdateDeleteStudentContent(
                     } else {
                         Button(
                             onClick = onUpdateClicked,
-                            enabled = uiState.isOnline,
+                            enabled = uiState.isOnline && !uiState.isUpdating && !uiState.isDeleting,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
@@ -615,11 +615,12 @@ fun UpdateDeleteStudentContent(
                             LoadingIndicator()
                         }
                     } else {
+                        val canDelete = uiState.isOnline && !uiState.isUpdating && !uiState.isDeleting
                         OutlinedButton(
                             onClick = { showDeleteDialog = true },
-                            enabled = uiState.isOnline,
+                            enabled = canDelete,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                            border = BorderStroke(1.dp, if (uiState.isOnline) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline),
+                            border = BorderStroke(1.dp, if (canDelete) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)

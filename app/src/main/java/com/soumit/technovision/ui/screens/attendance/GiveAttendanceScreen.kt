@@ -86,6 +86,11 @@ fun GiveAttendanceContent(
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
 
     val dateFormatter = remember { SimpleDateFormat("dd-MM-yyyy", Locale.US) }
+    val utcDateFormatter = remember {
+        SimpleDateFormat("dd-MM-yyyy", Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }
+    }
     val displayDateFormatter = remember { SimpleDateFormat("EEE, dd MMM", Locale.US) }
     val todayDateStr = remember { dateFormatter.format(Date()) }
 
@@ -97,7 +102,7 @@ fun GiveAttendanceContent(
 
     if (showDatePicker) {
         val initialMillis = remember(uiState.selectedDateStr) {
-            runCatching { dateFormatter.parse(uiState.selectedDateStr)?.time }.getOrNull()
+            runCatching { utcDateFormatter.parse(uiState.selectedDateStr)?.time }.getOrNull()
                 ?: System.currentTimeMillis()
         }
         val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
@@ -107,7 +112,7 @@ fun GiveAttendanceContent(
                 TextButton(
                     onClick = {
                         datePickerState.selectedDateMillis?.let { millis ->
-                            onDateSelected(dateFormatter.format(Date(millis)))
+                            onDateSelected(utcDateFormatter.format(Date(millis)))
                         }
                         showDatePicker = false
                     }
@@ -126,13 +131,16 @@ fun GiveAttendanceContent(
     }
 
     val requestsForSelectedDate = remember(uiState.requests, uiState.selectedDateStr) {
-        uiState.requests.filter { it.date == uiState.selectedDateStr }
+        val targetDate = com.soumit.technovision.util.AttendanceUtils.normalizeDate(uiState.selectedDateStr)
+        uiState.requests.filter {
+            com.soumit.technovision.util.AttendanceUtils.normalizeDate(it.date) == targetDate
+        }
     }
     val verifiedCount = remember(requestsForSelectedDate) {
-        requestsForSelectedDate.count { it.status == "Verified" }
+        requestsForSelectedDate.count { it.status.equals("Verified", ignoreCase = true) }
     }
     val pendingCount = remember(requestsForSelectedDate) {
-        requestsForSelectedDate.count { it.status == "Pending" }
+        requestsForSelectedDate.count { it.status.equals("Pending", ignoreCase = true) }
     }
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -262,11 +270,13 @@ fun GiveAttendanceContent(
                                 ) {
                                     rowSlots.forEach { slot ->
                                         val isSelected = uiState.selectedTimeSlot == slot
+                                        val normSlot = com.soumit.technovision.util.AttendanceUtils.normalizeTimeSlot(slot)
                                         val existingRequest = requestsForSelectedDate.firstOrNull {
-                                            it.timeSlot == slot && (it.status == "Verified" || it.status == "Pending")
+                                            com.soumit.technovision.util.AttendanceUtils.normalizeTimeSlot(it.timeSlot) == normSlot &&
+                                                (it.status.equals("Verified", ignoreCase = true) || it.status.equals("Pending", ignoreCase = true))
                                         }
-                                        val isVerifiedSlot = existingRequest?.status == "Verified"
-                                        val isPendingSlot = existingRequest?.status == "Pending"
+                                        val isVerifiedSlot = existingRequest?.status.equals("Verified", ignoreCase = true)
+                                        val isPendingSlot = existingRequest?.status.equals("Pending", ignoreCase = true)
                                         val isDisabled = isVerifiedSlot || isPendingSlot
                                         Surface(
                                             onClick = { if (!isDisabled) onTimeSlotSelected(slot) },
@@ -506,12 +516,15 @@ fun MonthlyCalendarWidget(
                                     set(displayedYear, displayedMonth, dayNumber)
                                 }
                                 val cellDateStr = dateFormat.format(cellCal.time)
+                                val normCellDate = com.soumit.technovision.util.AttendanceUtils.normalizeDate(cellDateStr)
 
-                                val isSelected = cellDateStr == selectedDateStr
-                                val isToday = cellDateStr == todayDateStr
+                                val isSelected = com.soumit.technovision.util.AttendanceUtils.normalizeDate(selectedDateStr) == normCellDate
+                                val isToday = com.soumit.technovision.util.AttendanceUtils.normalizeDate(todayDateStr) == normCellDate
 
-                                val dayRequests = allRequests.filter { it.date == cellDateStr }
-                                val hasVerified = dayRequests.any { it.status == "Verified" }
+                                val dayRequests = allRequests.filter {
+                                    com.soumit.technovision.util.AttendanceUtils.normalizeDate(it.date) == normCellDate
+                                }
+                                val hasVerified = dayRequests.any { it.status.equals("Verified", ignoreCase = true) }
 
                                 Box(
                                     modifier = Modifier
@@ -542,7 +555,7 @@ fun MonthlyCalendarWidget(
                                             }
                                         )
                                         if (dayRequests.isNotEmpty()) {
-                                            val hasPending = dayRequests.any { it.status == "Pending" }
+                                            val hasPending = dayRequests.any { it.status.equals("Pending", ignoreCase = true) }
                                             Box(
                                                 modifier = Modifier
                                                     .size(5.dp)
@@ -578,8 +591,8 @@ fun TeacherRequestCard(
     shape: androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
     modifier: Modifier = Modifier
 ) {
-    val isVerified = request.status == "Verified"
-    val isRejected = request.status == "Rejected"
+    val isVerified = request.status.equals("Verified", ignoreCase = true)
+    val isRejected = request.status.equals("Rejected", ignoreCase = true)
 
     val resolveActor: (String) -> String = { raw ->
         val trimmed = raw.trim()

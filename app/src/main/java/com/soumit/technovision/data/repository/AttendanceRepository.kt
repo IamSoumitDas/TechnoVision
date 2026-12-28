@@ -117,8 +117,11 @@ class FirestoreAttendanceRepository(
 
     override suspend fun getExistingAttendance(date: String, timeSlot: String): Result<AttendanceRecordModel?> {
         val cleanDate = date.trim().replace('/', '-')
+        val normDate = com.soumit.technovision.util.AttendanceUtils.normalizeDate(date)
+        val normSlot = com.soumit.technovision.util.AttendanceUtils.normalizeTimeSlot(timeSlot)
         val inMemory = _attendanceRecordsFlow.value.find {
-            it.date.trim().replace('/', '-') == cleanDate && it.timeSlot.trim().equals(timeSlot.trim(), ignoreCase = true)
+            com.soumit.technovision.util.AttendanceUtils.normalizeDate(it.date) == normDate &&
+                com.soumit.technovision.util.AttendanceUtils.normalizeTimeSlot(it.timeSlot) == normSlot
         }
         if (inMemory != null) {
             return Result.success(inMemory)
@@ -140,13 +143,17 @@ class FirestoreAttendanceRepository(
             val doc = kotlinx.coroutines.withTimeoutOrNull(2500L) {
                 firestore.collection("attendance").document(docId).get().await()
             }
-            if (doc != null && doc.exists() && doc.getBoolean("isDeleted") != true) {
+            if (doc == null) {
+                Result.failure(java.util.concurrent.TimeoutException("Timed out checking existing attendance."))
+            } else if (doc.exists() && doc.getBoolean("isDeleted") != true) {
                 val record = parseAttendance(doc)
                 db?.upsertAttendanceRecord(record)
                 Result.success(record)
             } else {
                 Result.success(null)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -164,8 +171,7 @@ class FirestoreAttendanceRepository(
             firestore.runTransaction { transaction ->
                 val snapshot = transaction.get(docRef)
                 if (snapshot.exists() && snapshot.getBoolean("isDeleted") != true) {
-                    val recorder = snapshot.getString("submittedByUid") ?: "another user"
-                    throw IllegalStateException("Attendance for this batch has already been recorded by $recorder.")
+                    throw IllegalStateException("Attendance for this batch has already been recorded.")
                 }
 
                 val data = hashMapOf(
@@ -188,6 +194,8 @@ class FirestoreAttendanceRepository(
                 .sortedByDescending { it.timestamp?.seconds ?: 0L }
 
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -259,6 +267,10 @@ class FirestoreAttendanceRepository(
                 .sortedByDescending { it.timestamp?.seconds ?: 0L }
 
             Result.success(docRef.id)
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            Result.failure(e)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -279,7 +291,7 @@ class FirestoreAttendanceRepository(
             // Update in local DB
             val existing = db?.getTeacherAttendance(requestId)
             if (existing != null) {
-                val updated = existing.copy(status = "Verified", verifiedBy = verifiedBy)
+                val updated = existing.copy(status = "Verified", verifiedBy = verifiedByUid)
                 db?.upsertTeacherAttendance(updated, nowMs)
                 _teacherAttendanceFlow.value = _teacherAttendanceFlow.value.map {
                     if (it.id == requestId) updated else it
@@ -287,6 +299,8 @@ class FirestoreAttendanceRepository(
             }
 
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -309,7 +323,7 @@ class FirestoreAttendanceRepository(
 
             val existing = db?.getTeacherAttendance(requestId)
             if (existing != null) {
-                val updated = existing.copy(status = "Rejected", rejectedBy = rejectedBy)
+                val updated = existing.copy(status = "Rejected", rejectedBy = rejectedByUid)
                 db?.upsertTeacherAttendance(updated, nowMs)
                 _teacherAttendanceFlow.value = _teacherAttendanceFlow.value.map {
                     if (it.id == requestId) updated else it
@@ -317,6 +331,8 @@ class FirestoreAttendanceRepository(
             }
 
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

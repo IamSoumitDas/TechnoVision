@@ -169,7 +169,7 @@ class UpdateDeleteStudentViewModel @Inject constructor(
 
     fun updateStudent(onSuccess: () -> Unit) {
         val s = _uiState.value
-        if (s.isUpdating || s.isDeleting) return
+        if (s.isLoading || s.isUpdating || s.isDeleting || studentId.isBlank()) return
         if (!s.isOnline) {
             _uiState.update { it.copy(errorMessage = "Connect to the internet to update student records") }
             return
@@ -187,15 +187,25 @@ class UpdateDeleteStudentViewModel @Inject constructor(
         }
 
         val cleanPhone = s.phone.replace(Regex("\\s+"), "")
+        val trimmedSchool = s.selectedSchool.trim()
         val resolvedSchool = schoolRepository?.allSchoolsFlow?.value
-            ?.firstOrNull { it.name.equals(s.selectedSchool.trim(), ignoreCase = true) }
+            ?.firstOrNull { it.name.equals(trimmedSchool, ignoreCase = true) }
+            ?: com.soumit.technovision.data.model.resolveSchoolByName(trimmedSchool)
+        val isSameSchoolName = trimmedSchool.equals(loadedStudent?.school?.trim(), ignoreCase = true)
+        val resolvedSchoolId = resolvedSchool?.id
+            ?: if (isSameSchoolName) loadedStudent?.schoolId.orEmpty() else ""
+        if (trimmedSchool.isNotBlank() && !isSameSchoolName && resolvedSchoolId.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Please select a valid school") }
+            return
+        }
         val studentModel = (loadedStudent ?: StudentModel(id = studentId)).copy(
             id = studentId,
             fullName = s.fullName.trim(),
             studentClass = s.selectedClass.trim(),
-            schoolId = resolvedSchool?.id ?: loadedStudent?.schoolId.orEmpty(),
-            school = s.selectedSchool.trim(),
-            sessionCycle = resolvedSchool?.sessionCycle ?: loadedStudent?.sessionCycle ?: SessionCycle.APR_MAR.name,
+            schoolId = resolvedSchoolId,
+            school = trimmedSchool,
+            sessionCycle = resolvedSchool?.sessionCycle
+                ?: if (isSameSchoolName) loadedStudent?.sessionCycle ?: SessionCycle.APR_MAR.name else SessionCycle.APR_MAR.name,
             dob = s.dob.trim(),
             gender = s.selectedGender.trim(),
             admissionDate = s.admissionDate.trim(),
@@ -234,7 +244,7 @@ class UpdateDeleteStudentViewModel @Inject constructor(
 
     fun deleteStudent(onSuccess: () -> Unit) {
         val s = _uiState.value
-        if (s.isUpdating || s.isDeleting) return
+        if (s.isLoading || s.isUpdating || s.isDeleting || studentId.isBlank()) return
         if (!s.isOnline) {
             _uiState.update { it.copy(errorMessage = "Connect to the internet to delete student records") }
             return

@@ -79,10 +79,15 @@ object BillingUtils {
                 if (admissionMonth !in 1..12 || day !in 1..31 || admissionYear < 1900) {
                     return Pair(0, 0L)
                 }
+                try {
+                    java.time.LocalDate.of(admissionYear, admissionMonth, day)
+                } catch (_: java.time.DateTimeException) {
+                    return Pair(0, 0L)
+                }
 
                 val curYear: Int
                 val curMonth: Int
-                if (currentYear > 0 && currentMonth > 0) {
+                if (currentYear > 0 && currentMonth in 1..12) {
                     curYear = currentYear
                     curMonth = currentMonth
                 } else {
@@ -121,22 +126,29 @@ object BillingUtils {
             if (parts.size != 3) return null
             val year: Int
             val month: Int
+            val day: Int
             if (parts[0].length == 4) {
                 year = parts[0].toInt()
                 month = parts[1].toInt()
+                day = parts[2].toInt()
             } else {
+                day = parts[0].toInt()
                 month = parts[1].toInt()
                 year = parts[2].toInt().let { if (it in 0..99) it + 2000 else it }
             }
-            if (month in 1..12 && year >= 1900) Pair(year, month) else null
+            if (month in 1..12 && year >= 1900) {
+                java.time.LocalDate.of(year, month, day)
+                Pair(year, month)
+            } else null
         } catch (_: Exception) {
             null
         }
     }
 
     /**
-     * Calculates session dues enforcing the 11-month maximum billable cap per session,
-     * freezing billing at dropoutDate/sessionEndDate, and including carried-forward arrears.
+     * Calculates session dues with a configurable billable-month cap (default 12),
+     * freezing billing at dropoutDate/sessionEndDate (or halting new accrual if terminal with no date),
+     * and including carried-forward arrears (allowing overpayments to offset arrears).
      */
     fun calculateSessionDues(
         student: StudentModel,
@@ -144,13 +156,39 @@ object BillingUtils {
         currentMonth: Int = -1,
         maxBillableMonths: Int = 12
     ): SessionDuesSummary {
+        val isTerminal = student.status == StudentStatus.DROPPED_OUT.name ||
+            student.status == StudentStatus.COMPLETED.name
         val endDateOverride = when (student.status) {
             StudentStatus.DROPPED_OUT.name -> parseYearMonth(student.dropoutDate)
             StudentStatus.COMPLETED.name -> parseYearMonth(student.sessionEndDate)
             else -> null
         }
-        val effectiveYear = endDateOverride?.first ?: currentYear
-        val effectiveMonth = endDateOverride?.second ?: currentMonth
+        val statusDateFallback = if (isTerminal && student.statusUpdatedAt > 0L) {
+            val cal = Calendar.getInstance().apply { timeInMillis = student.statusUpdatedAt }
+            Pair(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
+        } else {
+            null
+        }
+        val effectiveEndDate = endDateOverride ?: statusDateFallback
+        val effectiveYear = effectiveEndDate?.first ?: currentYear
+        val effectiveMonth = effectiveEndDate?.second ?: currentMonth
+
+        val paidInSession = if (student.currentSessionPaid > 0L || student.sessionYear.isNotBlank()) {
+            student.currentSessionPaid
+        } else {
+            student.totalPaid
+        }
+
+        if (isTerminal && effectiveEndDate == null) {
+            return SessionDuesSummary(
+                billableMonths = 0,
+                expectedSessionFee = 0L,
+                paidInSession = paidInSession,
+                currentSessionDue = 0L,
+                previousSessionDue = student.previousSessionDue,
+                totalDue = (student.previousSessionDue - paidInSession).coerceAtLeast(0L)
+            )
+        }
 
         val (rawMonths, _) = calculateBillingMonths(
             admissionDateStr = student.sessionStartDate.ifBlank { student.admissionDate },
@@ -160,19 +198,15 @@ object BillingUtils {
         )
         val billableMonths = min(rawMonths, maxBillableMonths)
         val expectedSessionFee = billableMonths * student.monthlyInstallment
-        val paidInSession = if (student.currentSessionPaid > 0L || student.sessionYear.isNotBlank()) {
-            student.currentSessionPaid
-        } else {
-            student.totalPaid
-        }
         val currentDue = max(0L, expectedSessionFee - paidInSession)
+        val totalDue = max(0L, expectedSessionFee - paidInSession + student.previousSessionDue)
         return SessionDuesSummary(
             billableMonths = billableMonths,
             expectedSessionFee = expectedSessionFee,
             paidInSession = paidInSession,
             currentSessionDue = currentDue,
             previousSessionDue = student.previousSessionDue,
-            totalDue = currentDue + student.previousSessionDue
+            totalDue = totalDue
         )
     }
 }

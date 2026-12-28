@@ -269,6 +269,7 @@ fun VerifyAttendanceContent(
                             group = group,
                             userMap = uiState.userMap,
                             isOnline = uiState.isOnline,
+                            processingRequestId = uiState.processingRequestId,
                             onVerify = onVerify,
                             onReject = onReject,
                             modifier = Modifier
@@ -490,6 +491,7 @@ private fun VerifyDateGroupCard(
     group: VerifyDateGroup,
     userMap: Map<String, String>,
     isOnline: Boolean,
+    processingRequestId: String? = null,
     onVerify: (TeacherAttendanceRequestModel) -> Unit,
     onReject: (TeacherAttendanceRequestModel) -> Unit,
     modifier: Modifier = Modifier
@@ -497,16 +499,23 @@ private fun VerifyDateGroupCard(
     val verifiedCount = group.records.count { it.status.trim().equals("Verified", ignoreCase = true) }
     val pendingCount = group.records.count { it.status.trim().equals("Pending", ignoreCase = true) }
     val rejectedCount = group.records.count { it.status.trim().equals("Rejected", ignoreCase = true) }
+    val isAnyProcessing = processingRequestId != null
 
     val teacherGroups = remember(group.records, userMap) {
         group.records
-            .groupBy { record ->
-                userMap[record.teacherId]
-                    ?: "Faculty Member"
-            }
+            .groupBy { record -> record.teacherId }
             .entries
-            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.key })
-            .map { (teacherName, sessions) ->
+            .map { (teacherId, sessions) ->
+                val resolvedName = userMap[teacherId]
+                    ?: userMap[teacherId.lowercase()]
+                    ?: "Faculty Member"
+                Triple(teacherId, resolvedName, sessions)
+            }
+            .sortedWith(
+                compareBy<Triple<String, String, List<TeacherAttendanceRequestModel>>, String>(String.CASE_INSENSITIVE_ORDER) { it.second }
+                    .thenBy { it.first }
+            )
+            .map { (_, teacherName, sessions) ->
                 teacherName to sessions.sortedWith(
                     compareBy<TeacherAttendanceRequestModel> { parseTimeSlotStartMinutes(it.timeSlot) }
                         .thenBy { it.timestamp?.seconds ?: Long.MAX_VALUE }
@@ -556,6 +565,7 @@ private fun VerifyDateGroupCard(
                     sessions = sessions,
                     userMap = userMap,
                     isOnline = isOnline,
+                    isProcessing = isAnyProcessing,
                     onVerify = onVerify,
                     onReject = onReject
                 )
@@ -576,6 +586,7 @@ private fun VerifyTeacherGroupSection(
     sessions: List<TeacherAttendanceRequestModel>,
     userMap: Map<String, String>,
     isOnline: Boolean,
+    isProcessing: Boolean = false,
     onVerify: (TeacherAttendanceRequestModel) -> Unit,
     onReject: (TeacherAttendanceRequestModel) -> Unit
 ) {
@@ -612,6 +623,7 @@ private fun VerifyTeacherGroupSection(
                 request = request,
                 userMap = userMap,
                 isOnline = isOnline,
+                isProcessing = isProcessing,
                 onVerify = { onVerify(request) },
                 onReject = { onReject(request) }
             )
@@ -624,6 +636,7 @@ private fun VerifySessionInlineRow(
     request: TeacherAttendanceRequestModel,
     userMap: Map<String, String>,
     isOnline: Boolean,
+    isProcessing: Boolean = false,
     onVerify: () -> Unit,
     onReject: () -> Unit
 ) {
@@ -745,7 +758,7 @@ private fun VerifySessionInlineRow(
             ) {
                 FilledTonalButton(
                     onClick = { showRejectDialog = true },
-                    enabled = isOnline,
+                    enabled = isOnline && !isProcessing,
                     shape = androidx.compose.foundation.shape.CircleShape,
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -761,7 +774,7 @@ private fun VerifySessionInlineRow(
                 }
                 Button(
                     onClick = onVerify,
-                    enabled = isOnline,
+                    enabled = isOnline && !isProcessing,
                     shape = androidx.compose.foundation.shape.CircleShape,
                     modifier = Modifier
                         .weight(1f)

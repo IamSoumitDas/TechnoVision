@@ -323,6 +323,8 @@ fun AllStudentsContent(
                 // Active Filters Summary
                 val activeFiltersCount = (if (uiState.selectedClassFilter != "All") 1 else 0) +
                         (if (uiState.duesOnlyFilter) 1 else 0) +
+                        (if (uiState.selectedStatus != com.soumit.technovision.data.model.StudentStatus.ACTIVE) 1 else 0) +
+                        (if (uiState.sortOption != StudentSortOption.NAME_ASC) 1 else 0) +
                         (if (uiState.searchQuery.isNotBlank()) 1 else 0)
 
                 if (activeFiltersCount > 0) {
@@ -341,6 +343,7 @@ fun AllStudentsContent(
                                 onSearchQueryChange("")
                                 onClassFilterSelected("All")
                                 onDuesOnlyToggled(false)
+                                onStatusFilterSelected(com.soumit.technovision.data.model.StudentStatus.ACTIVE)
                                 onSortOptionSelected(StudentSortOption.NAME_ASC)
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
@@ -369,6 +372,7 @@ fun AllStudentsContent(
                     onDuesOnlyToggled = onDuesOnlyToggled,
                     onStatusFilterSelected = onStatusFilterSelected,
                     onClassFilterSelected = onClassFilterSelected,
+                    onResetSearch = { onSearchQueryChange("") },
                     onDone = { sortMenuExpanded = false }
                 )
             }
@@ -385,6 +389,7 @@ private fun SortAndFilterSheetContent(
     onDuesOnlyToggled: (Boolean) -> Unit,
     onStatusFilterSelected: (com.soumit.technovision.data.model.StudentStatus) -> Unit,
     onClassFilterSelected: (String) -> Unit,
+    onResetSearch: () -> Unit = {},
     onDone: () -> Unit
 ) {
     Column(
@@ -405,6 +410,7 @@ private fun SortAndFilterSheetContent(
             )
             TextButton(
                 onClick = {
+                    onResetSearch()
                     onSortOptionSelected(StudentSortOption.NAME_ASC)
                     onDuesOnlyToggled(false)
                     onStatusFilterSelected(com.soumit.technovision.data.model.StudentStatus.ACTIVE)

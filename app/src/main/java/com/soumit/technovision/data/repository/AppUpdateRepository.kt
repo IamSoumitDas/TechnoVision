@@ -13,6 +13,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,7 +54,13 @@ class GitHubAppUpdateRepository @Inject constructor(
     override val downloadStatus: StateFlow<DownloadStatus> = _downloadStatus.asStateFlow()
 
     private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val downloadLock = Any()
+    @Volatile
     private var downloadJob: Job? = null
+    @Volatile
+    private var activeConnection: HttpURLConnection? = null
+    @Volatile
+    private var downloadGeneration: Long = 0L
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -62,7 +70,7 @@ class GitHubAppUpdateRepository @Inject constructor(
     private val githubReleasesUrl = "https://api.github.com/repos/IamSoumitDas/TechnoVision/releases/latest"
 
     override suspend fun checkForUpdate(): Result<AppUpdateInfo?> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val url = URL(githubReleasesUrl)
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 10_000
@@ -75,7 +83,7 @@ class GitHubAppUpdateRepository @Inject constructor(
                 val responseCode = connection.responseCode
                 if (responseCode == HttpURLConnection.HTTP_NOT_FOUND) {
                     _latestUpdateInfo.value = null
-                    return@runCatching null
+                    return@withContext Result.success(null)
                 }
                 if (responseCode !in 200..299) {
                     throw IllegalStateException("GitHub API returned HTTP $responseCode")
@@ -97,7 +105,7 @@ class GitHubAppUpdateRepository @Inject constructor(
                 val apkAsset = release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
                     ?: run {
                         _latestUpdateInfo.value = null
-                        return@runCatching null
+                        return@withContext Result.success(null)
                     }
 
                 // Prioritize GitHub release tag, fallback to version extracted from APK asset name
@@ -113,7 +121,7 @@ class GitHubAppUpdateRepository @Inject constructor(
 
                 if (!isNewer) {
                     _latestUpdateInfo.value = null
-                    return@runCatching null
+                    return@withContext Result.success(null)
                 }
 
                 val updateInfo = AppUpdateInfo(
@@ -126,7 +134,7 @@ class GitHubAppUpdateRepository @Inject constructor(
                 _latestUpdateInfo.value = updateInfo
 
                 // Reuse already-downloaded valid APK if present and not actively downloading
-                if (downloadJob?.isActive != true) {
+                if (synchronized(downloadLock) { downloadJob?.isActive != true }) {
                     val cachedFile = findValidCachedApk(updateInfo.apkName, updateInfo.sizeBytes)
                     if (cachedFile != null) {
                         _downloadStatus.value = DownloadStatus.Completed(cachedFile)
@@ -135,39 +143,53 @@ class GitHubAppUpdateRepository @Inject constructor(
                     }
                 }
 
-                updateInfo
+                Result.success(updateInfo)
             } finally {
                 connection.disconnect()
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
     override fun startDownload(updateInfo: AppUpdateInfo) {
-        if (downloadJob?.isActive == true) return
+        synchronized(downloadLock) {
+            if (downloadJob?.isActive == true) return
 
-        val cachedFile = findValidCachedApk(updateInfo.apkName, updateInfo.sizeBytes)
-        if (cachedFile != null) {
-            _downloadStatus.value = DownloadStatus.Completed(cachedFile)
-            return
-        }
+            val cachedFile = findValidCachedApk(updateInfo.apkName, updateInfo.sizeBytes)
+            if (cachedFile != null) {
+                _downloadStatus.value = DownloadStatus.Completed(cachedFile)
+                return
+            }
 
-        downloadJob = repoScope.launch {
-            performDownload(
-                downloadUrl = updateInfo.downloadUrl,
-                apkName = updateInfo.apkName,
-                expectedSizeBytes = updateInfo.sizeBytes
-            ) {}
+            val generation = ++downloadGeneration
+            downloadJob = repoScope.launch {
+                performDownload(
+                    downloadUrl = updateInfo.downloadUrl,
+                    apkName = updateInfo.apkName,
+                    expectedSizeBytes = updateInfo.sizeBytes,
+                    generation = generation
+                ) {}
+            }
         }
     }
 
     override fun cancelDownload() {
-        downloadJob?.cancel()
-        downloadJob = null
-        val updatesDir = File(context.cacheDir, "updates")
-        updatesDir.listFiles()?.forEach { file ->
-            if (file.isFile && file.name.endsWith(".tmp")) {
-                file.delete()
-            }
+        val jobToCancel: Job?
+        val connToDisconnect: HttpURLConnection?
+        synchronized(downloadLock) {
+            downloadGeneration++
+            jobToCancel = downloadJob
+            downloadJob = null
+            connToDisconnect = activeConnection
+            activeConnection = null
+        }
+        jobToCancel?.cancel()
+        try {
+            connToDisconnect?.disconnect()
+        } catch (_: Exception) {
         }
         if (_downloadStatus.value is DownloadStatus.Progress) {
             _downloadStatus.value = DownloadStatus.Idle
@@ -178,10 +200,14 @@ class GitHubAppUpdateRepository @Inject constructor(
         val expectedSize = _latestUpdateInfo.value
             ?.takeIf { it.apkName == apkName }
             ?.sizeBytes ?: -1L
-        performDownload(downloadUrl, apkName, expectedSize) { status ->
+        val generation = synchronized(downloadLock) { ++downloadGeneration }
+        performDownload(downloadUrl, apkName, expectedSize, generation) { status ->
             emit(status)
         }
     }.flowOn(Dispatchers.IO)
+
+    private fun isCurrentDownload(generation: Long): Boolean =
+        synchronized(downloadLock) { downloadGeneration == generation }
 
     private fun findValidCachedApk(apkName: String, expectedSizeBytes: Long): File? {
         val updatesDir = File(context.cacheDir, "updates")
@@ -195,18 +221,23 @@ class GitHubAppUpdateRepository @Inject constructor(
         downloadUrl: String,
         apkName: String,
         expectedSizeBytes: Long,
+        generation: Long,
         onStatus: suspend (DownloadStatus) -> Unit
     ) = withContext(Dispatchers.IO) {
         val cachedFile = findValidCachedApk(apkName, expectedSizeBytes)
         if (cachedFile != null) {
             val completed = DownloadStatus.Completed(cachedFile)
-            _downloadStatus.value = completed
+            if (isCurrentDownload(generation)) {
+                _downloadStatus.value = completed
+            }
             onStatus(completed)
             return@withContext
         }
 
         val initialStatus = DownloadStatus.Progress(downloadedBytes = 0L, totalBytes = expectedSizeBytes, progress = 0f)
-        _downloadStatus.value = initialStatus
+        if (isCurrentDownload(generation)) {
+            _downloadStatus.value = initialStatus
+        }
         onStatus(initialStatus)
 
         val updatesDir = File(context.cacheDir, "updates")
@@ -220,7 +251,7 @@ class GitHubAppUpdateRepository @Inject constructor(
         }
 
         val outputFile = File(updatesDir, apkName)
-        val tempFile = File(updatesDir, "$apkName.tmp")
+        val tempFile = File(updatesDir, "${apkName}.${generation}.tmp")
         if (tempFile.exists()) tempFile.delete()
 
         var currentUrl = downloadUrl
@@ -230,6 +261,7 @@ class GitHubAppUpdateRepository @Inject constructor(
 
         try {
             while (redirects < maxRedirects) {
+                currentCoroutineContext().ensureActive()
                 val url = URL(currentUrl)
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15_000
@@ -237,15 +269,33 @@ class GitHubAppUpdateRepository @Inject constructor(
                     instanceFollowRedirects = true
                     setRequestProperty("User-Agent", "TechnoVision-App")
                 }
-                val responseCode = conn.responseCode
+                synchronized(downloadLock) {
+                    if (downloadGeneration != generation) {
+                        conn.disconnect()
+                        throw CancellationException("Download cancelled")
+                    }
+                    activeConnection = conn
+                }
+                val responseCode = try {
+                    conn.responseCode
+                } catch (e: Exception) {
+                    conn.disconnect()
+                    synchronized(downloadLock) {
+                        if (activeConnection === conn) activeConnection = null
+                    }
+                    throw e
+                }
                 if (responseCode == HttpURLConnection.HTTP_MOVED_PERM ||
                     responseCode == HttpURLConnection.HTTP_MOVED_TEMP ||
                     responseCode == 307 || responseCode == 308
                 ) {
                     val newUrl = conn.getHeaderField("Location")
                     conn.disconnect()
+                    synchronized(downloadLock) {
+                        if (activeConnection === conn) activeConnection = null
+                    }
                     if (newUrl != null) {
-                        currentUrl = newUrl
+                        currentUrl = URL(url, newUrl).toString()
                         redirects++
                         continue
                     }
@@ -268,21 +318,34 @@ class GitHubAppUpdateRepository @Inject constructor(
                     var bytesRead: Int
                     var lastEmittedTime = 0L
 
-                    while (input.read(buffer).also { bytesRead = it } != -1) {
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        if (!isCurrentDownload(generation)) {
+                            throw CancellationException("Download cancelled")
+                        }
+                        bytesRead = input.read(buffer)
+                        if (bytesRead == -1) break
                         output.write(buffer, 0, bytesRead)
                         downloadedBytes += bytesRead
 
                         val now = System.currentTimeMillis()
                         if (now - lastEmittedTime > 100 || downloadedBytes == totalBytes) {
-                            val progress = if (totalBytes > 0) downloadedBytes.toFloat() / totalBytes else 0f
+                            val progress = if (totalBytes > 0) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
                             val status = DownloadStatus.Progress(downloadedBytes, totalBytes, progress)
-                            _downloadStatus.value = status
+                            if (isCurrentDownload(generation)) {
+                                _downloadStatus.value = status
+                            }
                             onStatus(status)
                             lastEmittedTime = now
                         }
                     }
                     output.flush()
                 }
+            }
+
+            currentCoroutineContext().ensureActive()
+            if (!isCurrentDownload(generation)) {
+                throw CancellationException("Download cancelled")
             }
 
             if (downloadedBytes <= 0L || (totalBytes > 0L && downloadedBytes != totalBytes)) {
@@ -296,19 +359,35 @@ class GitHubAppUpdateRepository @Inject constructor(
             }
 
             val completed = DownloadStatus.Completed(outputFile)
-            _downloadStatus.value = completed
+            if (isCurrentDownload(generation)) {
+                _downloadStatus.value = completed
+            }
             onStatus(completed)
         } catch (e: CancellationException) {
             if (tempFile.exists()) tempFile.delete()
-            _downloadStatus.value = DownloadStatus.Idle
+            if (isCurrentDownload(generation)) {
+                _downloadStatus.value = DownloadStatus.Idle
+            }
             throw e
         } catch (e: Exception) {
             if (tempFile.exists()) tempFile.delete()
+            if (!isCurrentDownload(generation)) {
+                return@withContext
+            }
             val failed = DownloadStatus.Failed(e.message ?: "Failed to download update")
             _downloadStatus.value = failed
             onStatus(failed)
         } finally {
-            connection?.disconnect()
+            if (tempFile.exists()) tempFile.delete()
+            synchronized(downloadLock) {
+                if (activeConnection === connection) {
+                    activeConnection = null
+                }
+            }
+            try {
+                connection?.disconnect()
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -327,8 +406,10 @@ class GitHubAppUpdateRepository @Inject constructor(
             return remoteNumeric > currentVersionCode
         }
 
-        val remoteParts = cleanRemote.split(".", "-", "_").mapNotNull { it.toIntOrNull() }
-        val currentParts = cleanCurrent.split(".", "-", "_").mapNotNull { it.toIntOrNull() }
+        val remoteMainAndPre = cleanRemote.split("-", limit = 2)
+        val currentMainAndPre = cleanCurrent.split("-", limit = 2)
+        val remoteParts = remoteMainAndPre[0].split(".", "_").mapNotNull { it.toIntOrNull() }
+        val currentParts = currentMainAndPre[0].split(".", "_").mapNotNull { it.toIntOrNull() }
 
         if (remoteParts.isNotEmpty() && currentParts.isNotEmpty()) {
             val maxLen = maxOf(remoteParts.size, currentParts.size)
@@ -338,10 +419,37 @@ class GitHubAppUpdateRepository @Inject constructor(
                 if (r > c) return true
                 if (r < c) return false
             }
-            return false
+            val remotePre = remoteMainAndPre.getOrNull(1)
+            val currentPre = currentMainAndPre.getOrNull(1)
+            return when {
+                remotePre == null && currentPre != null -> true
+                remotePre != null && currentPre == null -> false
+                remotePre != null && currentPre != null -> comparePreRelease(remotePre, currentPre) > 0
+                else -> false
+            }
         }
 
         return cleanRemote.compareTo(cleanCurrent) > 0
+    }
+
+    private fun comparePreRelease(a: String, b: String): Int {
+        val partsA = a.split(".")
+        val partsB = b.split(".")
+        val maxLen = maxOf(partsA.size, partsB.size)
+        for (i in 0 until maxLen) {
+            val pa = partsA.getOrNull(i) ?: return -1
+            val pb = partsB.getOrNull(i) ?: return 1
+            val na = pa.toLongOrNull()
+            val nb = pb.toLongOrNull()
+            val cmp = when {
+                na != null && nb != null -> na.compareTo(nb)
+                na != null -> -1
+                nb != null -> 1
+                else -> pa.compareTo(pb, ignoreCase = true)
+            }
+            if (cmp != 0) return cmp
+        }
+        return 0
     }
 
     internal fun extractVersionFromApkName(apkName: String): String? {

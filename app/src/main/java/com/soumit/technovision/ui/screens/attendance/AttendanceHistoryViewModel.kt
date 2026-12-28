@@ -260,16 +260,18 @@ class AttendanceHistoryViewModel @javax.inject.Inject constructor(
             if (query.isNotBlank()) {
                 kotlinx.coroutines.delay(120L)
             }
-            val state = _uiState.value
-            val grouped = filterAndGroup(
-                records = state.attendanceRecords,
-                query = query,
-                studentsMap = state.studentsMap,
-                userMap = state.userMap,
-                teacherAttendanceMap = state.teacherAttendanceMap,
-                fallbackTeacherMap = state.fallbackTeacherMap
-            )
-            _uiState.update { it.copy(filteredGroupedRecords = grouped) }
+            _uiState.update { state ->
+                if (state.searchQuery != query) return@update state
+                val grouped = filterAndGroup(
+                    records = state.attendanceRecords,
+                    query = query,
+                    studentsMap = state.studentsMap,
+                    userMap = state.userMap,
+                    teacherAttendanceMap = state.teacherAttendanceMap,
+                    fallbackTeacherMap = state.fallbackTeacherMap
+                )
+                state.copy(filteredGroupedRecords = grouped)
+            }
         }
     }
 

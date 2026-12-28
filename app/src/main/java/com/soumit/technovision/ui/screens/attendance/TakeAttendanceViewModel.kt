@@ -185,6 +185,7 @@ class TakeAttendanceViewModel @javax.inject.Inject constructor(
         updateState {
             it.copy(
                 selectedTimeSlot = slot,
+                existingAttendanceInfo = null,
                 additionalStudents = emptyList(),
                 attendanceStates = emptyMap(),
                 isSearchExpanded = false,
@@ -197,7 +198,7 @@ class TakeAttendanceViewModel @javax.inject.Inject constructor(
     private fun checkExistingAttendance(slot: String) {
         checkAttendanceJob?.cancel()
         val state = _uiState.value
-        updateState { it.copy(isCheckingExistingAttendance = true) }
+        updateState { it.copy(isCheckingExistingAttendance = true, existingAttendanceInfo = null) }
 
         checkAttendanceJob = viewModelScope.launch {
             val result = attendanceRepository.getExistingAttendance(state.currentDate, slot)
@@ -205,7 +206,7 @@ class TakeAttendanceViewModel @javax.inject.Inject constructor(
             if (result.isSuccess) {
                 val record = result.getOrNull()
                 if (record != null) {
-                    val recordedBy = AttendanceUtils.resolveTeacherName(record, state.userMap)
+                    val recordedBy = AttendanceUtils.resolveTeacherName(record, _uiState.value.userMap)
                     val formattedTime = record.timestamp?.let {
                         SimpleDateFormat("hh:mm a", Locale.getDefault()).format(it.toDate())
                     } ?: "Earlier today"
@@ -252,7 +253,8 @@ class TakeAttendanceViewModel @javax.inject.Inject constructor(
                 updateState {
                     it.copy(
                         isCheckingExistingAttendance = false,
-                        existingAttendanceInfo = null
+                        existingAttendanceInfo = null,
+                        userMessage = "Could not verify existing attendance. Please check your connection."
                     )
                 }
             }
@@ -324,7 +326,7 @@ class TakeAttendanceViewModel @javax.inject.Inject constructor(
 
     fun saveAttendance(onSuccess: () -> Unit) {
         val state = _uiState.value
-        if (state.isSaving || state.isAttendanceLocked) return
+        if (state.isSaving || state.isAttendanceLocked || state.isCheckingExistingAttendance) return
         if (!state.isOnline) {
             updateState { it.copy(userMessage = "Connect to the internet to submit attendance") }
             return

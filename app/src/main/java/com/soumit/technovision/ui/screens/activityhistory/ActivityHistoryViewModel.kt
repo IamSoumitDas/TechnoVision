@@ -35,12 +35,15 @@ class ActivityHistoryViewModel @javax.inject.Inject constructor(
     private val _uiState = MutableStateFlow(ActivityHistoryUiState())
     val uiState: StateFlow<ActivityHistoryUiState> = _uiState.asStateFlow()
 
+    private var observeJob: kotlinx.coroutines.Job? = null
+
     init {
         observeLogs()
     }
 
     private fun observeLogs() {
-        viewModelScope.launch {
+        observeJob?.cancel()
+        observeJob = viewModelScope.launch {
             combine(
                 auditLogRepository.getLogsStream(),
                 staffRepository.getUsersMapStream(),
@@ -48,10 +51,11 @@ class ActivityHistoryViewModel @javax.inject.Inject constructor(
             ) { logs, users, students ->
                 val studentMap = students.associate { it.id to it.fullName }
                 val resolvedLogs = logs.map { log ->
+                    val trimmedBy = log.performedBy.trim()
                     val actor = users[log.performedBy]
-                        ?: users[log.performedBy.lowercase()]
-                        ?: users[log.performedBy.trim()]
-                        ?: log.performedBy.ifBlank { "Someone" }
+                        ?: users[trimmedBy]
+                        ?: users[trimmedBy.lowercase()]
+                        ?: trimmedBy.ifBlank { "System" }
                     val targetName = if (log.targetId.isNotBlank()) {
                         studentMap[log.targetId]
                             ?: users[log.targetId]
@@ -68,11 +72,17 @@ class ActivityHistoryViewModel @javax.inject.Inject constructor(
                     it.copy(
                         logs = logs,
                         userMap = users,
-                        isLoading = false
+                        isLoading = false,
+                        errorMessage = null
                     )
                 }
             }
         }
+    }
+
+    fun retry() {
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        observeLogs()
     }
 
     fun setShowAllHistory(showAll: Boolean) {
@@ -88,7 +98,7 @@ class ActivityHistoryViewModel @javax.inject.Inject constructor(
         _uiState.update {
             it.copy(
                 selectedCustomDate = date,
-                showAllHistory = if (date != null) false else it.showAllHistory
+                showAllHistory = if (date != null) false else true
             )
         }
     }

@@ -157,7 +157,7 @@ class FirestoreEnquiryRepository(
                 "convertedStudentId" to updatedEnquiry.convertedStudentId,
                 "folderName" to updatedEnquiry.folderName
             )
-            val task = firestore.collection(ENQUIRIES_COLLECTION).document(enquiryId).set(map)
+            val task = firestore.collection(ENQUIRIES_COLLECTION).document(enquiryId).set(map, SetOptions.merge())
             if (isNetworkOnline()) {
                 kotlinx.coroutines.withTimeoutOrNull(2500L) { task.await() }
             }
@@ -172,6 +172,8 @@ class FirestoreEnquiryRepository(
                 meta = mapOf("status" to updatedEnquiry.status)
             )
             return Result.success(enquiryId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Offline save for enquiry $enquiryId, Firestore push deferred", e)
             return Result.success(enquiryId)
@@ -198,6 +200,8 @@ class FirestoreEnquiryRepository(
                 action = com.soumit.technovision.data.model.AuditAction.ENQ_DEL,
                 targetId = enquiryId
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Offline deletion for enquiry $enquiryId", e)
         }
@@ -207,14 +211,24 @@ class FirestoreEnquiryRepository(
     override suspend fun hardDeleteEnquiries(enquiryIds: List<String>): Result<Int> {
         if (enquiryIds.isEmpty()) return Result.success(0)
         val now = System.currentTimeMillis()
+        val purgeAt = Timestamp(Date(now + 24L * 60 * 60 * 1000)) // Tombstone propagated to other devices, purged by TTL
         enquiryIds.forEach { id ->
             enquiryDao.markDeleted(id, now)
         }
         return try {
+            val tombstone = mapOf(
+                "isDeleted" to true,
+                "updatedAt" to FieldValue.serverTimestamp(),
+                "purgeAt" to purgeAt
+            )
             enquiryIds.chunked(500).forEach { chunk ->
                 val batch = firestore.batch()
                 chunk.forEach { id ->
-                    batch.delete(firestore.collection(ENQUIRIES_COLLECTION).document(id))
+                    batch.set(
+                        firestore.collection(ENQUIRIES_COLLECTION).document(id),
+                        tombstone,
+                        SetOptions.merge()
+                    )
                 }
                 val task = batch.commit()
                 if (isNetworkOnline()) {
@@ -226,22 +240,35 @@ class FirestoreEnquiryRepository(
                 meta = mapOf("n" to enquiryIds.size)
             )
             Result.success(enquiryIds.size)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Offline or partial hard delete for enquiries", e)
+            Log.w(TAG, "Offline or partial bulk delete for enquiries", e)
             Result.success(enquiryIds.size)
         }
     }
 
     override suspend fun hardDeleteCallLogs(callLogIds: List<String>): Result<Int> {
         if (callLogIds.isEmpty()) return Result.success(0)
+        val now = System.currentTimeMillis()
+        val purgeAt = Timestamp(Date(now + 24L * 60 * 60 * 1000)) // Tombstone propagated to other devices, purged by TTL
         callLogIds.forEach { id ->
             callLogDao.markDeleted(id)
         }
         return try {
+            val tombstone = mapOf(
+                "isDeleted" to true,
+                "updatedAt" to FieldValue.serverTimestamp(),
+                "purgeAt" to purgeAt
+            )
             callLogIds.chunked(500).forEach { chunk ->
                 val batch = firestore.batch()
                 chunk.forEach { id ->
-                    batch.delete(firestore.collection(CALL_LOGS_COLLECTION).document(id))
+                    batch.set(
+                        firestore.collection(CALL_LOGS_COLLECTION).document(id),
+                        tombstone,
+                        SetOptions.merge()
+                    )
                 }
                 val task = batch.commit()
                 if (isNetworkOnline()) {
@@ -253,8 +280,10 @@ class FirestoreEnquiryRepository(
                 meta = mapOf("n" to callLogIds.size)
             )
             Result.success(callLogIds.size)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Offline or partial hard delete for call logs", e)
+            Log.w(TAG, "Offline or partial bulk delete for call logs", e)
             Result.success(callLogIds.size)
         }
     }
@@ -281,7 +310,6 @@ class FirestoreEnquiryRepository(
                     "status" to "Admitted",
                     "convertedStudentId" to studentId,
                     "nextFollowUpDate" to "",
-                    "isDeleted" to false,
                     "updatedAt" to FieldValue.serverTimestamp()
                 ),
                 SetOptions.merge()
@@ -294,6 +322,8 @@ class FirestoreEnquiryRepository(
                 targetId = studentId,
                 meta = mapOf("enqId" to enquiryId)
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Offline mark admitted for enquiry $enquiryId", e)
         }
@@ -359,6 +389,8 @@ class FirestoreEnquiryRepository(
                 action = com.soumit.technovision.data.model.AuditAction.ENQ_IMPORT,
                 meta = mapOf("n" to entities.size)
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Offline bulk import: saved ${entities.size} entities locally, Firestore sync deferred", e)
         }
@@ -403,6 +435,7 @@ class FirestoreEnquiryRepository(
                 !updateEnquiryName.isNullOrBlank() ||
                 !updateEnquiryClass.isNullOrBlank()
 
+        var enquiryUpdates: Pair<String, Map<String, Any>>? = null
         if (callLog.enquiryId.isNotBlank() && hasEnquiryUpdates) {
             val existing = enquiryDao.getEnquiry(callLog.enquiryId)
             if (existing != null) {
@@ -416,32 +449,20 @@ class FirestoreEnquiryRepository(
                     updatedAt = now
                 )
                 enquiryDao.upsert(updatedEnquiry)
-
-                try {
-                    val updates = mutableMapOf<String, Any>(
-                        "id" to updatedEnquiry.id,
-                        "name" to newName,
-                        "phone" to updatedEnquiry.phone,
-                        "courseOrClass" to newClass,
-                        "status" to updatedEnquiry.status,
-                        "leadSource" to updatedEnquiry.leadSource,
-                        "nextFollowUpDate" to updatedEnquiry.nextFollowUpDate,
-                        "isDeleted" to false,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                    val task = firestore.collection(ENQUIRIES_COLLECTION)
-                        .document(callLog.enquiryId)
-                        .set(updates, SetOptions.merge())
-                    if (online) {
-                        kotlinx.coroutines.withTimeoutOrNull(2500L) { task.await() }
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Offline enquiry update on call log", e)
-                }
+                enquiryUpdates = callLog.enquiryId to mapOf(
+                    "id" to updatedEnquiry.id,
+                    "name" to newName,
+                    "phone" to updatedEnquiry.phone,
+                    "courseOrClass" to newClass,
+                    "status" to updatedEnquiry.status,
+                    "leadSource" to updatedEnquiry.leadSource,
+                    "nextFollowUpDate" to updatedEnquiry.nextFollowUpDate,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
             }
         }
 
-        // 3. Push Call to Firestore
+        // 3. Push Call (and Enquiry update atomically) to Firestore
         try {
             val map = hashMapOf(
                 "enquiryId" to updatedCall.enquiryId,
@@ -454,7 +475,16 @@ class FirestoreEnquiryRepository(
                 "updatedAt" to FieldValue.serverTimestamp(),
                 "isDeleted" to false
             )
-            val task = firestore.collection(CALL_LOGS_COLLECTION).document(callId).set(map)
+            val batch = firestore.batch()
+            batch.set(firestore.collection(CALL_LOGS_COLLECTION).document(callId), map)
+            if (enquiryUpdates != null) {
+                batch.set(
+                    firestore.collection(ENQUIRIES_COLLECTION).document(enquiryUpdates.first),
+                    enquiryUpdates.second,
+                    SetOptions.merge()
+                )
+            }
+            val task = batch.commit()
             if (online) {
                 kotlinx.coroutines.withTimeoutOrNull(2500L) { task.await() }
             }
@@ -465,6 +495,8 @@ class FirestoreEnquiryRepository(
                 meta = mapOf("type" to updatedCall.callType, "out" to updatedCall.outcome)
             )
             return Result.success(callId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Offline call log $callId, Firestore push deferred", e)
             return Result.success(callId)

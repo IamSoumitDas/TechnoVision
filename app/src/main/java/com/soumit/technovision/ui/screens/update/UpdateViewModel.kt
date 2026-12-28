@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.soumit.technovision.data.model.AppUpdateInfo
@@ -46,8 +47,13 @@ sealed interface UpdateEvent {
 @HiltViewModel
 class UpdateViewModel @Inject constructor(
     private val appUpdateRepository: AppUpdateRepository,
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
+
+    private companion object {
+        const val KEY_AWAITING_PERMISSION = "awaiting_permission_for_install"
+    }
 
     private val _uiState = MutableStateFlow(UpdateUiState())
     val uiState: StateFlow<UpdateUiState> = _uiState.asStateFlow()
@@ -56,7 +62,11 @@ class UpdateViewModel @Inject constructor(
     val events = _events.receiveAsFlow()
 
     private var autoInstallOnComplete = false
-    private var awaitingPermissionForInstall = false
+    private var awaitingPermissionForInstall: Boolean
+        get() = savedStateHandle[KEY_AWAITING_PERMISSION] ?: false
+        set(value) {
+            savedStateHandle[KEY_AWAITING_PERMISSION] = value
+        }
 
     init {
         loadCurrentVersion()
@@ -89,6 +99,14 @@ class UpdateViewModel @Inject constructor(
             appUpdateRepository.latestUpdateInfo.collect { info ->
                 if (info != null) {
                     _uiState.update { it.copy(updateInfo = info, isUpToDate = false, isChecking = false) }
+                } else {
+                    _uiState.update { state ->
+                        if (!state.isChecking && state.updateInfo != null) {
+                            state.copy(updateInfo = null, isUpToDate = true)
+                        } else {
+                            state
+                        }
+                    }
                 }
             }
         }
@@ -154,6 +172,13 @@ class UpdateViewModel @Inject constructor(
 
     fun startDownload() {
         val info = _uiState.value.updateInfo ?: return
+        val currentStatus = _uiState.value.downloadStatus
+        if (currentStatus is DownloadStatus.Completed && currentStatus.apkFile.exists()) {
+            autoInstallOnComplete = false
+            _uiState.update { it.copy(installError = null) }
+            triggerInstallOrPermissionGuidance(currentStatus.apkFile, openSettingsIfDenied = true)
+            return
+        }
         autoInstallOnComplete = true
         _uiState.update { it.copy(installError = null, showPermissionGuidance = false) }
         appUpdateRepository.startDownload(info)

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,7 +79,7 @@ fun UpdateDialog(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var permissionDeniedNotice by remember { mutableStateOf(false) }
+    var permissionDeniedNotice by rememberSaveable(downloadStatus) { mutableStateOf(false) }
 
     val isDownloading = downloadStatus is DownloadStatus.Progress
 
@@ -101,6 +102,7 @@ fun UpdateDialog(
         ) {
             Column(
                 modifier = Modifier
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp)
                     .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -232,10 +234,11 @@ fun UpdateDialog(
 
                     is DownloadStatus.Progress -> {
                         Spacer(modifier = Modifier.height(8.dp))
+                        val clampedProgress = downloadStatus.progress.coerceIn(0f, 1f)
 
                         if (downloadStatus.totalBytes > 0) {
                             LinearProgressIndicator(
-                                progress = { downloadStatus.progress },
+                                progress = { clampedProgress },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(8.dp)
@@ -267,12 +270,14 @@ fun UpdateDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
-                            Text(
-                                text = "${(downloadStatus.progress * 100).toInt()}%",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            if (downloadStatus.totalBytes > 0) {
+                                Text(
+                                    text = "${(clampedProgress * 100).toInt()}%",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))

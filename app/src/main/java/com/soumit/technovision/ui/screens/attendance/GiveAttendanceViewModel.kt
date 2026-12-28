@@ -143,6 +143,11 @@ class GiveAttendanceViewModel @javax.inject.Inject constructor(
 
     fun submitRequest(onSuccess: () -> Unit) {
         val state = _uiState.value
+        if (state.isSubmitting || state.isLoading) return
+        if (!state.isOnline) {
+            _uiState.update { it.copy(userMessage = "Connect to the internet to submit attendance request.") }
+            return
+        }
         val targetDate = AttendanceUtils.normalizeDate(state.selectedDateStr)
         val targetSlot = AttendanceUtils.normalizeTimeSlot(state.selectedTimeSlot)
         val alreadyRequested = state.requests.any {

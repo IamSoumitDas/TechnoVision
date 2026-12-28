@@ -58,19 +58,31 @@ class VerifyAttendanceViewModel @javax.inject.Inject constructor(
         }
     }
 
+    private var adminNameFromMap = false
+
     private fun loadAdminName() {
         viewModelScope.launch {
             val user = authRepository.currentUser
             if (user != null) {
                 val userMap = staffRepository.getUsersMap().getOrDefault(emptyMap())
                 val emailLower = user.email?.lowercase()
-                val resolved = userMap[user.uid]
+                val mapped = userMap[user.uid]
                     ?: userMap[user.email]
                     ?: emailLower?.let { userMap[it] }
+                if (!mapped.isNullOrBlank()) {
+                    adminNameFromMap = true
+                }
+                val resolved = mapped
                     ?: user.displayName?.takeIf { it.isNotBlank() }
                     ?: user.email?.substringBefore("@")
                     ?: "Admin"
-                _uiState.update { it.copy(currentAdminName = resolved) }
+                _uiState.update { state ->
+                    if (!mapped.isNullOrBlank() || !adminNameFromMap) {
+                        state.copy(currentAdminName = resolved)
+                    } else {
+                        state
+                    }
+                }
             }
         }
     }
@@ -87,9 +99,17 @@ class VerifyAttendanceViewModel @javax.inject.Inject constructor(
             }.collect { (reqs, users) ->
                 val user = authRepository.currentUser
                 val currentAdmin = _uiState.value.currentAdminName
-                val resolvedAdmin = if (currentAdmin == "Admin" && user != null) {
+                val mappedAdmin = if (user != null) {
                     val emailLower = user.email?.lowercase()
-                    users[user.uid] ?: users[user.email] ?: emailLower?.let { users[it] } ?: currentAdmin
+                    users[user.uid] ?: users[user.email] ?: emailLower?.let { users[it] }
+                } else null
+                val resolvedAdmin = if (!mappedAdmin.isNullOrBlank()) {
+                    adminNameFromMap = true
+                    mappedAdmin
+                } else if (!adminNameFromMap && currentAdmin == "Admin" && user != null) {
+                    user.displayName?.takeIf { it.isNotBlank() }
+                        ?: user.email?.substringBefore("@")
+                        ?: currentAdmin
                 } else currentAdmin
                 _uiState.update {
                     it.copy(

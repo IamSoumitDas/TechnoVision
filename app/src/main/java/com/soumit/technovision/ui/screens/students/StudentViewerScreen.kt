@@ -1,6 +1,7 @@
 package com.soumit.technovision.ui.screens.students
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +51,13 @@ fun StudentViewerScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    LaunchedEffect(uiState.statusMessage) {
+        uiState.statusMessage?.let { msg ->
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            viewModel.clearStatusMessage()
+        }
+    }
 
     StudentViewerContent(
         uiState = uiState,
@@ -132,10 +141,15 @@ fun StudentViewerContent(
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
+                    val isDropoutDateValid = com.soumit.technovision.util.BillingUtils.parseYearMonth(dropoutDate) != null
                     OutlinedTextField(
                         value = dropoutDate,
                         onValueChange = { dropoutDate = it },
                         label = { Text("Effective Date (YYYY-MM-DD)") },
+                        isError = !isDropoutDateValid,
+                        supportingText = if (!isDropoutDateValid) {
+                            { Text("Enter a valid date (e.g. $today)") }
+                        } else null,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -164,6 +178,7 @@ fun StudentViewerContent(
                 }
             },
             confirmButton = {
+                val isDropoutDateValid = com.soumit.technovision.util.BillingUtils.parseYearMonth(dropoutDate) != null
                 Button(
                     onClick = {
                         val finalReason = if (selectedReason == "Other" && customNote.isNotBlank()) {
@@ -171,9 +186,10 @@ fun StudentViewerContent(
                         } else {
                             selectedReason
                         }
-                        onMarkDroppedOut(dropoutDate, finalReason)
+                        onMarkDroppedOut(dropoutDate.trim(), finalReason)
                         showDropoutDialog = false
                     },
+                    enabled = isDropoutDateValid,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
                     Text("Confirm Dropout")
@@ -224,20 +240,20 @@ fun StudentViewerContent(
 
                         if (student.status == com.soumit.technovision.data.model.StudentStatus.ACTIVE.name) {
                             SmallFloatingActionButton(
-                                onClick = { showDropoutDialog = true },
+                                onClick = { if (!uiState.isUpdatingStatus) showDropoutDialog = true },
                                 shape = FloatingActionButtonDefaults.smallShape,
-                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                containerColor = if (uiState.isUpdatingStatus) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.errorContainer,
+                                contentColor = if (uiState.isUpdatingStatus) MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier
                             ) {
                                 Icon(Icons.Default.PersonOff, contentDescription = "Mark Dropped Out")
                             }
                         } else {
                             SmallFloatingActionButton(
-                                onClick = onReactivate,
+                                onClick = { if (!uiState.isUpdatingStatus) onReactivate() },
                                 shape = FloatingActionButtonDefaults.smallShape,
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                containerColor = if (uiState.isUpdatingStatus) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = if (uiState.isUpdatingStatus) MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onTertiaryContainer,
                                 modifier = Modifier
                             ) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Reactivate Student")
@@ -310,7 +326,7 @@ fun StudentViewerContent(
                 Text(uiState.errorMessage ?: "Student record not found")
             }
         } else {
-            val balanceDue = expectedTotalFees - totalPaid
+            val balanceDue = uiState.outstandingDue
             val activeSchedule = weeklySchedule.filter { it.value.isNotBlank() && it.value != "Off" }
             val initials = student.fullName.split(" ")
                 .mapNotNull { it.firstOrNull()?.toString() }
@@ -494,16 +510,55 @@ fun StudentViewerContent(
                             )
                             Text(text = "₹$expectedTotalFees", fontWeight = FontWeight.Medium)
                         }
+                        val prevDue = student?.previousSessionDue ?: 0L
+                        val hasSessionSplit = prevDue > 0L || uiState.paidInSession != totalPaid
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Total Paid:",
+                                text = if (hasSessionSplit) "Paid This Session:" else "Total Paid:",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Text(text = "₹$totalPaid", fontWeight = FontWeight.Medium)
+                            Text(
+                                text = "₹${if (hasSessionSplit) uiState.paidInSession else totalPaid}",
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        if (prevDue > 0L) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Previous Session Due:",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Text(
+                                    text = "₹$prevDue",
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                        if (hasSessionSplit && totalPaid > 0L) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "All-Time Paid:",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                                Text(
+                                    text = "₹$totalPaid",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                            }
                         }
 
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
@@ -514,21 +569,13 @@ fun StudentViewerContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (balanceDue < 0) "Advance Credit:" else "Due Balance:",
+                                text = "Due Balance:",
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = when {
-                                    balanceDue > 0 -> "₹$balanceDue (Due)"
-                                    balanceDue < 0 -> "₹${-balanceDue} (Advance)"
-                                    else -> "₹0 (Paid)"
-                                },
+                                text = if (balanceDue > 0) "₹$balanceDue (Due)" else "₹0 (Paid)",
                                 fontWeight = FontWeight.Bold,
-                                color = when {
-                                    balanceDue > 0 -> MaterialTheme.colorScheme.error
-                                    balanceDue < 0 -> MaterialTheme.colorScheme.tertiary
-                                    else -> MaterialTheme.colorScheme.primary
-                                }
+                                color = if (balanceDue > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                             )
                         }
 

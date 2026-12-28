@@ -26,7 +26,8 @@ sealed interface Screen {
         val initialName: String = "",
         val initialPhone: String = "",
         val initialCourse: String = "",
-        val enquiryId: String? = null
+        val enquiryId: String? = null,
+        val initialSchool: String = ""
     ) : Screen
 
     @Serializable
@@ -67,6 +68,9 @@ sealed interface Screen {
 
     @Serializable
     data object Payments : Screen
+
+    @Serializable
+    data class PaymentsForStudent(val studentId: String) : Screen
 
     @Serializable
     data object PaymentHistory : Screen

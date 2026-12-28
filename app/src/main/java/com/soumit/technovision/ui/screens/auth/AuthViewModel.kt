@@ -45,6 +45,7 @@ class AuthViewModel @Inject constructor(
 
     fun login(onSuccess: (String) -> Unit) {
         val state = _uiState.value
+        if (state.isLoading) return
         if (state.email.isBlank() || state.password.isBlank()) {
             _uiState.update {
                 it.copy(
@@ -70,7 +71,19 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             val result = authRepository.signIn(state.email.trim(), state.password)
             if (result.isSuccess) {
-                val role = result.getOrThrow()
+                val role = result.getOrThrow().trim()
+                val isValidRole = role.lowercase() in setOf("owner", "admin", "teacher", "faculty", "staff", "receptionist", "reception")
+                if (!isValidRole) {
+                    authRepository.signOut()
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            statusMessage = "Your account does not have an assigned role. Please contact an administrator.",
+                            isError = true
+                        )
+                    }
+                    return@launch
+                }
                 deltaSyncManager?.startLiveDeltaSync()
                 _uiState.update {
                     it.copy(
@@ -93,6 +106,7 @@ class AuthViewModel @Inject constructor(
     }
 
     fun forgotPassword() {
+        if (_uiState.value.isLoading) return
         val email = _uiState.value.email.trim()
         if (email.isBlank()) {
             _uiState.update {

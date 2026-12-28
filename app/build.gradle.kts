@@ -85,6 +85,11 @@ android {
         compose = true
     }
 }
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 androidComponents {
     onVariants(selector().all()) { variant ->
         val appName = "TechnoVision"

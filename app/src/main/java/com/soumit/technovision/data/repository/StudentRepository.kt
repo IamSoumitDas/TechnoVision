@@ -229,6 +229,8 @@ class FirestoreStudentRepository(
             } else {
                 Result.failure(NoSuchElementException("Student record not found."))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -251,7 +253,10 @@ class FirestoreStudentRepository(
                 "monthlyInstallment" to student.monthlyInstallment,
                 "phone" to student.phone.trim(),
                 "altPhone" to student.altPhone.trim(),
+                "email" to student.email.trim(),
+                "batchTimeSlot" to student.batchTimeSlot.trim(),
                 "weeklySchedule" to student.weeklySchedule,
+                "status" to com.soumit.technovision.data.model.StudentStatus.ACTIVE.name,
                 "totalPaid" to 0L,
                 "isDeleted" to false,
                 "updatedAt" to serverNow,
@@ -265,6 +270,8 @@ class FirestoreStudentRepository(
                 .sortedBy { it.fullName.lowercase() }
 
             Result.success(newStudentId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -277,7 +284,7 @@ class FirestoreStudentRepository(
                 "fullName" to student.fullName.trim(),
                 "studentClass" to student.studentClass.trim(),
                 "schoolId" to student.schoolId.trim(),
-                    "dob" to student.dob.trim(),
+                "dob" to student.dob.trim(),
                 "gender" to student.gender.trim(),
                 "admissionDate" to student.admissionDate.trim(),
                 "fatherName" to student.fatherName.trim(),
@@ -285,6 +292,8 @@ class FirestoreStudentRepository(
                 "monthlyInstallment" to student.monthlyInstallment,
                 "phone" to student.phone.trim(),
                 "altPhone" to student.altPhone.trim(),
+                "email" to student.email.trim(),
+                "batchTimeSlot" to student.batchTimeSlot.trim(),
                 "weeklySchedule" to student.weeklySchedule,
                 "status" to student.status,
                 "statusUpdatedAt" to student.statusUpdatedAt,
@@ -294,23 +303,25 @@ class FirestoreStudentRepository(
                 "dropoutReason" to student.dropoutReason.trim(),
                 "sessionEndDate" to student.sessionEndDate.trim(),
                 "previousSessionDue" to student.previousSessionDue,
-                "currentSessionPaid" to student.currentSessionPaid,
-                "isDeleted" to false,
                 "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
             )
             firestore.collection("students").document(student.id)
                 .set(data, com.google.firebase.firestore.SetOptions.merge())
                 .await()
 
-            val currentTotalPaid = db?.getStudent(student.id)?.totalPaid ?: 0L
-            val actualTotalPaid = maxOf(student.totalPaid, currentTotalPaid)
-            val resolvedStudent = student.copy(totalPaid = actualTotalPaid)
-            db?.upsertStudent(resolvedStudent, nowMs)
+            val existingLocal = db?.getStudent(student.id)
+            val resolvedStudent = student.copy(
+                totalPaid = existingLocal?.totalPaid ?: student.totalPaid,
+                currentSessionPaid = existingLocal?.currentSessionPaid ?: student.currentSessionPaid
+            )
+            db?.upsertStudent(resolvedStudent, nowMs, forceTotalPaid = true)
             _studentsFlow.value = _studentsFlow.value.map {
                 if (it.id == resolvedStudent.id) resolvedStudent else it
             }
 
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -333,6 +344,8 @@ class FirestoreStudentRepository(
             _studentsFlow.value = _studentsFlow.value.filter { it.id != studentId }
 
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -405,6 +418,8 @@ class FirestoreStudentRepository(
                 _studentsFlow.value = _studentsFlow.value.map { if (it.id == studentId) updated else it }
             }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -436,6 +451,8 @@ class FirestoreStudentRepository(
                 _studentsFlow.value = _studentsFlow.value.map { if (it.id == studentId) updated else it }
             }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -449,10 +466,20 @@ class FirestoreStudentRepository(
 
             actions.chunked(220).forEach { chunk ->
                 val batch = firestore.batch()
+                val chunkUpdates = mutableMapOf<String, StudentModel>()
                 chunk.forEach { action ->
                     val ref = firestore.collection("students").document(action.student.id)
-                    val snapshotId = "${action.student.sessionYear.ifBlank { action.sessionEndDate }}_${nowMs}"
+                    val safeSessionKey = action.student.sessionYear
+                        .ifBlank { action.sessionEndDate }
+                        .replace(Regex("[^A-Za-z0-9_-]"), "_")
+                        .ifBlank { "session" }
+                    val snapshotId = "${safeSessionKey}_${nowMs}"
                     val historyRef = ref.collection("sessionHistory").document(snapshotId)
+                    val paidInSession = if (action.student.currentSessionPaid > 0L || action.student.sessionYear.isNotBlank()) {
+                        action.student.currentSessionPaid
+                    } else {
+                        action.student.totalPaid
+                    }
                     val historyData = mapOf(
                         "sessionYear" to action.student.sessionYear,
                         "sessionCycle" to action.student.sessionCycle,
@@ -462,7 +489,7 @@ class FirestoreStudentRepository(
                         "nextClass" to if (action.outcome == SessionEndOutcome.PROMOTE_CONTINUING || action.outcome == SessionEndOutcome.PROMOTE_WITH_BREAK) action.nextClass.trim() else "",
                         "nextSessionYear" to if (action.outcome == SessionEndOutcome.PROMOTE_CONTINUING || action.outcome == SessionEndOutcome.PROMOTE_WITH_BREAK) action.nextSessionYear.trim() else "",
                         "carryForwardDue" to action.carryForwardDue,
-                        "paidInSession" to action.student.currentSessionPaid,
+                        "paidInSession" to paidInSession,
                         "sessionEndDate" to action.sessionEndDate.trim(),
                         "endedAt" to nowMs
                     )
@@ -484,7 +511,7 @@ class FirestoreStudentRepository(
                                     "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
                                 )
                             )
-                            updatedMap[action.student.id] = action.student.copy(
+                            chunkUpdates[action.student.id] = action.student.copy(
                                 status = com.soumit.technovision.data.model.StudentStatus.ACTIVE.name,
                                 statusUpdatedAt = nowMs,
                                 studentClass = action.nextClass.trim(),
@@ -495,51 +522,54 @@ class FirestoreStudentRepository(
                             )
                         }
                         SessionEndOutcome.COMPLETE -> {
+                            // Do not overwrite previousSessionDue: sessionStartDate is not advanced,
+                            // so BillingUtils.calculateSessionDues freezes at sessionEndDate and keeps
+                            // currentSessionDue separate from previousSessionDue without double-counting.
                             batch.update(
                                 ref,
                                 mapOf(
                                     "status" to com.soumit.technovision.data.model.StudentStatus.COMPLETED.name,
                                     "statusUpdatedAt" to nowMs,
                                     "sessionEndDate" to action.sessionEndDate.trim(),
-                                    "previousSessionDue" to action.carryForwardDue,
                                     "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
                                 )
                             )
-                            updatedMap[action.student.id] = action.student.copy(
+                            chunkUpdates[action.student.id] = action.student.copy(
                                 status = com.soumit.technovision.data.model.StudentStatus.COMPLETED.name,
                                 statusUpdatedAt = nowMs,
-                                sessionEndDate = action.sessionEndDate.trim(),
-                                previousSessionDue = action.carryForwardDue
+                                sessionEndDate = action.sessionEndDate.trim()
                             )
                         }
                         SessionEndOutcome.DROP_OUT -> {
+                            // Do not overwrite previousSessionDue: BillingUtils freezes billing at dropoutDate.
                             batch.update(
                                 ref,
                                 mapOf(
                                     "status" to com.soumit.technovision.data.model.StudentStatus.DROPPED_OUT.name,
                                     "statusUpdatedAt" to nowMs,
                                     "dropoutDate" to action.sessionEndDate.trim(),
-                                    "previousSessionDue" to action.carryForwardDue,
                                     "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
                                 )
                             )
-                            updatedMap[action.student.id] = action.student.copy(
+                            chunkUpdates[action.student.id] = action.student.copy(
                                 status = com.soumit.technovision.data.model.StudentStatus.DROPPED_OUT.name,
                                 statusUpdatedAt = nowMs,
-                                dropoutDate = action.sessionEndDate.trim(),
-                                previousSessionDue = action.carryForwardDue
+                                dropoutDate = action.sessionEndDate.trim()
                             )
                         }
                     }
                 }
                 batch.commit().await()
+                chunkUpdates.values.forEach { updated ->
+                    db?.upsertStudent(updated, nowMs)
+                }
+                updatedMap.putAll(chunkUpdates)
+                _studentsFlow.value = _studentsFlow.value.map { chunkUpdates[it.id] ?: it }
             }
 
-            updatedMap.values.forEach { updated ->
-                db?.upsertStudent(updated, nowMs)
-            }
-            _studentsFlow.value = _studentsFlow.value.map { updatedMap[it.id] ?: it }
             Result.success(updatedMap.size)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -555,11 +585,17 @@ class FirestoreStudentRepository(
                 .get()
                 .await()
             val list = snap.documents.map { doc ->
+                val schoolId = doc.getString("schoolId") ?: ""
+                val resolvedSchool = if (schoolId.isNotBlank()) {
+                    schoolRepository?.resolveSchool(schoolId)?.name ?: doc.getString("school") ?: schoolId
+                } else {
+                    doc.getString("school") ?: ""
+                }
                 SessionHistoryEntry(
                     id = doc.id,
                     sessionYear = doc.getString("sessionYear") ?: "",
                     sessionCycle = doc.getString("sessionCycle") ?: "",
-                    school = doc.getString("school") ?: "",
+                    school = resolvedSchool,
                     studentClass = doc.getString("studentClass") ?: "",
                     outcome = doc.getString("outcome") ?: "",
                     nextClass = doc.getString("nextClass") ?: "",
@@ -571,6 +607,8 @@ class FirestoreStudentRepository(
                 )
             }
             Result.success(list)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

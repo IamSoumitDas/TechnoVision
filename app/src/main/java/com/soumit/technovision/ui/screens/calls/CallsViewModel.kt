@@ -392,7 +392,9 @@ class CallsViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 selectedFolderFilter = folder,
-                selectedCallStateFilter = CallStateFilter.ALL
+                selectedCallStateFilter = CallStateFilter.ALL,
+                isSelectionMode = false,
+                selectedIds = emptySet()
             )
         }
     }
@@ -417,40 +419,62 @@ class CallsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             var movedCount = 0
+            var failedCount = 0
             targets.forEach { enquiry ->
                 val result = enquiryRepository.saveEnquiry(enquiry.copy(folderName = cleanFolder))
-                if (result.isSuccess) movedCount++
+                if (result.isSuccess) movedCount++ else failedCount++
             }
             _uiState.update {
                 it.copy(
                     isLoading = false,
                     isSelectionMode = false,
                     selectedIds = emptySet(),
-                    successMessage = "Moved $movedCount contact(s) to \"$cleanFolder\""
+                    successMessage = if (failedCount == 0) {
+                        "Moved $movedCount contact(s) to \"$cleanFolder\""
+                    } else null,
+                    errorMessage = if (failedCount > 0 && movedCount > 0) {
+                        "Moved $movedCount contact(s) to \"$cleanFolder\"; failed to move $failedCount"
+                    } else if (failedCount > 0) {
+                        "Failed to move $failedCount contact(s)"
+                    } else null
                 )
             }
         }
     }
 
     fun startCallingQueue(): EnquiryModel? {
+        queueVisitedIds.clear()
         val next = getNextQueueLead(excludeId = null)
         if (next != null) {
             _uiState.update { it.copy(isQueueMode = true) }
         } else {
-            _uiState.update { it.copy(errorMessage = "No uncalled 'New' leads in current list") }
+            _uiState.update { it.copy(errorMessage = "No callable leads left in current list") }
         }
         return next
     }
 
     fun stopCallingQueue() {
+        queueVisitedIds.clear()
         _uiState.update { it.copy(isQueueMode = false) }
     }
 
+    private val queueVisitedIds = mutableSetOf<String>()
+
     fun getNextQueueLead(excludeId: String?): EnquiryModel? {
-        val list = _uiState.value.filteredEnquiries
-        return list.firstOrNull {
-            it.id != excludeId && it.status.equals("New", ignoreCase = true)
-        } ?: list.firstOrNull { it.id != excludeId }
+        if (excludeId != null) queueVisitedIds.add(excludeId)
+        val excludedStatuses = setOf("admitted", "closed", "do not call")
+        val list = _uiState.value.filteredEnquiries.filter {
+            it.id !in queueVisitedIds &&
+                it.id != excludeId &&
+                it.status.trim().lowercase() !in excludedStatuses
+        }
+        val next = list.firstOrNull {
+            it.status.equals("New", ignoreCase = true)
+        } ?: list.firstOrNull()
+        if (next != null) {
+            queueVisitedIds.add(next.id)
+        }
+        return next
     }
 
     fun setSearchQuery(query: String) {
@@ -653,6 +677,7 @@ class CallsViewModel @Inject constructor(
             } else {
                 _uiState.update {
                     it.copy(
+                        isLoading = false,
                         errorMessage = result.exceptionOrNull()?.message ?: "Failed to log call"
                     )
                 }

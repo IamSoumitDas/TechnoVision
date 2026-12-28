@@ -137,7 +137,8 @@ class FirestoreFeeRepository(
             val nowMs = now.toDate().time
             val serverNow = FieldValue.serverTimestamp()
             val receivedByUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
-            val paymentData = hashMapOf(
+            val effectiveTimestamp = payment.timestamp ?: now
+            val paymentData = hashMapOf<String, Any>(
                 "studentId" to payment.studentId,
                 "amountPaid" to payment.amountPaid,
                 "remarks" to payment.remarks,
@@ -147,32 +148,88 @@ class FirestoreFeeRepository(
                 "isDeleted" to false
             )
             val docRef = firestore.collection("fee_payments").document()
-            val batch = firestore.batch()
-            batch.set(docRef, paymentData)
+            var updatedSessionPaid = false
 
             if (payment.studentId.isNotBlank() && payment.amountPaid > 0L) {
                 val studentDocRef = firestore.collection("students").document(payment.studentId)
-                batch.update(studentDocRef, "totalPaid", FieldValue.increment(payment.amountPaid))
-                batch.update(studentDocRef, "updatedAt", serverNow)
+                updatedSessionPaid = firestore.runTransaction { tx ->
+                    val studentSnap = tx.get(studentDocRef)
+                    val shouldUpdateSession = if (studentSnap.exists()) {
+                        isPaymentInCurrentSession(studentSnap, effectiveTimestamp)
+                    } else {
+                        false
+                    }
+                    paymentData["appliedToCurrentSession"] = shouldUpdateSession
+                    tx.set(docRef, paymentData)
+                    if (studentSnap.exists()) {
+                        val currentTotal = studentSnap.getSafeLong("totalPaid", 0L)
+                        val updates = mutableMapOf<String, Any>(
+                            "totalPaid" to (currentTotal + payment.amountPaid),
+                            "updatedAt" to serverNow
+                        )
+                        if (shouldUpdateSession) {
+                            val currentSessionPaid = studentSnap.getSafeLong("currentSessionPaid", 0L)
+                            updates["currentSessionPaid"] = currentSessionPaid + payment.amountPaid
+                        }
+                        tx.update(studentDocRef, updates)
+                    }
+                    shouldUpdateSession
+                }.await()
+            } else {
+                docRef.set(paymentData).await()
             }
 
-            batch.commit().await()
-
             // Save in local SQLite
-            val savedPayment = payment.copy(id = docRef.id, timestamp = payment.timestamp ?: now)
+            val savedPayment = payment.copy(id = docRef.id, timestamp = effectiveTimestamp)
             db?.upsertFeePayment(savedPayment, nowMs)
             _feePaymentsFlow.value = (listOf(savedPayment) + _feePaymentsFlow.value.filter { it.id != savedPayment.id })
                 .sortedByDescending { it.timestamp?.seconds ?: 0L }
 
-            // Update student totalPaid in local SQLite
+            // Update student totalPaid (and currentSessionPaid when in a tracked session) in local SQLite
             val student = db?.getStudent(payment.studentId)
             if (student != null) {
-                db?.upsertStudent(student.copy(totalPaid = student.totalPaid + payment.amountPaid), nowMs, forceTotalPaid = true)
+                val updatedStudent = student.copy(
+                    totalPaid = student.totalPaid + payment.amountPaid,
+                    currentSessionPaid = if (updatedSessionPaid) {
+                        student.currentSessionPaid + payment.amountPaid
+                    } else {
+                        student.currentSessionPaid
+                    }
+                )
+                db?.upsertStudent(updatedStudent, nowMs, forceTotalPaid = true)
             }
 
             Result.success(docRef.id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    private data class DeleteTxResult(
+        val studentId: String,
+        val amountPaid: Long,
+        val newTotalPaid: Long?,
+        val newCurrentSessionPaid: Long?
+    )
+
+    private fun isPaymentInCurrentSession(
+        studentSnap: com.google.firebase.firestore.DocumentSnapshot,
+        paymentTs: Timestamp?
+    ): Boolean {
+        val sessionYear = studentSnap.getString("sessionYear").orEmpty()
+        if (sessionYear.isBlank()) return false
+        val sessionStartYm = com.soumit.technovision.util.BillingUtils.parseYearMonth(
+            studentSnap.getString("sessionStartDate").orEmpty()
+        )
+        return if (sessionStartYm != null && paymentTs != null) {
+            val cal = java.util.Calendar.getInstance().apply { time = paymentTs.toDate() }
+            val payIdx = cal.get(java.util.Calendar.YEAR) * 12 + (cal.get(java.util.Calendar.MONTH) + 1)
+            val startIdx = sessionStartYm.first * 12 + sessionStartYm.second
+            payIdx >= startIdx
+        } else {
+            true
         }
     }
 
@@ -183,60 +240,76 @@ class FirestoreFeeRepository(
         return try {
             val nowMs = System.currentTimeMillis()
             val serverNow = FieldValue.serverTimestamp()
-            val localPayment = db?.getFeePayment(paymentId)
-            val studentId: String
-            val amountPaid: Long
-            if (localPayment != null) {
-                studentId = localPayment.studentId
-                amountPaid = localPayment.amountPaid
-            } else {
-                val paymentDoc = firestore.collection("fee_payments").document(paymentId).get().await()
-                studentId = paymentDoc.getString("studentId").orEmpty()
-                amountPaid = paymentDoc.getLong("amountPaid") ?: 0L
-            }
-
             val purgeAt = Timestamp(Date(nowMs + 30L * 24 * 60 * 60 * 1000)) // 30 days tombstone
             val paymentTombstone = mapOf("isDeleted" to true, "updatedAt" to serverNow, "purgeAt" to purgeAt)
-            val batch = firestore.batch()
-            batch.set(
-                firestore.collection("fee_payments").document(paymentId),
-                paymentTombstone,
-                com.google.firebase.firestore.SetOptions.merge()
-            )
+            val paymentRef = firestore.collection("fee_payments").document(paymentId)
 
-            if (studentId.isNotBlank() && amountPaid > 0L) {
-                val studentDocRef = firestore.collection("students").document(studentId)
-                batch.update(studentDocRef, "totalPaid", FieldValue.increment(-amountPaid))
-                batch.update(studentDocRef, "updatedAt", serverNow)
-            }
-
-            try {
-                batch.commit().await()
-            } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
-                if (e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.NOT_FOUND) {
-                    // Student document may have already been purged; still soft-delete the payment
-                    firestore.collection("fee_payments").document(paymentId)
-                        .set(paymentTombstone, com.google.firebase.firestore.SetOptions.merge())
-                        .await()
-                } else {
-                    throw e
+            val txResult = firestore.runTransaction { tx ->
+                val paymentSnap = tx.get(paymentRef)
+                if (!paymentSnap.exists() || paymentSnap.getBoolean("isDeleted") == true) {
+                    return@runTransaction null
                 }
-            }
+                val studentId = paymentSnap.getString("studentId").orEmpty()
+                val amountPaid = paymentSnap.getSafeLong("amountPaid", 0L)
+                val paymentTs = paymentSnap.getTimestamp("timestamp")
+                val recordedFlag = paymentSnap.getBoolean("appliedToCurrentSession")
+
+                val studentSnap = if (studentId.isNotBlank() && amountPaid > 0L) {
+                    tx.get(firestore.collection("students").document(studentId))
+                } else {
+                    null
+                }
+
+                tx.set(paymentRef, paymentTombstone, com.google.firebase.firestore.SetOptions.merge())
+
+                var newTotal: Long? = null
+                var newSessionPaid: Long? = null
+                if (studentSnap != null && studentSnap.exists() && amountPaid > 0L) {
+                    val curTotal = studentSnap.getSafeLong("totalPaid", 0L)
+                    newTotal = (curTotal - amountPaid).coerceAtLeast(0L)
+                    val updates = mutableMapOf<String, Any>(
+                        "totalPaid" to newTotal,
+                        "updatedAt" to serverNow
+                    )
+                    val shouldDecrementSession = recordedFlag
+                        ?: isPaymentInCurrentSession(studentSnap, paymentTs)
+                    if (shouldDecrementSession && studentSnap.getString("sessionYear").orEmpty().isNotBlank()) {
+                        val curSessionPaid = studentSnap.getSafeLong("currentSessionPaid", 0L)
+                        newSessionPaid = (curSessionPaid - amountPaid).coerceAtLeast(0L)
+                        updates["currentSessionPaid"] = newSessionPaid
+                    }
+                    tx.update(studentSnap.reference, updates)
+                }
+
+                DeleteTxResult(
+                    studentId = studentId,
+                    amountPaid = amountPaid,
+                    newTotalPaid = newTotal,
+                    newCurrentSessionPaid = newSessionPaid
+                )
+            }.await()
 
             // Update local SQLite
             db?.markFeePaymentDeleted(paymentId, nowMs)
             _feePaymentsFlow.value = _feePaymentsFlow.value.filter { it.id != paymentId }
 
-            val student = db?.getStudent(studentId)
-            if (student != null) {
-                db?.upsertStudent(
-                    student.copy(totalPaid = (student.totalPaid - amountPaid).coerceAtLeast(0L)),
-                    nowMs,
-                    forceTotalPaid = true
-                )
+            if (txResult != null && txResult.studentId.isNotBlank()) {
+                val student = db?.getStudent(txResult.studentId)
+                if (student != null) {
+                    db?.upsertStudent(
+                        student.copy(
+                            totalPaid = txResult.newTotalPaid ?: (student.totalPaid - txResult.amountPaid).coerceAtLeast(0L),
+                            currentSessionPaid = txResult.newCurrentSessionPaid ?: student.currentSessionPaid
+                        ),
+                        nowMs,
+                        forceTotalPaid = true
+                    )
+                }
             }
 
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -260,7 +333,9 @@ class FirestoreFeeRepository(
                 return Result.success(Unit)
             }
 
-            val paymentsSnapshot = firestore.collection("fee_payments").get().await()
+            val paymentsSnapshot = firestore.collection("fee_payments")
+                .get(com.google.firebase.firestore.Source.SERVER)
+                .await()
             val studentSums = mutableMapOf<String, Long>()
             for (doc in paymentsSnapshot.documents) {
                 if (doc.getBoolean("isDeleted") == true) continue
@@ -269,7 +344,9 @@ class FirestoreFeeRepository(
                 studentSums[sId] = (studentSums[sId] ?: 0L) + amt
             }
 
-            val studentsSnapshot = firestore.collection("students").get().await()
+            val studentsSnapshot = firestore.collection("students")
+                .get(com.google.firebase.firestore.Source.SERVER)
+                .await()
             if (studentsSnapshot.isEmpty) {
                 db?.setMigrationDone("sync_total_paid")
                 return Result.success(Unit)
@@ -279,6 +356,7 @@ class FirestoreFeeRepository(
             var operationCount = 0
             val nowMs = System.currentTimeMillis()
             val serverNow = FieldValue.serverTimestamp()
+            val pendingLocalUpdates = mutableListOf<Pair<String, Long>>()
 
             for (doc in studentsSnapshot.documents) {
                 if (doc.getBoolean("isDeleted") == true) continue
@@ -292,12 +370,7 @@ class FirestoreFeeRepository(
                     }
                     batches.last().update(doc.reference, mapOf("totalPaid" to correctTotal, "updatedAt" to serverNow))
                     operationCount++
-
-                    // Also immediately update local Room database
-                    val studentInLocal = db?.getStudent(doc.id)
-                    if (studentInLocal != null) {
-                        db?.upsertStudent(studentInLocal.copy(totalPaid = correctTotal), nowMs, forceTotalPaid = true)
-                    }
+                    pendingLocalUpdates.add(doc.id to correctTotal)
                 }
             }
 
@@ -306,8 +379,17 @@ class FirestoreFeeRepository(
                     b.commit().await()
                 }
             }
+
+            for ((studentId, correctTotal) in pendingLocalUpdates) {
+                val studentInLocal = db?.getStudent(studentId)
+                if (studentInLocal != null) {
+                    db?.upsertStudent(studentInLocal.copy(totalPaid = correctTotal), nowMs, forceTotalPaid = true)
+                }
+            }
             db?.setMigrationDone("sync_total_paid")
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

@@ -101,7 +101,7 @@ class ManageStaffViewModel @javax.inject.Inject constructor(
             )
 
             result.fold(
-                onSuccess = {
+                onSuccess = { uid ->
                     _uiState.update {
                         it.copy(
                             isSaving = false,
@@ -110,7 +110,8 @@ class ManageStaffViewModel @javax.inject.Inject constructor(
                     }
                     auditLogRepository.log(
                         action = com.soumit.technovision.data.model.AuditAction.STAFF_ADD,
-                        meta = mapOf("role" to role)
+                        targetId = uid,
+                        meta = mapOf("role" to role.trim())
                     )
                     onSuccess()
                 },
@@ -158,7 +159,7 @@ class ManageStaffViewModel @javax.inject.Inject constructor(
                     auditLogRepository.log(
                         action = com.soumit.technovision.data.model.AuditAction.STAFF_EDIT,
                         targetId = id,
-                        meta = mapOf("role" to role)
+                        meta = mapOf("role" to role.trim())
                     )
                     onSuccess()
                 },

@@ -117,6 +117,7 @@ fun AuthContent(
                 OutlinedTextField(
                     value = uiState.email,
                     onValueChange = onEmailChange,
+                    enabled = !uiState.isLoading,
                     label = { Text(stringResource(R.string.auth_email_label)) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
@@ -135,6 +136,7 @@ fun AuthContent(
                 OutlinedTextField(
                     value = uiState.password,
                     onValueChange = onPasswordChange,
+                    enabled = !uiState.isLoading,
                     label = { Text(stringResource(R.string.auth_password_label)) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
@@ -144,12 +146,15 @@ fun AuthContent(
                         imeAction = ImeAction.Done
                     ),
                     keyboardActions = KeyboardActions(
-                        onDone = { onLogin() }
+                        onDone = { if (!uiState.isLoading) onLogin() }
                     ),
                     trailingIcon = {
                         val image = if (uiState.passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
                         val description = if (uiState.passwordVisible) stringResource(R.string.auth_hide_password) else stringResource(R.string.auth_show_password)
-                        IconButton(onClick = onTogglePasswordVisibility) {
+                        IconButton(
+                            onClick = onTogglePasswordVisibility,
+                            enabled = !uiState.isLoading
+                        ) {
                             Icon(imageVector = image, contentDescription = description)
                         }
                     },
@@ -166,12 +171,13 @@ fun AuthContent(
                 ) {
                     TextButton(
                         onClick = onForgotPassword,
+                        enabled = !uiState.isLoading,
                         modifier = Modifier
                     ) {
                         Text(
                             text = stringResource(R.string.auth_forgot_password),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = if (uiState.isLoading) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                         )
                     }
                 }

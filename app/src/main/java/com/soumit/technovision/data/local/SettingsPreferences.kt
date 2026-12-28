@@ -99,14 +99,22 @@ class SettingsPreferences @Inject constructor(
     }
 
     fun setCachedUserRole(userId: String, role: String) {
+        val previousUid = prefs.getString(KEY_CACHED_UID, null)
         prefs.edit {
+            if (previousUid != userId) {
+                remove(KEY_CACHED_NAME)
+            }
             putString(KEY_CACHED_UID, userId)
             putString(KEY_CACHED_ROLE, role)
         }
     }
 
     fun setCachedUserName(userId: String, name: String) {
+        val previousUid = prefs.getString(KEY_CACHED_UID, null)
         prefs.edit {
+            if (previousUid != userId) {
+                remove(KEY_CACHED_ROLE)
+            }
             putString(KEY_CACHED_UID, userId)
             putString(KEY_CACHED_NAME, name)
         }

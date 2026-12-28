@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.work.*
 import com.soumit.technovision.TechnoVisionApplication
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -26,31 +27,32 @@ class DeltaSyncWorker(
         Log.d(TAG, "Starting background sync check via WorkManager...")
 
         try {
-            val lastStudentsSync = localDb.getLastSyncTime("students")
-            val isStale = (System.currentTimeMillis() - lastStudentsSync) >= PERIODIC_STALE_MS
-            if (lastStudentsSync == 0L || isStale) {
-                val studentsResult = syncManager.syncStudents(force = false)
-                val feesResult = syncManager.syncFees(force = false)
-                val attendanceResult = syncManager.syncAttendance(force = false)
-                val teacherAttendanceResult = syncManager.syncTeacherAttendance(force = false)
-                val enquiriesResult = syncManager.syncEnquiries(force = false)
-                val callLogsResult = syncManager.syncCallLogs(force = false)
+            val now = System.currentTimeMillis()
+            val forceRetry = runAttemptCount > 0
 
-                val anyFailed = studentsResult.isFailure ||
-                    feesResult.isFailure ||
-                    attendanceResult.isFailure ||
-                    teacherAttendanceResult.isFailure ||
-                    enquiriesResult.isFailure ||
-                    callLogsResult.isFailure
+            suspend fun isCollectionStale(collection: String): Boolean {
+                val lastSync = localDb.getLastSyncTime(collection)
+                return lastSync <= 0L || now < lastSync || (now - lastSync) >= PERIODIC_STALE_MS
+            }
 
-                if (anyFailed) {
-                    Log.w(TAG, "One or more delta sync operations failed during WorkManager run.")
-                    return@withContext Result.retry()
-                }
+            val results = mutableListOf<kotlin.Result<Int>>()
+            if (isCollectionStale("schools")) results.add(syncManager.syncSchools(force = forceRetry))
+            if (isCollectionStale("students")) results.add(syncManager.syncStudents(force = forceRetry))
+            if (isCollectionStale("fee_payments")) results.add(syncManager.syncFees(force = forceRetry))
+            if (isCollectionStale("attendance")) results.add(syncManager.syncAttendance(force = forceRetry))
+            if (isCollectionStale("teacher_attendance")) results.add(syncManager.syncTeacherAttendance(force = forceRetry))
+            if (isCollectionStale("enquiries")) results.add(syncManager.syncEnquiries(force = forceRetry))
+            if (isCollectionStale("call_logs")) results.add(syncManager.syncCallLogs(force = forceRetry))
+
+            if (results.any { it.isFailure }) {
+                Log.w(TAG, "One or more delta sync operations failed during WorkManager run.")
+                return@withContext Result.retry()
             }
 
             Log.d(TAG, "Background sync check completed successfully.")
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Error executing background sync check: ${e.localizedMessage}", e)
             Result.retry()

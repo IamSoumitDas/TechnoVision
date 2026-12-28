@@ -1007,37 +1007,40 @@ fun BirthdayStudentCard(
             }
 
             // Quick Actions: Themed WhatsApp & Call buttons
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilledTonalIconButton(
-                    onClick = onWhatsApp,
-                    modifier = Modifier
-                        .size(36.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Chat,
-                        contentDescription = "Send WhatsApp Wish",
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+            val hasPhone = item.student.phone.isNotBlank() || item.student.altPhone.isNotBlank()
+            if (hasPhone) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilledTonalIconButton(
+                        onClick = onWhatsApp,
+                        modifier = Modifier
+                            .size(36.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Chat,
+                            contentDescription = "Send WhatsApp Wish",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
 
-                FilledTonalIconButton(
-                    onClick = onCall,
-                    modifier = Modifier
-                        .size(36.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Call,
-                        contentDescription = "Call Student",
-                        modifier = Modifier.size(18.dp)
-                    )
+                    FilledTonalIconButton(
+                        onClick = onCall,
+                        modifier = Modifier
+                            .size(36.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Call,
+                            contentDescription = "Call Student",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }

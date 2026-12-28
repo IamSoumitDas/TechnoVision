@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -29,6 +30,8 @@ data class PaymentsUiState(
     val currentUserRole: String = "",
     val expectedTotalFees: Long = 0L,
     val totalPaid: Long = 0L,
+    val paidInSession: Long = 0L,
+    val previousSessionDue: Long = 0L,
     val amountPaid: String = "",
     val selectedMethod: String = "Cash",
     val remarks: String = "",
@@ -46,7 +49,7 @@ data class PaymentsUiState(
     val filteredStudents: List<StudentModel> = emptyList()
 ) {
     val balanceDue: Long
-        get() = expectedTotalFees - totalPaid
+        get() = (expectedTotalFees - paidInSession + previousSessionDue).coerceAtLeast(0L)
 }
 
 @dagger.hilt.android.lifecycle.HiltViewModel
@@ -139,20 +142,45 @@ class PaymentsViewModel @javax.inject.Inject constructor(
                 }
                 .collect { list ->
                     isStudentsLoaded = true
-                    _uiState.update { state ->
+                    val prevSelectedId = _uiState.value.selectedStudent?.id
+                    val updatedState = _uiState.updateAndGet { state ->
                         val currentSelected = state.selectedStudent
                         val updatedSelected = if (currentSelected != null) {
                             list.find { it.id == currentSelected.id }
                         } else null
-                        val newExpected = if (updatedSelected != null) {
-                            BillingUtils.calculateBillingMonths(updatedSelected.admissionDate, updatedSelected.monthlyInstallment).second
-                        } else state.expectedTotalFees
-                        state.copy(
-                            studentList = list,
-                            selectedStudent = updatedSelected,
-                            expectedTotalFees = newExpected,
-                            filteredStudents = filterStudentsList(list, state.searchQuery)
-                        )
+                        val disappeared = currentSelected != null && updatedSelected == null
+                        if (updatedSelected != null) {
+                            val dues = BillingUtils.calculateSessionDues(updatedSelected)
+                            val effectivePaidInSession = if (updatedSelected.sessionYear.isNotBlank()) {
+                                dues.paidInSession
+                            } else {
+                                if (state.totalPaid > 0L) state.totalPaid else updatedSelected.totalPaid
+                            }
+                            state.copy(
+                                studentList = list,
+                                selectedStudent = updatedSelected,
+                                expectedTotalFees = dues.expectedSessionFee,
+                                paidInSession = effectivePaidInSession,
+                                previousSessionDue = dues.previousSessionDue,
+                                filteredStudents = filterStudentsList(list, state.searchQuery)
+                            )
+                        } else {
+                            state.copy(
+                                studentList = list,
+                                selectedStudent = null,
+                                expectedTotalFees = if (disappeared) 0L else state.expectedTotalFees,
+                                totalPaid = if (disappeared) 0L else state.totalPaid,
+                                paidInSession = if (disappeared) 0L else state.paidInSession,
+                                previousSessionDue = if (disappeared) 0L else state.previousSessionDue,
+                                amountPaid = if (disappeared) "" else state.amountPaid,
+                                paymentHistory = if (disappeared) emptyList() else state.paymentHistory,
+                                filteredStudents = filterStudentsList(list, state.searchQuery)
+                            )
+                        }
+                    }
+                    if (prevSelectedId != null && updatedState.selectedStudent == null) {
+                        paymentsJob?.cancel()
+                        paymentsJob = null
                     }
                     checkReady()
                 }
@@ -178,6 +206,8 @@ class PaymentsViewModel @javax.inject.Inject constructor(
                 selectedStudent = null,
                 expectedTotalFees = 0L,
                 totalPaid = 0L,
+                paidInSession = 0L,
+                previousSessionDue = 0L,
                 amountPaid = "",
                 paymentHistory = emptyList()
             )
@@ -185,13 +215,15 @@ class PaymentsViewModel @javax.inject.Inject constructor(
     }
 
     fun onSelectStudent(student: StudentModel) {
-        val (_, expected) = BillingUtils.calculateBillingMonths(student.admissionDate, student.monthlyInstallment)
-        val initialAmount = if (expected <= 0L) "" else student.monthlyInstallment.toString()
+        val dues = BillingUtils.calculateSessionDues(student)
+        val initialAmount = if (dues.totalDue <= 0L) "" else student.monthlyInstallment.toString()
         _uiState.update {
             it.copy(
                 selectedStudent = student,
                 amountPaid = initialAmount,
-                expectedTotalFees = expected,
+                expectedTotalFees = dues.expectedSessionFee,
+                paidInSession = dues.paidInSession,
+                previousSessionDue = dues.previousSessionDue,
                 paymentHistory = emptyList(),
                 totalPaid = 0L
             )
@@ -212,10 +244,17 @@ class PaymentsViewModel @javax.inject.Inject constructor(
                         )
                     }
                     val sum = resolved.sumOf { it.amountPaid }
-                    _uiState.update {
-                        it.copy(
+                    _uiState.update { state ->
+                        val activeStudent = state.selectedStudent
+                        val effectivePaidInSession = if (activeStudent != null && activeStudent.sessionYear.isNotBlank()) {
+                            activeStudent.currentSessionPaid
+                        } else {
+                            sum
+                        }
+                        state.copy(
                             paymentHistory = resolved,
-                            totalPaid = sum
+                            totalPaid = sum,
+                            paidInSession = effectivePaidInSession
                         )
                     }
                 }

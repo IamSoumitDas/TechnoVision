@@ -36,10 +36,11 @@ data class AttendanceRecordUiState(
 
     val teacherSummaries: List<TeacherSummary>
         get() {
-            val byTeacher = verifiedRequests.groupBy {
-                userMap[it.teacherId] ?: "Faculty Member"
-            }
-            return byTeacher.map { (name, list) ->
+            val byTeacher = verifiedRequests.groupBy { it.teacherId }
+            return byTeacher.map { (teacherId, list) ->
+                val name = userMap[teacherId]
+                    ?: userMap[teacherId.lowercase()]
+                    ?: "Faculty Member"
                 val monthList = list.filter { req ->
                     val parsed = AttendanceUtils.parseRecordDate(req.date)
                     if (parsed != null) {
@@ -58,7 +59,9 @@ data class AttendanceRecordUiState(
                     monthHours = monthHours,
                     allTimeHours = allTimeHours
                 )
-            }.sortedByDescending { it.monthClassesCount }
+            }
+            .filter { it.monthClassesCount > 0 }
+            .sortedByDescending { it.monthClassesCount }
         }
 }
 

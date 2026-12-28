@@ -6,8 +6,8 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="sharedpref" path="technovision_settings.xml" />
+    <exclude domain="database" path="technovision_room.db" />
+    <exclude domain="database" path="technovision_room.db-shm" />
+    <exclude domain="database" path="technovision_room.db-wal" />
 </full-backup-content>

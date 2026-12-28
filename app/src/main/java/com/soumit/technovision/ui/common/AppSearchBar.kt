@@ -74,7 +74,7 @@ fun TopBarSearchAction(
 ) {
     if (isSearchActive) {
         IconButton(onClick = {
-            if (query.isNotBlank()) {
+            if (query.isNotEmpty()) {
                 onQueryChange("")
             } else {
                 onSearchActiveChange(false)

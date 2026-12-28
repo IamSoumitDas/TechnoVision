@@ -61,6 +61,9 @@ object ApkInstaller {
     }
 
     suspend fun installApk(context: Context, apkFile: File): Result<InstallLaunchMode> {
+        if (!apkFile.exists() || apkFile.length() <= 0L) {
+            return Result.failure(IllegalArgumentException("Downloaded APK file is missing or empty."))
+        }
         val appContext = context.applicationContext
         val sessionResult = withContext(Dispatchers.IO) {
             installViaSession(appContext, apkFile)

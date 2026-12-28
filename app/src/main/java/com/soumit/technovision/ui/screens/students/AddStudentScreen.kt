@@ -41,13 +41,14 @@ fun AddStudentScreen(
     initialPhone: String = "",
     initialCourse: String = "",
     enquiryId: String? = null,
+    initialSchool: String = "",
     viewModel: AddStudentViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(initialName, initialPhone, initialCourse, enquiryId) {
-        if (initialName.isNotBlank() || initialPhone.isNotBlank() || initialCourse.isNotBlank() || enquiryId != null) {
-            viewModel.prefill(initialName, initialPhone, initialCourse, enquiryId)
+    LaunchedEffect(initialName, initialPhone, initialCourse, enquiryId, initialSchool) {
+        if (initialName.isNotBlank() || initialPhone.isNotBlank() || initialCourse.isNotBlank() || enquiryId != null || initialSchool.isNotBlank()) {
+            viewModel.prefill(initialName, initialPhone, initialCourse, enquiryId, initialSchool)
         }
     }
 

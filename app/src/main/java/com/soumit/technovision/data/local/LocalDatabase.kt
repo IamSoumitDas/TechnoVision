@@ -1,6 +1,7 @@
 package com.soumit.technovision.data.local
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.google.firebase.Timestamp
 import com.soumit.technovision.data.local.room.*
 import com.soumit.technovision.data.model.AttendanceRecordModel
@@ -213,17 +214,21 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
     }
 
     suspend fun getLastSyncCursor(collection: String): Timestamp? = withContext(Dispatchers.IO) {
-        val sec = appDb.syncMetadataDao().getLastSyncTime("${collection}_cursor_sec")
-        val nano = appDb.syncMetadataDao().getLastSyncTime("${collection}_cursor_nano") ?: 0L
-        when {
-            sec != null && sec > 0L -> Timestamp(sec, nano.toInt().coerceIn(0, 999_999_999))
-            else -> null
+        appDb.withTransaction {
+            val sec = appDb.syncMetadataDao().getLastSyncTime("${collection}_cursor_sec")
+            val nano = appDb.syncMetadataDao().getLastSyncTime("${collection}_cursor_nano") ?: 0L
+            when {
+                sec != null && sec >= 0L -> Timestamp(sec, nano.toInt().coerceIn(0, 999_999_999))
+                else -> null
+            }
         }
     }
 
     suspend fun setLastSyncCursor(collection: String, cursor: Timestamp) = withContext(Dispatchers.IO) {
-        appDb.syncMetadataDao().setLastSyncTime(SyncMetadataEntity("${collection}_cursor_sec", cursor.seconds))
-        appDb.syncMetadataDao().setLastSyncTime(SyncMetadataEntity("${collection}_cursor_nano", cursor.nanoseconds.toLong()))
+        appDb.withTransaction {
+            appDb.syncMetadataDao().setLastSyncTime(SyncMetadataEntity("${collection}_cursor_sec", cursor.seconds))
+            appDb.syncMetadataDao().setLastSyncTime(SyncMetadataEntity("${collection}_cursor_nano", cursor.nanoseconds.toLong()))
+        }
     }
 
     suspend fun isMigrationDone(key: String): Boolean {
@@ -249,37 +254,46 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
         updatedAt: Long = System.currentTimeMillis(),
         forceTotalPaid: Boolean = false
     ) = withContext(Dispatchers.IO) {
-        val existing = getStudent(student.id)
-        val finalTotalPaid = if (forceTotalPaid) {
-            student.totalPaid
-        } else {
-            maxOf(student.totalPaid, existing?.totalPaid ?: 0L)
+        val finalStudent = appDb.withTransaction {
+            val existing = appDb.studentDao().getStudent(student.id)
+            val finalTotalPaid = if (forceTotalPaid) {
+                student.totalPaid
+            } else {
+                maxOf(student.totalPaid, existing?.totalPaid ?: 0L)
+            }
+            val resolved = student.copy(totalPaid = finalTotalPaid)
+            val entity = studentToEntity(resolved, updatedAt)
+            appDb.studentDao().upsert(entity)
+            resolved
         }
-        val finalStudent = student.copy(totalPaid = finalTotalPaid)
         studentCache[finalStudent.id] = Pair(updatedAt, finalStudent)
-        val entity = studentToEntity(finalStudent, updatedAt)
-        appDb.studentDao().upsert(entity)
     }
 
     suspend fun upsertStudentsBatch(
         students: List<Pair<StudentModel, Long>>,
         forceTotalPaid: Boolean = false
     ) = withContext(Dispatchers.IO) {
-        val existingStudents = appDb.studentDao().getAllStudents().associateBy { it.id }
-        val entities = students.map { (student, updatedAt) ->
-            val existing = existingStudents[student.id]
-            val currentTotalPaid = existing?.totalPaid ?: 0L
-            val finalTotalPaid = if (forceTotalPaid) student.totalPaid else maxOf(student.totalPaid, currentTotalPaid)
-            val finalStudent = student.copy(totalPaid = finalTotalPaid)
-            studentCache[finalStudent.id] = Pair(updatedAt, finalStudent)
-            studentToEntity(finalStudent, updatedAt)
+        val cachedUpdates = mutableListOf<Pair<String, Pair<Long, StudentModel>>>()
+        appDb.withTransaction {
+            val existingStudents = appDb.studentDao().getAllStudents().associateBy { it.id }
+            val entities = students.map { (student, updatedAt) ->
+                val existing = existingStudents[student.id]
+                val currentTotalPaid = existing?.totalPaid ?: 0L
+                val finalTotalPaid = if (forceTotalPaid) student.totalPaid else maxOf(student.totalPaid, currentTotalPaid)
+                val finalStudent = student.copy(totalPaid = finalTotalPaid)
+                cachedUpdates.add(finalStudent.id to Pair(updatedAt, finalStudent))
+                studentToEntity(finalStudent, updatedAt)
+            }
+            entities.chunked(100).forEach { appDb.studentDao().upsertAll(it) }
         }
-        entities.chunked(100).forEach { appDb.studentDao().upsertAll(it) }
+        cachedUpdates.forEach { (id, entry) ->
+            studentCache[id] = entry
+        }
     }
 
     suspend fun markStudentDeleted(studentId: String, updatedAt: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
-        studentCache.remove(studentId)
         appDb.studentDao().markDeleted(studentId, updatedAt)
+        studentCache.remove(studentId)
     }
 
     // --- Fee Payments Operations ---
@@ -297,22 +311,24 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
     }
 
     suspend fun upsertFeePayment(payment: FeePaymentModel, updatedAt: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
-        feePaymentCache[payment.id] = Pair(updatedAt, payment)
         val entity = feePaymentToEntity(payment, updatedAt)
         appDb.feePaymentDao().upsert(entity)
+        feePaymentCache[payment.id] = Pair(updatedAt, payment)
     }
 
     suspend fun upsertFeePaymentsBatch(payments: List<Pair<FeePaymentModel, Long>>) = withContext(Dispatchers.IO) {
-        val entities = payments.map { (payment, updatedAt) ->
-            feePaymentCache[payment.id] = Pair(updatedAt, payment)
-            feePaymentToEntity(payment, updatedAt)
+        val entities = payments.map { (payment, updatedAt) -> feePaymentToEntity(payment, updatedAt) }
+        appDb.withTransaction {
+            entities.chunked(100).forEach { appDb.feePaymentDao().upsertAll(it) }
         }
-        entities.chunked(100).forEach { appDb.feePaymentDao().upsertAll(it) }
+        payments.forEach { (payment, updatedAt) ->
+            feePaymentCache[payment.id] = Pair(updatedAt, payment)
+        }
     }
 
     suspend fun markFeePaymentDeleted(paymentId: String, updatedAt: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
-        feePaymentCache.remove(paymentId)
         appDb.feePaymentDao().markDeleted(paymentId, updatedAt)
+        feePaymentCache.remove(paymentId)
     }
 
     // --- Attendance Operations ---
@@ -341,22 +357,24 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
     }
 
     suspend fun upsertAttendanceRecord(record: AttendanceRecordModel, updatedAt: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
-        attendanceCache[record.id] = Pair(updatedAt, record)
         val entity = attendanceToEntity(record, updatedAt)
         appDb.attendanceDao().upsert(entity)
+        attendanceCache[record.id] = Pair(updatedAt, record)
     }
 
     suspend fun upsertAttendanceBatch(records: List<Pair<AttendanceRecordModel, Long>>) = withContext(Dispatchers.IO) {
-        val entities = records.map { (record, updatedAt) ->
-            attendanceCache[record.id] = Pair(updatedAt, record)
-            attendanceToEntity(record, updatedAt)
+        val entities = records.map { (record, updatedAt) -> attendanceToEntity(record, updatedAt) }
+        appDb.withTransaction {
+            entities.chunked(100).forEach { appDb.attendanceDao().upsertAll(it) }
         }
-        entities.chunked(100).forEach { appDb.attendanceDao().upsertAll(it) }
+        records.forEach { (record, updatedAt) ->
+            attendanceCache[record.id] = Pair(updatedAt, record)
+        }
     }
 
     suspend fun markAttendanceDeleted(id: String, updatedAt: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
-        attendanceCache.remove(id)
         appDb.attendanceDao().markDeleted(id, updatedAt)
+        attendanceCache.remove(id)
     }
 
     // --- Teacher Attendance Operations ---
@@ -380,27 +398,29 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
     }
 
     suspend fun upsertTeacherAttendance(req: TeacherAttendanceRequestModel, updatedAt: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
-        teacherAttendanceCache[req.id] = Pair(updatedAt, req)
         val entity = teacherAttendanceToEntity(req, updatedAt)
         appDb.teacherAttendanceDao().upsert(entity)
+        teacherAttendanceCache[req.id] = Pair(updatedAt, req)
     }
 
     suspend fun upsertTeacherAttendanceBatch(records: List<Pair<TeacherAttendanceRequestModel, Long>>) = withContext(Dispatchers.IO) {
-        val entities = records.map { (req, updatedAt) ->
-            teacherAttendanceCache[req.id] = Pair(updatedAt, req)
-            teacherAttendanceToEntity(req, updatedAt)
+        val entities = records.map { (req, updatedAt) -> teacherAttendanceToEntity(req, updatedAt) }
+        appDb.withTransaction {
+            entities.chunked(100).forEach { appDb.teacherAttendanceDao().upsertAll(it) }
         }
-        entities.chunked(100).forEach { appDb.teacherAttendanceDao().upsertAll(it) }
+        records.forEach { (req, updatedAt) ->
+            teacherAttendanceCache[req.id] = Pair(updatedAt, req)
+        }
     }
 
     suspend fun markTeacherAttendanceDeleted(id: String, updatedAt: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
-        teacherAttendanceCache.remove(id)
         appDb.teacherAttendanceDao().markDeleted(id, updatedAt)
+        teacherAttendanceCache.remove(id)
     }
 
     suspend fun deleteTeacherAttendancePermanently(id: String) = withContext(Dispatchers.IO) {
-        teacherAttendanceCache.remove(id)
         appDb.teacherAttendanceDao().deletePermanently(id)
+        teacherAttendanceCache.remove(id)
     }
 
     // --- Entity Converters ---
@@ -444,7 +464,7 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
     }
 
     private fun feePaymentToEntity(payment: FeePaymentModel, updatedAt: Long): FeePaymentEntity {
-        val timeMillis = payment.timestamp?.toDate()?.time ?: System.currentTimeMillis()
+        val timeMillis = payment.timestamp?.toDate()?.time ?: 0L
         return FeePaymentEntity(
             id = payment.id,
             studentId = payment.studentId,
@@ -460,7 +480,7 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
     }
 
     private fun attendanceToEntity(record: AttendanceRecordModel, updatedAt: Long): AttendanceEntity {
-        val timeMillis = record.timestamp?.toDate()?.time ?: System.currentTimeMillis()
+        val timeMillis = record.timestamp?.toDate()?.time ?: 0L
         return AttendanceEntity(
             id = record.id,
             date = record.date,
@@ -481,7 +501,7 @@ class LocalDatabase private constructor(private val appDb: AppDatabase) {
     }
 
     private fun teacherAttendanceToEntity(req: TeacherAttendanceRequestModel, updatedAt: Long): TeacherAttendanceEntity {
-        val timeMillis = req.timestamp?.toDate()?.time ?: System.currentTimeMillis()
+        val timeMillis = req.timestamp?.toDate()?.time ?: 0L
         return TeacherAttendanceEntity(
             id = req.id,
             teacherId = req.teacherId,

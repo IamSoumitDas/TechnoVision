@@ -105,12 +105,39 @@ class AddStudentViewModel @Inject constructor(
 
     fun clearErrorMessage() = _uiState.update { it.copy(errorMessage = null) }
 
-    fun prefill(name: String, phone: String, course: String, enquiryId: String? = null) {
+    fun prefill(
+        name: String,
+        phone: String,
+        course: String,
+        enquiryId: String? = null,
+        initialSchool: String = ""
+    ) {
+        val romanClasses = mapOf(
+            "1" to "I", "2" to "II", "3" to "III", "4" to "IV",
+            "5" to "V", "6" to "VI", "7" to "VII", "8" to "VIII",
+            "9" to "IX", "10" to "X", "11" to "XI", "12" to "XII"
+        )
+        val trimmedCourse = course.trim()
+        val mappedClass = Regex("^class\\s+(\\d{1,2})\\b.*", RegexOption.IGNORE_CASE)
+            .find(trimmedCourse)
+            ?.groupValues?.getOrNull(1)
+            ?.let { romanClasses[it] }
+            ?: romanClasses[trimmedCourse]
+            ?: trimmedCourse
+
+        val trimmedSchool = initialSchool.trim()
+        val matchedSchool = if (trimmedSchool.isNotBlank() && !trimmedSchool.equals("Uncategorized", ignoreCase = true)) {
+            _uiState.value.availableSchools.firstOrNull { it.equals(trimmedSchool, ignoreCase = true) }
+                ?: com.soumit.technovision.data.model.resolveSchoolByName(trimmedSchool)?.name
+                ?: ""
+        } else ""
+
         _uiState.update {
             it.copy(
                 fullName = if (it.fullName.isBlank()) name else it.fullName,
                 phone = if (it.phone.isBlank()) phone else it.phone,
-                selectedClass = if (it.selectedClass.isBlank()) course else it.selectedClass,
+                selectedClass = if (it.selectedClass.isBlank()) mappedClass else it.selectedClass,
+                selectedSchool = if (it.selectedSchool.isBlank() && matchedSchool.isNotBlank()) matchedSchool else it.selectedSchool,
                 linkedEnquiryId = enquiryId ?: it.linkedEnquiryId
             )
         }
@@ -147,6 +174,7 @@ class AddStudentViewModel @Inject constructor(
         val cleanPhone = s.phone.replace(Regex("\\s+"), "")
         val resolvedSchool = schoolRepository?.allSchoolsFlow?.value
             ?.firstOrNull { it.name.equals(s.selectedSchool.trim(), ignoreCase = true) }
+            ?: com.soumit.technovision.data.model.resolveSchoolByName(s.selectedSchool.trim())
         val studentModel = StudentModel(
             fullName = s.fullName.trim(),
             studentClass = s.selectedClass.trim(),
@@ -180,6 +208,8 @@ class AddStudentViewModel @Inject constructor(
                     if (enquiryId != null && enquiryRepository != null) {
                         try {
                             enquiryRepository.markEnquiryAdmitted(enquiryId, newId)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             android.util.Log.w("AddStudentVM", "Failed to auto-mark enquiry $enquiryId", e)
                         }

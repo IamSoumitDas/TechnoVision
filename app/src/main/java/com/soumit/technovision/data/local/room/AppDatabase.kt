@@ -17,7 +17,7 @@ import androidx.room.RoomDatabase
         CallLogEntity::class
     ],
     version = 14,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
 
@@ -43,6 +43,9 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
+                    // Room is strictly a read-through cache of Firestore (no offline write queue).
+                    // Pre-v14 schema JSONs were not exported; fallback remains for legacy installs
+                    // until schema 14.json is committed and explicit migrations start at 14 -> 15.
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

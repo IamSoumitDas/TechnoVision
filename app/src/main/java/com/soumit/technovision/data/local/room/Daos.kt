@@ -25,6 +25,17 @@ interface SchoolDao {
 
     @Query("DELETE FROM schools WHERE id = :schoolId")
     suspend fun deleteById(schoolId: String)
+
+    @Query("DELETE FROM schools")
+    suspend fun clearAll()
+
+    @Transaction
+    suspend fun replaceAll(entities: List<SchoolEntity>) {
+        clearAll()
+        if (entities.isNotEmpty()) {
+            upsertAll(entities)
+        }
+    }
 }
 
 @Dao
@@ -137,7 +148,7 @@ interface SyncMetadataDao {
     @Query("SELECT last_sync_time FROM sync_metadata WHERE collection_name = :collectionName LIMIT 1")
     suspend fun getLastSyncTime(collectionName: String): Long?
 
-    @Query("SELECT MAX(last_sync_time) FROM sync_metadata WHERE collection_name IN ('students', 'fee_payments', 'attendance', 'teacher_attendance', 'enquiries', 'call_logs') AND last_sync_time > 0")
+    @Query("SELECT MAX(last_sync_time) FROM sync_metadata WHERE collection_name IN ('schools', 'students', 'fee_payments', 'attendance', 'teacher_attendance', 'enquiries', 'call_logs') AND last_sync_time > 0")
     fun getLatestSyncTimeFlow(): Flow<Long?>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

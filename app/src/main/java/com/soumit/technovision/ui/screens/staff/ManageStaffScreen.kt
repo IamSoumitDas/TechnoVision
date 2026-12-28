@@ -267,8 +267,18 @@ fun ManageStaffContent(
     }
 
     if (showAddDialog) {
+        val dismissAddDialog = {
+            if (!uiState.isSaving) {
+                showAddDialog = false
+                fullName = ""
+                email = ""
+                password = ""
+                selectedRole = "faculty"
+                passwordVisible = false
+            }
+        }
         AlertDialog(
-            onDismissRequest = { showAddDialog = false },
+            onDismissRequest = dismissAddDialog,
             title = { Text("Add Staff") },
             text = {
                 AddStaffDialogFields(
@@ -296,6 +306,8 @@ fun ManageStaffContent(
                                 fullName = ""
                                 email = ""
                                 password = ""
+                                selectedRole = "faculty"
+                                passwordVisible = false
                             }
                         }
                     ) {
@@ -304,7 +316,10 @@ fun ManageStaffContent(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) {
+                TextButton(
+                    onClick = dismissAddDialog,
+                    enabled = !uiState.isSaving
+                ) {
                     Text("Cancel")
                 }
             }
@@ -529,7 +544,8 @@ fun StaffCard(
             }
             Box {
                 Surface(
-                    onClick = { if (isOnline) menuExpanded = true },
+                    onClick = { menuExpanded = true },
+                    enabled = isOnline,
                     color = roleContainerColor,
                     shape = CircleShape
                 ) {

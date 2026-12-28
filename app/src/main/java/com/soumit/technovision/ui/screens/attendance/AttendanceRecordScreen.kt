@@ -134,6 +134,7 @@ fun AttendanceRecordContent(
             } ?: true
 
             val resolvedTeacher = uiState.userMap[record.teacherId]
+                ?: uiState.userMap[record.teacherId.lowercase()]
                 ?: "Faculty Member"
 
             val matchesTeacher = selectedTeacherFilter == null ||
@@ -1191,6 +1192,7 @@ private fun DateAttendanceGroupCard(
         group.records
             .groupBy { record ->
                 userMap[record.teacherId]
+                    ?: userMap[record.teacherId.lowercase()]
                     ?: "Faculty Member"
             }
             .entries

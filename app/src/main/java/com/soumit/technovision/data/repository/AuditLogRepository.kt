@@ -6,9 +6,11 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.soumit.technovision.data.model.AuditAction
 import com.soumit.technovision.data.model.LogModel
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,6 +18,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.shareIn
 import java.util.Date
@@ -35,7 +38,10 @@ class FirestoreAuditLogRepository(
         private const val MAX_LOGS = 150L
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        Log.w("AuditLogRepository", "Unhandled audit log stream error: ${throwable.localizedMessage}")
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + exceptionHandler)
     private val cacheLock = Any()
 
     @Volatile
@@ -47,93 +53,145 @@ class FirestoreAuditLogRepository(
     @Volatile
     private var sharedStream: Flow<List<LogModel>>? = null
 
-    private fun buildSharedLogsStream(): Flow<List<LogModel>> = callbackFlow {
-        val (snapshotCache, cursorTs) = synchronized(cacheLock) {
-            Pair(cachedLogs, latestLogTimestamp)
-        }
-        if (snapshotCache.isNotEmpty()) {
-            trySend(snapshotCache)
-        }
+    @Volatile
+    private var activeSubscription: ListenerRegistration? = null
 
-        val query = if (cursorTs != null) {
-            firestore.collection("system_logs")
-                .whereGreaterThan("ts", cursorTs)
-                .orderBy("ts", Query.Direction.DESCENDING)
-                .limit(MAX_LOGS)
-        } else {
-            firestore.collection("system_logs")
-                .orderBy("ts", Query.Direction.DESCENDING)
-                .limit(MAX_LOGS)
-        }
+    @Volatile
+    private var cacheGeneration: Long = 0L
 
-        val subscription = query.addSnapshotListener { snapshot, error ->
-            if (error != null) {
-                close(error)
-                return@addSnapshotListener
+    private fun buildSharedLogsStream(): Flow<List<LogModel>> {
+        val streamGeneration = synchronized(cacheLock) { cacheGeneration }
+        return callbackFlow {
+            val (snapshotCache, cursorTs) = synchronized(cacheLock) {
+                Pair(cachedLogs, latestLogTimestamp)
             }
-            if (snapshot != null && !snapshot.documentChanges.isEmpty()) {
-                val updatedList = synchronized(cacheLock) {
-                    val map = cachedLogs.associateBy { it.id }.toMutableMap()
-                    var newest = latestLogTimestamp
+            if (snapshotCache.isNotEmpty()) {
+                trySend(snapshotCache)
+            }
 
-                    for (change in snapshot.documentChanges) {
-                        val doc = change.document
-                        if (change.type == DocumentChange.Type.REMOVED) {
-                            map.remove(doc.id)
-                        } else {
-                            val ts = doc.getTimestamp("ts")
-                            if (ts != null && !doc.metadata.hasPendingWrites()) {
-                                val currentNewest = newest
-                                if (currentNewest == null ||
-                                    ts.seconds > currentNewest.seconds ||
-                                    (ts.seconds == currentNewest.seconds && ts.nanoseconds > currentNewest.nanoseconds)
-                                ) {
-                                    newest = ts
-                                }
-                            }
-                            val code = doc.getString("a").orEmpty()
-                            val parsedAction = AuditAction.fromCode(code)
-                            val targetId = doc.getString("to").orEmpty()
-                            @Suppress("UNCHECKED_CAST")
-                            val meta = (doc.get("m") as? Map<String, Any>) ?: emptyMap()
-                            val formattedDetails = formatCompactDetails(parsedAction, targetId, meta)
+            val query = if (cursorTs != null) {
+                firestore.collection("system_logs")
+                    .whereGreaterThan("ts", cursorTs)
+                    .orderBy("ts", Query.Direction.DESCENDING)
+                    .limit(MAX_LOGS)
+            } else {
+                firestore.collection("system_logs")
+                    .orderBy("ts", Query.Direction.DESCENDING)
+                    .limit(MAX_LOGS)
+            }
 
-                            map[doc.id] = LogModel(
-                                id = doc.id,
-                                action = parsedAction?.displayTitle ?: code,
-                                details = formattedDetails,
-                                performedBy = doc.getString("by").orEmpty(),
-                                targetId = targetId,
-                                meta = meta,
-                                timestamp = ts
-                            )
+            val subscription = query.addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w("AuditLogRepository", "Audit log listener error: ${error.localizedMessage}")
+                    synchronized(cacheLock) {
+                        if (cacheGeneration == streamGeneration) {
+                            sharedStream = null
                         }
                     }
-
-                    val sorted = map.values
-                        .sortedByDescending { it.timestamp?.seconds ?: Long.MAX_VALUE }
-                        .take(MAX_LOGS.toInt())
-                    cachedLogs = sorted
-                    latestLogTimestamp = newest
-                    sorted
+                    close()
+                    return@addSnapshotListener
                 }
-                trySend(updatedList)
-            } else if (snapshot != null && snapshotCache.isEmpty()) {
-                trySend(emptyList())
+                val isStale = synchronized(cacheLock) { cacheGeneration != streamGeneration }
+                if (isStale) {
+                    close()
+                    return@addSnapshotListener
+                }
+                if (snapshot != null && !snapshot.documentChanges.isEmpty()) {
+                    val updatedList = synchronized(cacheLock) {
+                        if (cacheGeneration != streamGeneration) return@synchronized null
+                        val map = cachedLogs.associateBy { it.id }.toMutableMap()
+                        var newest = latestLogTimestamp
+
+                        for (change in snapshot.documentChanges) {
+                            val doc = change.document
+                            if (change.type == DocumentChange.Type.REMOVED) {
+                                map.remove(doc.id)
+                            } else {
+                                val ts = doc.getTimestamp("ts")
+                                if (ts != null && !doc.metadata.hasPendingWrites()) {
+                                    val currentNewest = newest
+                                    if (currentNewest == null ||
+                                        ts.seconds > currentNewest.seconds ||
+                                        (ts.seconds == currentNewest.seconds && ts.nanoseconds > currentNewest.nanoseconds)
+                                    ) {
+                                        newest = ts
+                                    }
+                                }
+                                val code = doc.getString("a").orEmpty()
+                                val parsedAction = AuditAction.fromCode(code)
+                                val targetId = doc.getString("to").orEmpty()
+                                @Suppress("UNCHECKED_CAST")
+                                val meta = (doc.get("m") as? Map<String, Any>) ?: emptyMap()
+                                val formattedDetails = formatCompactDetails(parsedAction, targetId, meta)
+
+                                map[doc.id] = LogModel(
+                                    id = doc.id,
+                                    action = parsedAction?.displayTitle ?: code,
+                                    details = formattedDetails,
+                                    performedBy = doc.getString("by").orEmpty(),
+                                    targetId = targetId,
+                                    meta = meta,
+                                    timestamp = ts
+                                )
+                            }
+                        }
+
+                        val sorted = map.values
+                            .sortedByDescending { it.timestamp?.seconds ?: Long.MAX_VALUE }
+                            .take(MAX_LOGS.toInt())
+                        cachedLogs = sorted
+                        latestLogTimestamp = newest
+                        sorted
+                    }
+                    if (updatedList != null) {
+                        trySend(updatedList)
+                    }
+                } else if (snapshot != null && snapshotCache.isEmpty()) {
+                    trySend(emptyList())
+                }
             }
-        }
-        awaitClose { subscription.remove() }
-    }.onCompletion { cause ->
-        if (cause != null) {
+            val cancelled = synchronized(cacheLock) {
+                if (cacheGeneration == streamGeneration) {
+                    activeSubscription = subscription
+                    false
+                } else {
+                    subscription.remove()
+                    true
+                }
+            }
+            if (cancelled) {
+                close()
+                return@callbackFlow
+            }
+            awaitClose {
+                subscription.remove()
+                synchronized(cacheLock) {
+                    if (activeSubscription === subscription) {
+                        activeSubscription = null
+                    }
+                }
+            }
+        }.catch { e ->
+            Log.w("AuditLogRepository", "Audit log flow failed: ${e.localizedMessage}")
             synchronized(cacheLock) {
-                sharedStream = null
+                if (cacheGeneration == streamGeneration) {
+                    sharedStream = null
+                }
             }
-        }
-    }.shareIn(
-        scope = scope,
-        started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000L),
-        replay = 1
-    )
+        }.onCompletion { cause ->
+            if (cause != null) {
+                synchronized(cacheLock) {
+                    if (cacheGeneration == streamGeneration) {
+                        sharedStream = null
+                    }
+                }
+            }
+        }.shareIn(
+            scope = scope,
+            started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000L),
+            replay = 1
+        )
+    }
 
     override fun getLogsStream(): Flow<List<LogModel>> =
         sharedStream ?: synchronized(cacheLock) {
@@ -197,10 +255,18 @@ class FirestoreAuditLogRepository(
     }
 
     override fun clearCache() {
-        synchronized(cacheLock) {
+        val toRemove = synchronized(cacheLock) {
+            cacheGeneration++
             cachedLogs = emptyList()
             latestLogTimestamp = null
             sharedStream = null
+            val sub = activeSubscription
+            activeSubscription = null
+            sub
+        }
+        try {
+            toRemove?.remove()
+        } catch (_: Exception) {
         }
     }
 }

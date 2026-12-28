@@ -43,10 +43,24 @@ import java.util.*
 fun PaymentsScreen(
     onBack: () -> Unit,
     onNavigateToGlobalHistory: () -> Unit = {},
+    initialStudentId: String? = null,
     viewModel: PaymentsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var didPreselect by androidx.compose.runtime.saveable.rememberSaveable(initialStudentId) {
+        mutableStateOf(false)
+    }
+
+    LaunchedEffect(initialStudentId, uiState.studentList) {
+        if (!didPreselect && !initialStudentId.isNullOrBlank() && uiState.studentList.isNotEmpty()) {
+            val match = uiState.studentList.firstOrNull { it.id == initialStudentId }
+            if (match != null) {
+                didPreselect = true
+                viewModel.onSelectStudent(match)
+            }
+        }
+    }
 
     LaunchedEffect(uiState.userMessage) {
         uiState.userMessage?.let { msg ->
@@ -980,6 +994,7 @@ fun PaymentsScreenPreviewLight() {
                     selectedStudent = com.soumit.technovision.ui.common.PreviewData.students[0],
                     expectedTotalFees = 4000L,
                     totalPaid = 3500L,
+                    paidInSession = 3500L,
                     amountPaid = "500",
                     paymentHistory = com.soumit.technovision.ui.common.PreviewData.feePayments,
                     isLoadingStudents = false,
@@ -1015,6 +1030,7 @@ fun PaymentsScreenPreviewDark() {
                     selectedStudent = com.soumit.technovision.ui.common.PreviewData.students[0],
                     expectedTotalFees = 4000L,
                     totalPaid = 3500L,
+                    paidInSession = 3500L,
                     amountPaid = "500",
                     paymentHistory = com.soumit.technovision.ui.common.PreviewData.feePayments,
                     isLoadingStudents = false,

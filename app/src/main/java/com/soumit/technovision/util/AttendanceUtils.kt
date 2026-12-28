@@ -113,7 +113,13 @@ object AttendanceUtils {
             if (d != null && m != null && y != null) {
                 if (y in 0..99) y += 2000
                 if (m in 1..12 && d in 1..31 && y >= 1900) {
-                    return Triple(y, m - 1, d)
+                    val isValid = try {
+                        LocalDate.of(y, m, d)
+                        true
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (isValid) return Triple(y, m - 1, d)
                 }
             }
         }
@@ -258,6 +264,7 @@ object AttendanceUtils {
         if (submitted.isNotBlank() &&
             !isPlaceholderName(submitted) &&
             !submitted.contains("@") &&
+            !isLikelyFirebaseUid(submitted) &&
             submitted.length < 40
         ) {
             return submitted
@@ -267,6 +274,7 @@ object AttendanceUtils {
         if (email.isNotBlank() &&
             !isPlaceholderName(email) &&
             !email.contains("@") &&
+            !isLikelyFirebaseUid(email) &&
             email.length < 40
         ) {
             return email
@@ -306,8 +314,8 @@ object AttendanceUtils {
             }
         }
 
-        // 9. If submittedBy is not blank and not a generic placeholder
-        if (submitted.isNotBlank() && !isPlaceholderName(submitted)) {
+        // 9. If submittedBy is not blank, not a generic placeholder, and not a raw UID
+        if (submitted.isNotBlank() && !isPlaceholderName(submitted) && !isLikelyFirebaseUid(submitted)) {
             return submitted
         }
 
@@ -363,6 +371,7 @@ object AttendanceUtils {
             !rawName.equals("Admin", ignoreCase = true) &&
             !rawName.equals("Faculty", ignoreCase = true) &&
             !rawName.contains("@") &&
+            !isLikelyFirebaseUid(rawName) &&
             rawName.length < 35
         ) {
             return rawName
@@ -380,5 +389,15 @@ object AttendanceUtils {
         }
 
         return "Admin"
+    }
+
+    private fun isLikelyFirebaseUid(value: String): Boolean {
+        val trimmed = value.trim()
+        return trimmed.length in 20..36 &&
+            !trimmed.contains(' ') &&
+            trimmed.all { it.isLetterOrDigit() || it == '_' || it == '-' } &&
+            trimmed.any { it.isDigit() } &&
+            trimmed.any { it.isUpperCase() } &&
+            trimmed.any { it.isLowerCase() }
     }
 }

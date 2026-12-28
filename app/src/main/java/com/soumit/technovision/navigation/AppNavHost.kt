@@ -120,7 +120,10 @@ fun AppNavHost(
                     label = "Calls",
                     icon = Icons.AutoMirrored.Filled.PhoneCallback,
                     destination = Screen.Calls,
-                    isSelected = { it?.hasRoute<Screen.Calls>() == true }
+                    isSelected = {
+                        it?.hasRoute<Screen.Calls>() == true ||
+                            it?.hasRoute<Screen.BulkImport>() == true
+                    }
                 )
             )
         }
@@ -133,7 +136,9 @@ fun AppNavHost(
                     it?.hasRoute<Screen.AllStudents>() == true ||
                         it?.hasRoute<Screen.StudentViewer>() == true ||
                         it?.hasRoute<Screen.AddStudent>() == true ||
-                        it?.hasRoute<Screen.UpdateDeleteStudent>() == true
+                        it?.hasRoute<Screen.UpdateDeleteStudent>() == true ||
+                        it?.hasRoute<Screen.SessionEnd>() == true ||
+                        it?.hasRoute<Screen.BirthdayCalendar>() == true
                 }
             )
         )
@@ -159,6 +164,7 @@ fun AppNavHost(
                     destination = Screen.Payments,
                     isSelected = {
                         it?.hasRoute<Screen.Payments>() == true ||
+                            it?.hasRoute<Screen.PaymentsForStudent>() == true ||
                             it?.hasRoute<Screen.PaymentHistory>() == true
                     }
                 )
@@ -177,7 +183,10 @@ fun AppNavHost(
                 label = "Settings",
                 icon = Icons.Default.Settings,
                 destination = Screen.Settings,
-                isSelected = { it?.hasRoute<Screen.Settings>() == true }
+                isSelected = {
+                    it?.hasRoute<Screen.Settings>() == true ||
+                        it?.hasRoute<Screen.Profile>() == true
+                }
             )
         )
     }
@@ -263,15 +272,18 @@ fun AppNavHost(
             composable<Screen.Auth> {
                 AuthScreen(
                     onLoginSuccess = { userRole ->
-                        activeRole = userRole.lowercase()
-                        val destination: Any = when (activeRole) {
+                        val normalizedRole = userRole.trim().lowercase()
+                        val destination: Any = when (normalizedRole) {
                             "owner" -> Screen.OwnerHome
                             "faculty" -> Screen.FacultyHome
                             "receptionist" -> Screen.ReceptionistHome
                             else -> Screen.Auth
                         }
-                        navController.navigate(destination) {
-                            popUpTo<Screen.Auth> { inclusive = true }
+                        if (destination != Screen.Auth) {
+                            activeRole = normalizedRole
+                            navController.navigate(destination) {
+                                popUpTo<Screen.Auth> { inclusive = true }
+                            }
                         }
                     }
                 )
@@ -408,8 +420,16 @@ fun AppNavHost(
         composable<Screen.Calls> {
             CallsScreen(
                 onBack = { navController.popBackStack() },
-                onEnrollStudent = { name, phone, course, enquiryId ->
-                    navController.navigate(Screen.AddStudentWithPrefill(name, phone, course, enquiryId))
+                onEnrollStudent = { name, phone, course, enquiryId, folderName ->
+                    navController.navigate(
+                        Screen.AddStudentWithPrefill(
+                            initialName = name,
+                            initialPhone = phone,
+                            initialCourse = course,
+                            enquiryId = enquiryId,
+                            initialSchool = folderName
+                        )
+                    )
                 }
             )
         }
@@ -438,6 +458,7 @@ fun AppNavHost(
                 initialPhone = route.initialPhone,
                 initialCourse = route.initialCourse,
                 enquiryId = route.enquiryId,
+                initialSchool = route.initialSchool,
                 onBack = { navController.popBackStack() },
                 onStudentEnrolled = { studentId ->
                     navController.navigate(Screen.StudentViewer(studentId)) {
@@ -455,8 +476,8 @@ fun AppNavHost(
                 onNavigateToEdit = { studentId ->
                     navController.navigate(Screen.UpdateDeleteStudent(studentId))
                 },
-                onNavigateToFeeCollection = {
-                    navController.navigate(Screen.Payments)
+                onNavigateToFeeCollection = { studentId ->
+                    navController.navigate(Screen.PaymentsForStudent(studentId))
                 }
             )
         }
@@ -545,6 +566,15 @@ fun AppNavHost(
             PaymentsScreen(
                 onBack = { navController.popBackStack() },
                 onNavigateToGlobalHistory = { navController.navigate(Screen.PaymentHistory) }
+            )
+        }
+
+        composable<Screen.PaymentsForStudent> { backStackEntry ->
+            val route = backStackEntry.toRoute<Screen.PaymentsForStudent>()
+            PaymentsScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToGlobalHistory = { navController.navigate(Screen.PaymentHistory) },
+                initialStudentId = route.studentId
             )
         }
 

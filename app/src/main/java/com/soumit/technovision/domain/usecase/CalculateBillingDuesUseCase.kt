@@ -1,5 +1,6 @@
 package com.soumit.technovision.domain.usecase
 
+import com.soumit.technovision.data.model.StudentModel
 import com.soumit.technovision.util.BillingUtils
 
 /**
@@ -20,6 +21,26 @@ class CalculateBillingDuesUseCase {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, BillingDues>?): Boolean {
             return size > 256
         }
+    }
+
+    operator fun invoke(
+        student: StudentModel,
+        currentYear: Int = -1,
+        currentMonth: Int = -1,
+        maxBillableMonths: Int = 12
+    ): BillingDues {
+        val summary = BillingUtils.calculateSessionDues(
+            student = student,
+            currentYear = currentYear,
+            currentMonth = currentMonth,
+            maxBillableMonths = maxBillableMonths
+        )
+        return BillingDues(
+            billableMonths = summary.billableMonths,
+            expectedAmount = summary.expectedSessionFee,
+            totalPaid = summary.paidInSession,
+            outstandingBalance = summary.totalDue
+        )
     }
 
     operator fun invoke(

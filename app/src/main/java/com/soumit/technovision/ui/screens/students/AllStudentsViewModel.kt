@@ -138,15 +138,14 @@ class AllStudentsViewModel @Inject constructor(
                 val balances = mutableMapOf<String, Long>()
                 val updatedStudents = students.map { student ->
                     val actualTotalPaid = paymentsByStudent[student.id]?.sumOf { it.amountPaid } ?: 0L
+                    val updatedStudent = student.copy(totalPaid = actualTotalPaid)
                     val billingDues = calculateBillingDuesUseCase(
-                        admissionDate = student.admissionDate,
-                        monthlyInstallment = student.monthlyInstallment,
-                        totalPaid = actualTotalPaid,
+                        student = updatedStudent,
                         currentYear = curYear,
                         currentMonth = curMonth
                     )
                     balances[student.id] = billingDues.outstandingBalance
-                    student.copy(totalPaid = actualTotalPaid)
+                    updatedStudent
                 }
                 Pair(updatedStudents, balances)
             }.flowOn(defaultDispatcher)
@@ -202,10 +201,10 @@ class AllStudentsViewModel @Inject constructor(
     private fun reapplyFilters() {
         searchJob?.cancel()
         searchJob = viewModelScope.launch(defaultDispatcher) {
-            val state = _uiState.value
-            if (state.searchQuery.isNotBlank()) {
+            if (_uiState.value.searchQuery.isNotBlank()) {
                 delay(150L)
             }
+            val state = _uiState.value
             val filtered = filterStudentsList(
                 list = state.students.filter { it.status == state.selectedStatus.name },
                 query = state.searchQuery,
@@ -221,10 +220,13 @@ class AllStudentsViewModel @Inject constructor(
     fun refresh() {
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
-            runCatching {
+            try {
                 schoolRepository?.refresh()
                 deltaSyncManager?.syncStudents(force = true)
                 deltaSyncManager?.syncFees(force = true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
             }
             _uiState.update { it.copy(isRefreshing = false) }
         }

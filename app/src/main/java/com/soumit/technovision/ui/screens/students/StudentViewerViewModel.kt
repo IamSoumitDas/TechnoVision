@@ -31,6 +31,7 @@ data class StudentViewerUiState(
     val paymentHistory: List<FeePaymentModel> = emptyList(),
     val sessionHistory: List<SessionHistoryEntry> = emptyList(),
     val totalPaid: Long = 0L,
+    val paidInSession: Long = 0L,
     val calculatedMonthsDue: Int = 0,
     val expectedTotalFees: Long = 0L,
     val userRole: String = "",
@@ -40,7 +41,7 @@ data class StudentViewerUiState(
     val errorMessage: String? = null
 ) {
     val outstandingDue: Long
-        get() = ((expectedTotalFees - totalPaid).coerceAtLeast(0L) + (student?.previousSessionDue ?: 0L))
+        get() = (expectedTotalFees - paidInSession + (student?.previousSessionDue ?: 0L)).coerceAtLeast(0L)
 
     val canEditStudent: Boolean
         get() = userRole.equals("owner", ignoreCase = true) ||
@@ -115,12 +116,18 @@ class StudentViewerViewModel @Inject constructor(
                                     ?: p.receivedBy
                             )
                         }
-                    val paid = sortedPayments.sumOf { it.amountPaid }
+                    val allTimePaid = sortedPayments.sumOf { it.amountPaid }
+                    val effectivePaidInSession = if (student.sessionYear.isNotBlank() || student.currentSessionPaid > 0L) {
+                        sessionDues.paidInSession
+                    } else {
+                        allTimePaid
+                    }
                     StudentViewerUiState(
                         student = student,
                         weeklySchedule = student.weeklySchedule,
                         paymentHistory = sortedPayments,
-                        totalPaid = paid,
+                        totalPaid = allTimePaid,
+                        paidInSession = effectivePaidInSession,
                         calculatedMonthsDue = sessionDues.billableMonths,
                         expectedTotalFees = sessionDues.expectedSessionFee,
                         isLoading = false
@@ -149,7 +156,7 @@ class StudentViewerViewModel @Inject constructor(
     }
 
     fun markDroppedOut(dropoutDate: String, reason: String) {
-        if (studentId.isBlank()) return
+        if (studentId.isBlank() || _uiState.value.isUpdatingStatus) return
         viewModelScope.launch {
             _uiState.update { it.copy(isUpdatingStatus = true, statusMessage = null) }
             val result = studentRepository.markStudentDroppedOut(studentId, dropoutDate, reason)
@@ -163,7 +170,7 @@ class StudentViewerViewModel @Inject constructor(
     }
 
     fun reactivateStudent() {
-        if (studentId.isBlank()) return
+        if (studentId.isBlank() || _uiState.value.isUpdatingStatus) return
         viewModelScope.launch {
             _uiState.update { it.copy(isUpdatingStatus = true, statusMessage = null) }
             val result = studentRepository.reactivateStudent(studentId)

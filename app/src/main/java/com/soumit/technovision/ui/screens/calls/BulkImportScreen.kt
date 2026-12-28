@@ -36,12 +36,15 @@ fun BulkImportScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    var clearInputToken by rememberSaveable { mutableIntStateOf(0) }
+
     LaunchedEffect(uiState.errorMessage, uiState.successMessage) {
         uiState.errorMessage?.let { msg ->
             snackbarHostState.showSnackbar(msg)
             viewModel.clearMessages()
         }
         uiState.successMessage?.let { msg ->
+            clearInputToken++
             snackbarHostState.showSnackbar(msg)
             viewModel.clearMessages()
         }
@@ -49,6 +52,9 @@ fun BulkImportScreen(
 
     BulkImportScreenContent(
         existingFolders = uiState.folderNames,
+        enquiriesKey = uiState.enquiries,
+        isLoading = uiState.isLoading,
+        clearInputToken = clearInputToken,
         snackbarHostState = snackbarHostState,
         onPreviewNumbers = viewModel::previewBulkNumbers,
         onBack = onBack,
@@ -62,6 +68,9 @@ fun BulkImportScreen(
 @Composable
 fun BulkImportScreenContent(
     existingFolders: List<String> = emptyList(),
+    enquiriesKey: Any? = null,
+    isLoading: Boolean = false,
+    clearInputToken: Int = 0,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onPreviewNumbers: (String) -> BulkImportPreview = { BulkImportPreview(0, 0, 0) },
     onBack: () -> Unit,
@@ -73,9 +82,17 @@ fun BulkImportScreenContent(
     var followUpDate by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var folderName by rememberSaveable { mutableStateOf("") }
 
+    var lastConsumedClearToken by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(clearInputToken) {
+        if (clearInputToken > lastConsumedClearToken) {
+            rawText = ""
+            lastConsumedClearToken = clearInputToken
+        }
+    }
+
     val parsedCount by remember(rawText) {
         derivedStateOf {
-            val tokens = rawText.split("\n", ",", ";", "\t", " ", "|")
+            val tokens = BulkImportViewModel.extractTokens(rawText)
             val set = mutableSetOf<String>()
             for (token in tokens) {
                 val digits = token.filter { it.isDigit() }
@@ -153,7 +170,7 @@ fun BulkImportScreenContent(
                 )
 
                 // Detected count & duplicate/invalid preview
-                val preview = remember(rawText) { onPreviewNumbers(rawText) }
+                val preview = remember(rawText, enquiriesKey) { onPreviewNumbers(rawText) }
                 if (parsedCount > 0 || preview.duplicateCount > 0 || preview.invalidCount > 0) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
@@ -286,11 +303,10 @@ fun BulkImportScreenContent(
 
                 // Import Button
                 val hasFolder = folderName.isNotBlank()
-                val canImport = preview.validCount > 0 && hasFolder
+                val canImport = !isLoading && preview.validCount > 0 && hasFolder
                 Button(
                     onClick = {
                         onImport(rawText, source, followUpDate, folderName.trim())
-                        rawText = ""
                     },
                     enabled = canImport,
                     modifier = Modifier
@@ -299,6 +315,7 @@ fun BulkImportScreenContent(
                 ) {
                     Text(
                         when {
+                            isLoading -> "Importing..."
                             parsedCount == 0 -> "Paste Numbers to Import"
                             preview.validCount == 0 -> "All Numbers Already Exist"
                             !hasFolder -> "Enter Folder Name to Import"

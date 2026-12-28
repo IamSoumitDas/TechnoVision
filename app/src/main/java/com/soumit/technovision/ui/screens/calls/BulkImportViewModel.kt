@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -36,17 +37,37 @@ class BulkImportViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            enquiryRepository.getEnquiriesStream().collect { list ->
-                _uiState.update { it.copy(enquiries = list) }
-            }
+            enquiryRepository.getEnquiriesStream()
+                .catch { e ->
+                    _uiState.update { it.copy(errorMessage = e.localizedMessage ?: "Failed to load enquiries") }
+                }
+                .collect { list ->
+                    _uiState.update { it.copy(enquiries = list) }
+                }
+        }
+    }
+
+    companion object {
+        fun extractTokens(rawText: String): List<String> {
+            val byDelimiter = rawText
+                .split("\n", ",", ";", "\t", "|")
+                .flatMap { segment ->
+                    val trimmed = segment.trim()
+                    if (trimmed.isEmpty()) emptyList()
+                    else {
+                        val onlyDigitsAndPlus = trimmed.filter { it.isDigit() }
+                        // Keep spaced single numbers like "+91 98300 12345" intact,
+                        // only split on spaces if multiple phone numbers appear on one line.
+                        if (onlyDigitsAndPlus.length in 1..13) listOf(trimmed)
+                        else trimmed.split(Regex("\\s+")).filter { it.isNotBlank() }
+                    }
+                }
+            return byDelimiter.filter { it.isNotEmpty() }
         }
     }
 
     fun previewBulkNumbers(rawText: String): BulkImportPreview {
-        val tokens = rawText
-            .split("\n", ",", ";", "\t", " ", "|")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
+        val tokens = extractTokens(rawText)
         if (tokens.isEmpty()) return BulkImportPreview(0, 0, 0)
 
         val existingPhoneToFolder = _uiState.value.enquiries
@@ -91,6 +112,7 @@ class BulkImportViewModel @Inject constructor(
         defaultFollowUpDate: String = "",
         folderName: String = ""
     ) {
+        if (_uiState.value.isLoading) return
         val cleanFolder = folderName.trim()
         if (cleanFolder.isBlank()) {
             _uiState.update {
@@ -102,7 +124,7 @@ class BulkImportViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
-            val tokens = rawText.split("\n", ",", ";", "\t", " ", "|")
+            val tokens = extractTokens(rawText)
             val candidateNumbers = mutableSetOf<String>()
 
             for (token in tokens) {

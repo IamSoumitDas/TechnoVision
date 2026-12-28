@@ -602,14 +602,16 @@ fun TakeAttendanceContent(
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 searchCandidates.take(5).forEach { candidate ->
-                                                    SearchStudentResultItem(
-                                                        student = candidate,
-                                                        todayName = uiState.todayName,
-                                                        onAddStudent = {
-                                                            onAddAdditionalStudent(candidate)
-                                                            Toast.makeText(context, "Added ${candidate.fullName}", Toast.LENGTH_SHORT).show()
-                                                        }
-                                                    )
+                                                    key(candidate.id) {
+                                                        SearchStudentResultItem(
+                                                            student = candidate,
+                                                            todayName = uiState.todayName,
+                                                            onAddStudent = {
+                                                                onAddAdditionalStudent(candidate)
+                                                                Toast.makeText(context, "Added ${candidate.fullName}", Toast.LENGTH_SHORT).show()
+                                                            }
+                                                        )
+                                                    }
                                                 }
 
                                                 if (searchCandidates.size > 5) {

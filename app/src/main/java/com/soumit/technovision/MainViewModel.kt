@@ -150,7 +150,7 @@ class MainViewModel @Inject constructor(
         const val UPDATE_CHECK_INTERVAL_MS = 30L * 60L * 1000L
     }
 
-    private fun roleToDestination(role: String): Any = when (role.lowercase()) {
+    private fun roleToDestination(role: String): Any = when (role.trim().lowercase()) {
         "owner" -> Screen.OwnerHome
         "faculty" -> Screen.FacultyHome
         "receptionist" -> Screen.ReceptionistHome
@@ -163,12 +163,13 @@ class MainViewModel @Inject constructor(
             _uiState.update { it.copy(startDestination = Screen.Auth, isLoadingRole = false, isLoadingData = false) }
             return
         }
+        val uid = currentUser.uid
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingData = true, loadingMessage = "Setting up your workspace...") }
 
             // 1. Resolve role from local cache / Firestore cache first for instant startup
-            val roleResult = authRepository.getUserRole(currentUser.uid)
+            val roleResult = authRepository.getUserRole(uid)
             val destination: Any = if (roleResult.isSuccess) {
                 roleToDestination(roleResult.getOrThrow())
             } else {
@@ -177,10 +178,13 @@ class MainViewModel @Inject constructor(
 
             // 2. Pre-warm local database records into memory
             _uiState.update { it.copy(loadingMessage = "Loading records into memory...") }
-            runCatching {
+            try {
                 studentRepository?.prewarm()
                 attendanceRepository?.prewarm()
                 feeRepository?.prewarm()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
             }
 
             // 3. Only block briefly on first-ever launch with empty local sync metadata
@@ -188,14 +192,20 @@ class MainViewModel @Inject constructor(
             if (!hasSyncedBefore && destination != Screen.Auth) {
                 _uiState.update { it.copy(loadingMessage = "Syncing latest updates...") }
                 kotlinx.coroutines.withTimeoutOrNull(2500L) {
-                    runCatching {
+                    try {
                         deltaSyncManager?.syncAll(force = false)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
                     }
                 }
-                runCatching {
+                try {
                     studentRepository?.prewarm()
                     attendanceRepository?.prewarm()
                     feeRepository?.prewarm()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
                 }
             }
 
@@ -210,14 +220,18 @@ class MainViewModel @Inject constructor(
             // 4. Verify role silently against server in background so role changes/revocations still apply
             if (destination != Screen.Auth) {
                 launch {
-                    val freshRole = authRepository.refreshUserRole(currentUser.uid)
+                    val freshRole = authRepository.refreshUserRole(uid)
+                    if (authRepository.currentUser?.uid != uid) return@launch
+                    val failure = freshRole.exceptionOrNull()
                     if (freshRole.isSuccess) {
                         val updatedDest = roleToDestination(freshRole.getOrThrow())
                         if (updatedDest != _uiState.value.startDestination) {
                             _uiState.update { it.copy(startDestination = updatedDest) }
                             _navigationEvents.send(updatedDest)
                         }
-                    } else if (freshRole.exceptionOrNull() is NoSuchElementException) {
+                    } else if (failure is NoSuchElementException ||
+                        failure is com.soumit.technovision.data.repository.AccountTerminatedException
+                    ) {
                         deltaSyncManager?.stopLiveDeltaSync()
                         staffRepository?.clearCache()
                         auditLogRepository?.clearCache()
