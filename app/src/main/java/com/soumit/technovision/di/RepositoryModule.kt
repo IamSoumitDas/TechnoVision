@@ -72,8 +72,9 @@ object RepositoryModule {
     @Provides
     @Singleton
     fun provideAuditLogRepository(
-        firestore: FirebaseFirestore
-    ): AuditLogRepository = FirestoreAuditLogRepository(firestore)
+        firestore: FirebaseFirestore,
+        auth: FirebaseAuth
+    ): AuditLogRepository = FirestoreAuditLogRepository(firestore, auth)
 
     @Provides
     @Singleton

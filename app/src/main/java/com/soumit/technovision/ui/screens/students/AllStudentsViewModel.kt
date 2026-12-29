@@ -226,7 +226,8 @@ class AllStudentsViewModel @Inject constructor(
                 deltaSyncManager?.syncFees(force = true)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                android.util.Log.w("AllStudentsViewModel", "Refresh failed: ${e.localizedMessage}")
             }
             _uiState.update { it.copy(isRefreshing = false) }
         }

@@ -184,7 +184,8 @@ class MainViewModel @Inject constructor(
                 feeRepository?.prewarm()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                android.util.Log.w("MainViewModel", "Initial prewarm failed: ${e.localizedMessage}")
             }
 
             // 3. Only block briefly on first-ever launch with empty local sync metadata
@@ -196,7 +197,8 @@ class MainViewModel @Inject constructor(
                         deltaSyncManager?.syncAll(force = false)
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        android.util.Log.w("MainViewModel", "Initial delta sync failed: ${e.localizedMessage}")
                     }
                 }
                 try {
@@ -205,7 +207,8 @@ class MainViewModel @Inject constructor(
                     feeRepository?.prewarm()
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    android.util.Log.w("MainViewModel", "Post-sync prewarm failed: ${e.localizedMessage}")
                 }
             }
 

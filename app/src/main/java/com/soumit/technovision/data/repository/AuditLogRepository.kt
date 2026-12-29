@@ -71,7 +71,7 @@ class FirestoreAuditLogRepository(
 
             val query = if (cursorTs != null) {
                 firestore.collection("system_logs")
-                    .whereGreaterThan("ts", cursorTs)
+                    .whereGreaterThanOrEqualTo("ts", cursorTs)
                     .orderBy("ts", Query.Direction.DESCENDING)
                     .limit(MAX_LOGS)
             } else {
@@ -137,7 +137,10 @@ class FirestoreAuditLogRepository(
                         }
 
                         val sorted = map.values
-                            .sortedByDescending { it.timestamp?.seconds ?: Long.MAX_VALUE }
+                            .sortedWith(
+                                compareByDescending<LogModel> { it.timestamp?.seconds ?: Long.MAX_VALUE }
+                                    .thenByDescending { it.timestamp?.nanoseconds ?: Int.MAX_VALUE }
+                            )
                             .take(MAX_LOGS.toInt())
                         cachedLogs = sorted
                         latestLogTimestamp = newest

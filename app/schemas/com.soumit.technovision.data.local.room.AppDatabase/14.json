@@ -1,0 +1,1056 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 14,
+    "identityHash": "10790d8c490962279ff9c0bd07cb48c8",
+    "entities": [
+      {
+        "tableName": "schools",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `board` TEXT NOT NULL DEFAULT '', `session_cycle` TEXT NOT NULL DEFAULT 'APR_MAR', `current_session_year` TEXT NOT NULL DEFAULT '', `is_active` INTEGER NOT NULL DEFAULT 1, `updated_at` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "board",
+            "columnName": "board",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "sessionCycle",
+            "columnName": "session_cycle",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'APR_MAR'"
+          },
+          {
+            "fieldPath": "currentSessionYear",
+            "columnName": "current_session_year",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "isActive",
+            "columnName": "is_active",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "idx_schools_name",
+            "unique": false,
+            "columnNames": [
+              "name"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_schools_name` ON `${TABLE_NAME}` (`name`)"
+          },
+          {
+            "name": "idx_schools_active",
+            "unique": false,
+            "columnNames": [
+              "is_active"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_schools_active` ON `${TABLE_NAME}` (`is_active`)"
+          }
+        ]
+      },
+      {
+        "tableName": "students",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `full_name` TEXT NOT NULL, `student_class` TEXT NOT NULL DEFAULT '', `school_id` TEXT NOT NULL DEFAULT '', `school` TEXT NOT NULL DEFAULT '', `dob` TEXT NOT NULL DEFAULT '', `gender` TEXT NOT NULL DEFAULT '', `father_name` TEXT NOT NULL DEFAULT '', `mother_name` TEXT NOT NULL DEFAULT '', `monthly_installment` INTEGER NOT NULL DEFAULT 500, `phone` TEXT NOT NULL DEFAULT '', `alt_phone` TEXT NOT NULL DEFAULT '', `email` TEXT NOT NULL DEFAULT '', `batch_time_slot` TEXT NOT NULL DEFAULT '', `weekly_schedule_json` TEXT NOT NULL DEFAULT '{}', `admission_date` TEXT NOT NULL DEFAULT '', `total_paid` INTEGER NOT NULL DEFAULT 0, `status` TEXT NOT NULL DEFAULT 'ACTIVE', `status_updated_at` INTEGER NOT NULL DEFAULT 0, `session_cycle` TEXT NOT NULL DEFAULT 'APR_MAR', `session_year` TEXT NOT NULL DEFAULT '', `session_start_date` TEXT NOT NULL DEFAULT '', `dropout_date` TEXT NOT NULL DEFAULT '', `dropout_reason` TEXT NOT NULL DEFAULT '', `session_end_date` TEXT NOT NULL DEFAULT '', `previous_session_due` INTEGER NOT NULL DEFAULT 0, `current_session_paid` INTEGER NOT NULL DEFAULT 0, `data_json` TEXT NOT NULL DEFAULT '', `updated_at` INTEGER NOT NULL, `is_deleted` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fullName",
+            "columnName": "full_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "studentClass",
+            "columnName": "student_class",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "schoolId",
+            "columnName": "school_id",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "school",
+            "columnName": "school",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "dob",
+            "columnName": "dob",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "gender",
+            "columnName": "gender",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "fatherName",
+            "columnName": "father_name",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "motherName",
+            "columnName": "mother_name",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "monthlyInstallment",
+            "columnName": "monthly_installment",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "500"
+          },
+          {
+            "fieldPath": "phone",
+            "columnName": "phone",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "altPhone",
+            "columnName": "alt_phone",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "email",
+            "columnName": "email",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "batchTimeSlot",
+            "columnName": "batch_time_slot",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "weeklyScheduleJson",
+            "columnName": "weekly_schedule_json",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'{}'"
+          },
+          {
+            "fieldPath": "admissionDate",
+            "columnName": "admission_date",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "totalPaid",
+            "columnName": "total_paid",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'ACTIVE'"
+          },
+          {
+            "fieldPath": "statusUpdatedAt",
+            "columnName": "status_updated_at",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "sessionCycle",
+            "columnName": "session_cycle",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'APR_MAR'"
+          },
+          {
+            "fieldPath": "sessionYear",
+            "columnName": "session_year",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "sessionStartDate",
+            "columnName": "session_start_date",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "dropoutDate",
+            "columnName": "dropout_date",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "dropoutReason",
+            "columnName": "dropout_reason",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "sessionEndDate",
+            "columnName": "session_end_date",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "previousSessionDue",
+            "columnName": "previous_session_due",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "currentSessionPaid",
+            "columnName": "current_session_paid",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "dataJson",
+            "columnName": "data_json",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDeleted",
+            "columnName": "is_deleted",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "idx_students_name",
+            "unique": false,
+            "columnNames": [
+              "full_name"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_students_name` ON `${TABLE_NAME}` (`full_name`)"
+          },
+          {
+            "name": "idx_students_class",
+            "unique": false,
+            "columnNames": [
+              "student_class"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_students_class` ON `${TABLE_NAME}` (`student_class`)"
+          },
+          {
+            "name": "idx_students_phone",
+            "unique": false,
+            "columnNames": [
+              "phone"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_students_phone` ON `${TABLE_NAME}` (`phone`)"
+          },
+          {
+            "name": "idx_students_deleted",
+            "unique": false,
+            "columnNames": [
+              "is_deleted"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_students_deleted` ON `${TABLE_NAME}` (`is_deleted`)"
+          },
+          {
+            "name": "idx_students_deleted_name",
+            "unique": false,
+            "columnNames": [
+              "is_deleted",
+              "full_name"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_students_deleted_name` ON `${TABLE_NAME}` (`is_deleted`, `full_name`)"
+          }
+        ]
+      },
+      {
+        "tableName": "fee_payments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `student_id` TEXT NOT NULL, `student_name` TEXT NOT NULL DEFAULT '', `amount_paid` INTEGER NOT NULL, `remarks` TEXT NOT NULL DEFAULT '', `received_by` TEXT NOT NULL DEFAULT '', `timestamp_millis` INTEGER NOT NULL, `data_json` TEXT NOT NULL DEFAULT '', `updated_at` INTEGER NOT NULL, `is_deleted` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "studentId",
+            "columnName": "student_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "studentName",
+            "columnName": "student_name",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "amountPaid",
+            "columnName": "amount_paid",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remarks",
+            "columnName": "remarks",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "receivedBy",
+            "columnName": "received_by",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "timestampMillis",
+            "columnName": "timestamp_millis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dataJson",
+            "columnName": "data_json",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDeleted",
+            "columnName": "is_deleted",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "idx_fees_student",
+            "unique": false,
+            "columnNames": [
+              "student_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_fees_student` ON `${TABLE_NAME}` (`student_id`)"
+          },
+          {
+            "name": "idx_fees_time",
+            "unique": false,
+            "columnNames": [
+              "timestamp_millis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_fees_time` ON `${TABLE_NAME}` (`timestamp_millis`)"
+          },
+          {
+            "name": "idx_fees_deleted",
+            "unique": false,
+            "columnNames": [
+              "is_deleted"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_fees_deleted` ON `${TABLE_NAME}` (`is_deleted`)"
+          },
+          {
+            "name": "idx_fees_deleted_time",
+            "unique": false,
+            "columnNames": [
+              "is_deleted",
+              "timestamp_millis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_fees_deleted_time` ON `${TABLE_NAME}` (`is_deleted`, `timestamp_millis`)"
+          },
+          {
+            "name": "idx_fees_student_deleted_time",
+            "unique": false,
+            "columnNames": [
+              "student_id",
+              "is_deleted",
+              "timestamp_millis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_fees_student_deleted_time` ON `${TABLE_NAME}` (`student_id`, `is_deleted`, `timestamp_millis`)"
+          }
+        ]
+      },
+      {
+        "tableName": "attendance",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `date` TEXT NOT NULL, `time_slot` TEXT NOT NULL, `timestamp_millis` INTEGER NOT NULL, `present_ids_csv` TEXT NOT NULL DEFAULT '', `absent_ids_csv` TEXT NOT NULL DEFAULT '', `additional_ids_csv` TEXT NOT NULL DEFAULT '', `total_present` INTEGER NOT NULL DEFAULT 0, `total_absent` INTEGER NOT NULL DEFAULT 0, `submitted_by` TEXT NOT NULL DEFAULT '', `submitted_by_uid` TEXT NOT NULL DEFAULT '', `submitted_by_email` TEXT NOT NULL DEFAULT '', `data_json` TEXT NOT NULL DEFAULT '', `updated_at` INTEGER NOT NULL, `is_deleted` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timeSlot",
+            "columnName": "time_slot",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestampMillis",
+            "columnName": "timestamp_millis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "presentIdsCsv",
+            "columnName": "present_ids_csv",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "absentIdsCsv",
+            "columnName": "absent_ids_csv",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "additionalIdsCsv",
+            "columnName": "additional_ids_csv",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "totalPresent",
+            "columnName": "total_present",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "totalAbsent",
+            "columnName": "total_absent",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "submittedBy",
+            "columnName": "submitted_by",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "submittedByUid",
+            "columnName": "submitted_by_uid",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "submittedByEmail",
+            "columnName": "submitted_by_email",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "dataJson",
+            "columnName": "data_json",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDeleted",
+            "columnName": "is_deleted",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "idx_att_date_slot",
+            "unique": false,
+            "columnNames": [
+              "date",
+              "time_slot"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_att_date_slot` ON `${TABLE_NAME}` (`date`, `time_slot`)"
+          },
+          {
+            "name": "idx_att_time",
+            "unique": false,
+            "columnNames": [
+              "timestamp_millis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_att_time` ON `${TABLE_NAME}` (`timestamp_millis`)"
+          },
+          {
+            "name": "idx_att_deleted",
+            "unique": false,
+            "columnNames": [
+              "is_deleted"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_att_deleted` ON `${TABLE_NAME}` (`is_deleted`)"
+          },
+          {
+            "name": "idx_att_deleted_time",
+            "unique": false,
+            "columnNames": [
+              "is_deleted",
+              "timestamp_millis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_att_deleted_time` ON `${TABLE_NAME}` (`is_deleted`, `timestamp_millis`)"
+          },
+          {
+            "name": "idx_att_date_slot_deleted",
+            "unique": false,
+            "columnNames": [
+              "date",
+              "time_slot",
+              "is_deleted"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_att_date_slot_deleted` ON `${TABLE_NAME}` (`date`, `time_slot`, `is_deleted`)"
+          }
+        ]
+      },
+      {
+        "tableName": "teacher_attendance",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `teacher_id` TEXT NOT NULL, `date` TEXT NOT NULL, `time_slot` TEXT NOT NULL, `status` TEXT NOT NULL, `timestamp_millis` INTEGER NOT NULL, `verified_by` TEXT NOT NULL DEFAULT '', `rejected_by` TEXT NOT NULL DEFAULT '', `data_json` TEXT NOT NULL DEFAULT '', `updated_at` INTEGER NOT NULL, `is_deleted` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "teacherId",
+            "columnName": "teacher_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timeSlot",
+            "columnName": "time_slot",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestampMillis",
+            "columnName": "timestamp_millis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "verifiedBy",
+            "columnName": "verified_by",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "rejectedBy",
+            "columnName": "rejected_by",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "dataJson",
+            "columnName": "data_json",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDeleted",
+            "columnName": "is_deleted",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "idx_tatt_teacher",
+            "unique": false,
+            "columnNames": [
+              "teacher_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_tatt_teacher` ON `${TABLE_NAME}` (`teacher_id`)"
+          },
+          {
+            "name": "idx_tatt_time",
+            "unique": false,
+            "columnNames": [
+              "timestamp_millis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_tatt_time` ON `${TABLE_NAME}` (`timestamp_millis`)"
+          },
+          {
+            "name": "idx_tatt_deleted",
+            "unique": false,
+            "columnNames": [
+              "is_deleted"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_tatt_deleted` ON `${TABLE_NAME}` (`is_deleted`)"
+          },
+          {
+            "name": "idx_tatt_teacher_deleted_time",
+            "unique": false,
+            "columnNames": [
+              "teacher_id",
+              "is_deleted",
+              "timestamp_millis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_tatt_teacher_deleted_time` ON `${TABLE_NAME}` (`teacher_id`, `is_deleted`, `timestamp_millis`)"
+          },
+          {
+            "name": "idx_tatt_deleted_time",
+            "unique": false,
+            "columnNames": [
+              "is_deleted",
+              "timestamp_millis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_tatt_deleted_time` ON `${TABLE_NAME}` (`is_deleted`, `timestamp_millis`)"
+          }
+        ]
+      },
+      {
+        "tableName": "sync_metadata",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`collection_name` TEXT NOT NULL, `last_sync_time` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`collection_name`))",
+        "fields": [
+          {
+            "fieldPath": "collectionName",
+            "columnName": "collection_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSyncTime",
+            "columnName": "last_sync_time",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "collection_name"
+          ]
+        }
+      },
+      {
+        "tableName": "enquiries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `phone` TEXT NOT NULL, `course_or_class` TEXT NOT NULL DEFAULT '', `status` TEXT NOT NULL DEFAULT 'New', `lead_source` TEXT NOT NULL DEFAULT 'Walk-in', `next_follow_up_date` TEXT NOT NULL DEFAULT '', `notes` TEXT NOT NULL DEFAULT '', `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `is_deleted` INTEGER NOT NULL DEFAULT 0, `converted_student_id` TEXT, `folder_name` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "phone",
+            "columnName": "phone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "courseOrClass",
+            "columnName": "course_or_class",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'New'"
+          },
+          {
+            "fieldPath": "leadSource",
+            "columnName": "lead_source",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'Walk-in'"
+          },
+          {
+            "fieldPath": "nextFollowUpDate",
+            "columnName": "next_follow_up_date",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDeleted",
+            "columnName": "is_deleted",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "convertedStudentId",
+            "columnName": "converted_student_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "folderName",
+            "columnName": "folder_name",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "idx_enquiry_phone",
+            "unique": false,
+            "columnNames": [
+              "phone"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_enquiry_phone` ON `${TABLE_NAME}` (`phone`)"
+          },
+          {
+            "name": "idx_enquiry_status",
+            "unique": false,
+            "columnNames": [
+              "status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_enquiry_status` ON `${TABLE_NAME}` (`status`)"
+          },
+          {
+            "name": "idx_enquiry_followup",
+            "unique": false,
+            "columnNames": [
+              "next_follow_up_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_enquiry_followup` ON `${TABLE_NAME}` (`next_follow_up_date`)"
+          },
+          {
+            "name": "idx_enquiry_deleted",
+            "unique": false,
+            "columnNames": [
+              "is_deleted"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_enquiry_deleted` ON `${TABLE_NAME}` (`is_deleted`)"
+          }
+        ]
+      },
+      {
+        "tableName": "call_logs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `enquiry_id` TEXT NOT NULL DEFAULT '', `enquiry_name` TEXT NOT NULL DEFAULT '', `phone` TEXT NOT NULL DEFAULT '', `call_type` TEXT NOT NULL DEFAULT 'Outgoing', `outcome` TEXT NOT NULL DEFAULT 'Answered', `notes` TEXT NOT NULL DEFAULT '', `caller_staff_name` TEXT NOT NULL DEFAULT '', `caller_staff_id` TEXT NOT NULL DEFAULT '', `timestamp` INTEGER NOT NULL, `is_deleted` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "enquiryId",
+            "columnName": "enquiry_id",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "enquiryName",
+            "columnName": "enquiry_name",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "phone",
+            "columnName": "phone",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "callType",
+            "columnName": "call_type",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'Outgoing'"
+          },
+          {
+            "fieldPath": "outcome",
+            "columnName": "outcome",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'Answered'"
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "callerStaffName",
+            "columnName": "caller_staff_name",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "callerStaffId",
+            "columnName": "caller_staff_id",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "timestamp",
+            "columnName": "timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDeleted",
+            "columnName": "is_deleted",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "idx_call_enquiry",
+            "unique": false,
+            "columnNames": [
+              "enquiry_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_call_enquiry` ON `${TABLE_NAME}` (`enquiry_id`)"
+          },
+          {
+            "name": "idx_call_time",
+            "unique": false,
+            "columnNames": [
+              "timestamp"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_call_time` ON `${TABLE_NAME}` (`timestamp`)"
+          },
+          {
+            "name": "idx_call_deleted",
+            "unique": false,
+            "columnNames": [
+              "is_deleted"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_call_deleted` ON `${TABLE_NAME}` (`is_deleted`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '10790d8c490962279ff9c0bd07cb48c8')"
+    ]
+  }
+}
